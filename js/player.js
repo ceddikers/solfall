@@ -41,7 +41,7 @@
     MAEL_MULT: 1, // (v3.1o: 1.25. It now needs a blow passed through, and that already makes the cut a riposte, for double)
     FOCUS: [0.26, 0.52, 0.78],    // (v3.1e-k: 0.07, 0.14, 0.22, which a long press set off by accident) the three ticks of the short hold that arms the draw (v3.1e; v3.1d 0.16/0.32/0.48; v2.1b 0.3/0.65/1.05)
     DRAW_DMG: [18, 46, 80],       // (v3.1d: 80, from 60, now that it is charged; v2.9c: only the full draw is used)
-    DRAW_STEP: [205, 275, 350],   // how far it carries her (v3.1o: 170, 230, 300; asked "make the dash a bit longer")
+    DRAW_STEP: [240, 320, 405],   // how far it carries her (v3.2e: 205, 275, 350, asked "eos dash should be a bit longer"; v3.1o: 170, 230, 300, asked "make the dash a bit longer")
     DRAW_T: 0.1,                  // how long that takes
     DRAW_WAIT: [0.2, 0.32, 0.46], // how long after it the cut lands: the blade going home
     DRAW_GAIN: [12, 24, 44],      // Starlight for each thing a draw cut
