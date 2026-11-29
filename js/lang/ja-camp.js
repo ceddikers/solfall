@@ -220,6 +220,9 @@ G.i18n.add({
   'The corruption is cleansed  ·  take a relic, then choose a portal': '穢れは浄化された  ·  遺物を選び、門を選ぶ',
   'Trial {0} of {1} won  ·  take from the offering, then choose a portal': '試練{0}／{1}に勝利  ·  供物を選び、門を選ぶ',
   'THE PORTALS  ›': '門  ›',
+  'THE PORTAL  ›': '門  ›',
+  'The road begins. Rest a while; nothing here can hurt you.': '道の始まり。ここは安全、しばし休む。',
+  'The road begins  ·  take from the offering, then the portal': '道の始まり  ·  供物から一つ取り、門へ',
   // (v3.2a) the fork
   'Trial {0} of {1} won  ·  take from the offering, then choose a way': '試練{0}／{1}に勝利  ·  供物を選び、道を選ぶ',
   'THE FORK  ›': '分岐  ›',

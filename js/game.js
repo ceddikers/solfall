@@ -49,7 +49,7 @@
     if (!r) return;
     G.run.relic = r.id;
     G.settings.lastRelic = r.id; G.saveSettings(); // (v2.7a: for Quick start on the title)
-    G.startFight();
+    G.beginRun();
   };
   // After a fall (or Restart run): same hero and the same relic, straight into a new first trial.
   // The relic is only given up by going back to the camp, where the reliquary offers new ones.
@@ -58,7 +58,7 @@
     const relic = G.run.relic;
     if (!relic || !G.relicDef(relic)) { G.toHub('gate'); G.openGate(); return; }
     G.run.reset(); G.run.relic = relic;
-    G.startFight();
+    G.beginRun();
   };
   // (v2.7a) A run is saved as it goes, so closing the page does not lose it: on the road (every half
   // second, with the road's own state), at the start of each fight, and once a fight is won. Continue on
@@ -103,7 +103,7 @@
     G.settings.hero = plan.hero.id; G.saveSettings();
     G.practice = null;
     G.run.reset(); G.run.daily = plan.key; G.run.relic = plan.relic.id;
-    G.startFight();
+    G.beginRun();
   };
   G.dailyRecord = function () {
     const R = G.run, all = G.store.load('daily', {}), was = all[R.daily] || { trials: 0, won: false };
@@ -118,7 +118,7 @@
     if (!r || !G.meta.unlocked(r)) { G.toHub('fire'); return; }
     G.practice = null;
     G.run.reset(); G.run.relic = r.id;
-    G.startFight();
+    G.beginRun();
   };
 
   // Practice: one boss, from the phase you choose. No relic, no omens, no rewards, nothing lost.
@@ -159,6 +159,16 @@
     G.ui.fade(); G.ui.mood('fight');
     G.audio.init(); G.audio.startMusic(); G.audio.setIntensity(0); G.audio.duck(1);
     G.input.endStep();
+  };
+  // (v3.2d) A run opens on the road, not in a fight: through the gate, take one boon from the offering, then
+  // walk into the first boss's portal (rest.js: no fork on this road). Asked for: "i want to go into portal
+  // and then select a boon then have a boss". The run stands at trial 0 until that portal is entered.
+  G.beginRun = function () {
+    const R = G.run;
+    G.practice = null;
+    R.trial = 0; R.fork = null; G.player.ult = 0;
+    R.rollOffer();
+    G.toRest();
   };
   // Straight into a fight with no relic (used by tests and the console).
   G.startRun = function () { G.run.reset(); G.startFight(); };

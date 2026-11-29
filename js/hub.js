@@ -461,7 +461,7 @@
     } else if (s.id === 'gate') {
       // with a relic in hand the gate opens at once; without one it asks which
       G.audio.play('uiSelect');
-      if (G.run.relic) G.startFight(); else G.openGate();
+      if (G.run.relic) G.beginRun(); else G.openGate();
     }
   }
 

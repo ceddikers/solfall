@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.2c.
+Version 3.2d.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -116,6 +116,13 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## A boon before the first boss (v3.2d)
+
+A run no longer opens in a fight. Through the gate you step onto a short road: take one boon from the
+offering, then walk into the one portal there, which is the first boss. There is no fork on this road;
+the fork starts after the first win, as before. A retry after a fall, Quick start and the daily trial all
+open the same way. Practice still goes straight into its fight.
 
 ## Five more ways, and roused bosses (v3.2c)
 

@@ -65,14 +65,17 @@
   // portals, drawn then from the bosses not yet beaten. Corrupted portals stand after them.
   // run.fork = { trial, kinds: [a, b], pick: -1 | 0 | 1, bosses: [], spent } (kept with the run, so it is saved)
   const fogged = () => { const f = R().fork; return !!f && f.pick < 0; };
+  // (v3.2d) the road a run opens on: a boon from the offering, then the first boss's portal. No fork, no mist.
+  const firstRoad = () => R().trial === 0;
   let portalSt = [], portalKey = '';
   function portals() {
     const run = R(), f = run.fork;
     const ids = (f && f.pick >= 0 && !run.solOpen() && !run.runWon() ? f.bosses.filter((id) => !run.beaten.includes(id)) : []).concat(run.corrupted);
-    const key = ids.join(',');
+    const key = ids.join(',') + (firstRoad() ? '|first' : '');
     if (key !== portalKey) {
       portalKey = key;
-      portalSt = ids.map((id, i) => ({ id: 'portal', boss: id, x: PORTAL_X + i * PORTAL_GAP, reach: 70, top: 292 }));
+      const px = firstRoad() ? FORK_X : PORTAL_X; // (the first road is short: its one portal stands where the fork would)
+      portalSt = ids.map((id, i) => ({ id: 'portal', boss: id, x: px + i * PORTAL_GAP, reach: 70, top: 292 }));
     }
     return portalSt;
   }
@@ -480,7 +483,10 @@
   // on to the road: a new fork after a trial won; the same one, as it was left, after a corrupted portal
   function enterFork() {
     const run = R();
-    if (run.runWon() || run.solOpen()) { run.fork = null; REST.ev = run.seeded('event', rollEvent); } // (no bosses left to choose: the road as it was)
+    if (firstRoad()) {
+      if (!run.fork || run.fork.trial !== 0) { const id = run.foe(); run.current = null; run.fork = { trial: 0, kinds: [], pick: 0, bosses: [id], spent: true }; }
+      REST.ev = null;
+    } else if (run.runWon() || run.solOpen()) { run.fork = null; REST.ev = run.seeded('event', rollEvent); } // (no bosses left to choose: the road as it was)
     else {
       if (!run.fork || run.fork.trial !== run.trial) run.fork = run.seeded('fork', rollFork);
       const f = run.fork;
@@ -898,10 +904,10 @@
     REST.t += dt;
     if (REST.msgT > 0) REST.msgT -= dt;
     // (v3.2a) the mist stops the hero until a way is taken, then thins away; a meeting used is not met again
-    G.bounds.r = fogged() ? FOG_X - 40 : WALL_R;
+    G.bounds.r = fogged() ? FOG_X - 40 : firstRoad() ? FORK_X + 260 : WALL_R; // (the first road ends just past its portal)
     if (!fogged() && REST.fogK > 0) REST.fogK = Math.max(0, REST.fogK - dt / 1.5);
     if (R().fork && REST.ev && REST.ev.done) R().fork.spent = true;
-    if (R().fork) for (let i = 0; i < 2; i++) {
+    if (R().fork && R().fork.kinds.length) for (let i = 0; i < 2; i++) {
       const fk = R().fork, live = fk.pick < 0 || fk.pick === i;
       if (live && Math.random() < dt * 5) F.spawn({ x: FORK_X + (i ? WAY_GAP : -WAY_GAP) + rnd(-30, 30), y: FLOOR - rnd(60, 180), vx: rnd(-8, 20), vy: -rnd(14, 40), life: rnd(0.8, 1.6), size: rnd(1.2, 2.4), color: WAY_COL[fk.kinds[i]], wob: 30 });
     }
@@ -1137,7 +1143,7 @@
   // (v3.2b) Asked: "i think the ui/etc could look much better". They were two plain slabs with a small mark.
   function drawWays(ctx, t) {
     const f = R().fork;
-    if (!f || !seen(FORK_X, 400)) return;
+    if (!f || !f.kinds.length || !seen(FORK_X, 400)) return;
     const { poly, glow, pool, block, flame, STONE, STONE2, RIM } = paint;
     for (let i = 0; i < 2; i++) {
       const x = FORK_X + (i ? WAY_GAP : -WAY_GAP), kind = f.kinds[i], c = WAY_COL[kind], open = f.pick < 0, mine = f.pick === i, live = open || mine;
@@ -1639,7 +1645,7 @@
   function label(s) {
     const run = R(), next = G.roman(run.trial + 1), of = G.roman(G.RUN_FIGHTS);
     if (s.id === 'fire' && G.relics.pending()) return [G.T('The Fire'), G.T('Your relic stirs in the flames. Hold it to the fire.'), G.T('awaken it')];
-    if (s.id === 'fire') return [G.T('The Fire'), run.runWon() ? G.T('All {0} trials won. Rest a while.', G.roman(G.RUN_FIGHTS)) : G.T('Trial {0} won. Rest a while; nothing here can hurt you.', G.roman(run.trial)), G.T('warm your hands')];
+    if (s.id === 'fire') return [G.T('The Fire'), run.runWon() ? G.T('All {0} trials won. Rest a while.', G.roman(G.RUN_FIGHTS)) : firstRoad() ? G.T('The road begins. Rest a while; nothing here can hurt you.') : G.T('Trial {0} won. Rest a while; nothing here can hurt you.', G.roman(run.trial)), G.T('warm your hands')];
     if (s.id === 'stone') return [G.T('Second Thoughts'), G.T('Redraw the whole offering ({0} left this run)', run.rerolls), G.T('redraw')];
     if (s.id === 'home') return [G.T('The Way Home'), G.T('The run is won. Back to the camp.'), G.T('go home')];
     if (s.id === 'fountain') {
@@ -1712,7 +1718,7 @@
       const what = run.offerKind === 'relic' ? G.T('THE SPOILS') : G.T('THE OFFERING');
       text(ctx, closed() ? what : REST.taken >= 0 ? G.T('{0}  ·  CHOOSE ONE MORE', what) : REST.extra ? G.T('{0}  ·  CHOOSE TWO', what) : G.T('{0}  ·  CHOOSE ONE', what), ALTAR_X, FLOOR - 200, 12, closed() ? '236,233,244' : paint.GOLD, closed() ? 0.55 : 0.6 + 0.25 * Math.sin(REST.t * 3));
     }
-    if (run.fork && seen(FORK_X, 200) && !(near && near.id === 'way') && !paint.covers(box, FORK_X, FLOOR - 282)) {
+    if (run.fork && run.fork.kinds.length && seen(FORK_X, 200) && !(near && near.id === 'way') && !paint.covers(box, FORK_X, FLOOR - 282)) {
       text(ctx, fogged() ? G.T('THE FORK  ·  CHOOSE A WAY') : G.T('THE FORK'), FORK_X, FLOOR - 282, 12, fogged() ? paint.GOLD : '236,233,244', fogged() ? 0.6 + 0.25 * Math.sin(REST.t * 3) : 0.55);
     }
     if (Lb) {
@@ -1726,9 +1732,10 @@
       const sub = run.solOpen() && !G.relics.pending() ? (offerTaken() ? G.T('Six trials won  ·  the last portal is open') : G.T('Six trials won  ·  take from the offering, then the last portal'))
         : G.relics.pending() && run.runWon() ? G.T('All {0} trials won  ·  your relic stirs at the fire, one last time', RF) : run.runWon()
         ? (run.corrupted.length ? (run.corrupted.length > 1 ? G.T('All {0} trials won  ·  corrupted portals wait, if you dare  ·  or the way home, behind you', RF) : G.T('All {0} trials won  ·  a corrupted portal waits, if you dare  ·  or the way home, behind you', RF)) : G.T('All {0} trials won  ·  the way home is behind you', RF))
+        : firstRoad() ? G.T('The road begins  ·  take from the offering, then the portal')
         : G.relics.pending() ? G.T('Trial {0} won  ·  your relic stirs at the fire', G.roman(run.trial)) : (run.offerKind === 'relic' ? G.T('The corruption is cleansed  ·  take a relic, then choose a portal') : fogged() ? G.T('Trial {0} of {1} won  ·  take from the offering, then choose a way', G.roman(run.trial), RF) : G.T('Trial {0} of {1} won  ·  take from the offering, then choose a portal', G.roman(run.trial), RF));
       text(ctx, sub, cam + W / 2, 66, 12, '236,233,244', 0.45, '500');
-      if (fogged() ? FORK_X > cam + W + 40 : PORTAL_X > cam + W + 40 && offerTaken() && portals().length) text(ctx, fogged() ? G.T('THE FORK  ›') : G.T('THE PORTALS  ›'), cam + W - 96, 40, 12, paint.GOLD, 0.5 + 0.2 * Math.sin(REST.t * 3));
+      if (fogged() ? FORK_X > cam + W + 40 : (firstRoad() ? FORK_X : PORTAL_X) > cam + W + 40 && offerTaken() && portals().length) text(ctx, fogged() ? G.T('THE FORK  ›') : firstRoad() ? G.T('THE PORTAL  ›') : G.T('THE PORTALS  ›'), cam + W - 96, 40, 12, paint.GOLD, 0.5 + 0.2 * Math.sin(REST.t * 3));
       if (!cardFor) drawMap(ctx, cam);
     }
   };
