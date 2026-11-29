@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.1m.
+Version 3.1n.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -116,6 +116,19 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Eos: one maelstrom, on his path (v3.1n)
+
+Asked after v3.1m: "its still showing two separate instances of the maelstrom? i think just the path the player
+goes and if there's a perfect hit where the dash hits when the enemy attacks, then its a special animation."
+v3.1m drew the rings round his path and a second set round where the foe stood.
+- **A True Draw**: only the three flat rings wheeling round the line he took. They hold until the blade is home
+  and let go in gold.
+- **The Maelstrom** (the True Draw cut the boss while it was attacking): the same rings, there on his path,
+  become the ball: five to seven more wind in at every tilt, a shade of him at each. Nothing is drawn on the foe.
+- Damage is as in v3.1m.
+
+Checked in the game against the Knight, attacking and idle: one effect each. Not played by a person.
 
 ## Eos: the Maelstrom is earned (v3.1m)
 

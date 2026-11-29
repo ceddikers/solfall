@@ -1348,6 +1348,10 @@
     }
     return out;
   }
+  // (v3.1n) Asked: "its still showing two separate instances of the maelstrom? i think just the path the player
+  // goes". So there is one thing, on the line he took: three flat rings wheeling round it, which hold until the
+  // blade is home and let go in gold. If that draw cut the boss while it was attacking, the same rings become the
+  // Maelstrom, there on his path: more rings wind in at every tilt and a shade of him shows at each.
   function trueSpin(d, dist, owe) {
     const ang = Math.atan2(d.y, d.x), mx = P.x + d.x * dist / 2, my = P.y - 30 + d.y * dist / 2, f = G.sign(d.x) || P.facing;
     const rings = [
@@ -1357,55 +1361,43 @@
     ];
     const shades = [];
     for (let i = 1; i <= 4; i++) shades.push({ x: P.x + d.x * dist * i / 5, y: P.y + d.y * dist * i / 5, f: i % 2 ? f : -f, dx: i % 2 ? d.x : -d.x, dy: d.y, at: i * C.DRAW_T / 5 });
-    P.maels.push({ kind: 'spin', x: mx, y: my, t: 0, life: 0.5, rings, shades, R: dist / 2 });
-    owe.maels = [];
+    const m = { x: mx, y: my, t: 0, life: owe.t + 0.05, rings, shades, R: dist / 2, dist, burst: 0, full: false };
+    P.maels.push(m);
+    owe.maels = [m];
     G.audio.play('iai'); G.audio.play('whoosh');
     G.fx.flash(GOLD, 0.12, 0.16); G.fx.shake(7); G.fx.punch(0.02);
     G.fx.glint(mouthX(), mouthY(), 70, GOLD, 0.3);
     G.fx.lines(P.x, P.y - 30, 16, GOLD, { r0: 20, speed: [600, 1300] });
     G.fx.slow(0.4, 0.14); // the world catches as he goes
   }
-  // (from sweepCut) something a True Draw crossed: the maelstrom begins round it
-  // (v3.1m) Asked: it should not "attach" to what it hits, and the Maelstrom itself is only for a True Draw that
-  // cuts the boss while it is attacking; any other True Draw gets a lesser one. So: the rings stay where the cut
-  // was made. Full: the whole ball, time slowed, and a shade of him at every ring as it is cut, all the way
-  // round. Lesser: three small rings.
+  // (from sweepCut) a True Draw crossed something. If the boss was attacking, this draw is the Maelstrom.
   function maelAt(t, c, a) {
-    const B = G.boss, o = a.owe;
-    const full = !!B.attackName && !B.staggered && !B.dying;
-    const big = G.clamp(Math.max(t.hw || t.r || 40, t.hh || t.r || 40) * 0.9 + 26, 62, 124) + 8 * a.lvl;
-    const R = full ? big : big * 0.62, n = full ? 5 + a.lvl : 3;
-    const m = { kind: 'orb', x: t.cx, y: t.cy, t: 0, life: 99, R, rings: ringsOf(n, R), burst: 0, full, shades: null };
-    if (full) {
-      m.shades = m.rings.map((r, i) => {
-        const an = -Math.PI / 2 + (i % 2 ? 1 : -1) * (0.5 + Math.floor(i / 2) * 0.85), cs = Math.cos(an), sn = Math.sin(an);
-        return { x: m.x + cs * R * 0.95, y: Math.min(G.FLOOR, m.y + sn * R * 0.8 + 30), f: -G.sign(cs) || 1, dx: -cs, dy: -sn, at: r.delay + 0.02, life: 0.26 };
-      });
-      if (!o.full) {
-        o.full = true; o.dmg = Math.round(o.dmg * C.MAEL_MULT);
-        o.t = Math.max(o.t, m.rings[n - 1].delay + 0.3); P.atkCd = Math.max(P.atkCd, o.t + 0.03); // the blade is home when the last ring is cut
-        G.fx.slow(0.3, 0.16 + 0.3 * o.t);
-        G.fx.vig('12,4,10', 0.6, 0.7); G.fx.cineCut(m.x, m.y, 0.12);
-      }
-    }
-    P.maels.push(m); o.maels.push(m);
+    const B = G.boss, o = a.owe, m = o.maels && o.maels[0];
+    if (!m || o.full || !(B.attackName && !B.staggered && !B.dying)) return;
+    o.full = true; m.full = true; m.life = 99;
+    const R = G.clamp(m.dist * 0.42, 96, 150), more = ringsOf(4 + a.lvl, R);
+    for (const r of more) { r.delay += m.t + 0.04; m.rings.push(r); }
+    m.R = R;
+    more.forEach((r, i) => {
+      const an = -Math.PI / 2 + (i % 2 ? 1 : -1) * (0.5 + Math.floor(i / 2) * 0.85), cs = Math.cos(an), sn = Math.sin(an);
+      m.shades.push({ x: m.x + cs * R * 0.95, y: Math.min(G.FLOOR, m.y + sn * R * 0.8 + 30), f: -G.sign(cs) || 1, dx: -cs, dy: -sn, at: r.delay + 0.02, life: 0.26 });
+    });
+    o.dmg = Math.round(o.dmg * C.MAEL_MULT);
+    o.t = Math.max(o.t, more[more.length - 1].delay - m.t + 0.3); P.atkCd = Math.max(P.atkCd, o.t + 0.03); // the blade is home when the last ring is cut
+    G.fx.slow(0.3, 0.16 + 0.3 * o.t);
+    G.fx.vig('12,4,10', 0.6, 0.7); G.fx.cineCut(m.x, m.y, 0.12);
   }
   function maelStep(dt) {
     for (let i = P.maels.length - 1; i >= 0; i--) {
       const m = P.maels[i];
       m.t += dt;
-      if (m.kind === 'orb') {
-        for (const r of m.rings) {
-          r.a0 += r.dir * r.spin * dt;
-          if (!r.rung && m.t >= r.delay) { r.rung = true; G.audio.play('glint'); if (m.full) { G.audio.play('sweep'); G.fx.kick(Math.cos(r.tilt) * 3, Math.sin(r.tilt) * 3); } }
-        }
-        if (Math.random() < dt * (m.full ? 60 : 18)) { const a = G.rand(0, G.TAU), q = m.R * G.rand(0.5, 1.1); G.fx.spawn({ kind: 'spark', x: m.x + Math.cos(a) * q, y: m.y + Math.sin(a) * q, vx: -Math.sin(a) * 260, vy: Math.cos(a) * 260, life: 0.25, size: G.rand(1.4, 2.6), color: m.burst ? GOLD : HOT, len: 0.05 }); }
-        if (m.burst) { m.burst += dt; if (m.burst > 0.3) P.maels.splice(i, 1); }
-        else if (m.t > 2) P.maels.splice(i, 1); // (never left hanging)
-      } else {
-        for (const r of m.rings) r.a0 += r.dir * r.spin * dt;
-        if (m.t >= m.life) P.maels.splice(i, 1);
+      for (const r of m.rings) {
+        r.a0 += r.dir * r.spin * dt;
+        if (!r.rung && m.t >= r.delay) { r.rung = true; G.audio.play('glint'); G.audio.play('sweep'); G.fx.kick(Math.cos(r.tilt) * 3, Math.sin(r.tilt) * 3); }
       }
+      if (m.full && Math.random() < dt * 60) { const a = G.rand(0, G.TAU), q = m.R * G.rand(0.5, 1.1); G.fx.spawn({ kind: 'spark', x: m.x + Math.cos(a) * q, y: m.y + Math.sin(a) * q, vx: -Math.sin(a) * 260, vy: Math.cos(a) * 260, life: 0.25, size: G.rand(1.4, 2.6), color: m.burst ? GOLD : HOT, len: 0.05 }); }
+      if (m.burst) { m.burst += dt; if (m.burst > 0.3) P.maels.splice(i, 1); }
+      else if (m.t > Math.min(m.life, 2.5)) P.maels.splice(i, 1); // (never left hanging)
     }
   }
   function drawRing(ctx, r, prog, alpha, col, hot, grow) {
@@ -1426,10 +1418,10 @@
   }
   function drawMaels(ctx) {
     for (const m of P.maels) {
-      const out = m.kind === 'spin' ? G.clamp((m.life - m.t) / 0.22, 0, 1) : m.burst ? 1 - m.burst / 0.3 : 1;
-      const grow = m.burst ? 1 + 0.5 * G.ease.outCubic(Math.min(1, m.burst / 0.3)) : 1;
+      const out = m.burst ? 1 - m.burst / 0.3 : G.clamp((m.life - m.t) / 0.22, 0, 1);
+      const grow = m.burst ? 1 + (m.full ? 0.5 : 0.18) * G.ease.outCubic(Math.min(1, m.burst / 0.3)) : 1;
       const col = m.burst ? GOLD : STAR, hot = m.burst ? '255,250,230' : HOT;
-      if (m.kind === 'orb') glowAt(ctx, col, m.x, m.y, m.R * 1.7 * grow, (m.full ? 0.3 : 0.14) * out * Math.min(1, m.t / 0.2));
+      if (m.full) glowAt(ctx, col, m.x, m.y, m.R * 1.7 * grow, 0.3 * out);
       ctx.save(); ctx.translate(m.x, m.y); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       for (const r of m.rings) drawRing(ctx, r, G.clamp((m.t - r.delay) / 0.1, 0, 1), out, col, hot, grow);
       ctx.restore();
@@ -1449,9 +1441,8 @@
     const m0 = (o.maels || [])[0];
     if (m0) { x = m0.x; y = m0.y; } // (where the cut was made, not where the foe has got to)
     if (!o.full) {
-      // the lesser one: the three rings let go, a gold ring and three lines
-      for (let i = 0; i < 3; i++) G.fx.cut(x, y, o.ang + (i - 1) * 0.6, 360 + 60 * i, 4, GOLD, HOT, 0.26);
-      G.fx.ring(x, y, { r0: 20, r1: 150, life: 0.32, color: GOLD, width: 5 });
+      // an ordinary True Draw: the rings on his path let go in gold, and a line of it along the cut
+      G.fx.cut(x, y, o.ang, 620, 5, GOLD, HOT, 0.3);
       G.fx.flash(GOLD, 0.07, 0.18); G.fx.shake(6);
       G.fx.burst(x, y, { n: 10, color: STAR, speed: [40, 240], life: [0.6, 1.2], size: [1.6, 3], grav: 90, wob: 110, drag: 1.4, jitter: 20 });
       G.audio.play('focus', { n: 3 });
