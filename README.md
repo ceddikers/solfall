@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.1l.
+Version 3.1m.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -116,6 +116,22 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Eos: the Maelstrom is earned (v3.1m)
+
+Asked after v3.1l: "i dont want the move to like 'attach' the unit it hits", and the maelstrom "should only occur
+on a perfect timing gold charge and hitting enemy attacking. whereas a normal perfect gold is a lesser maelstrom
+effect". Four questions were put back; the answers: fixed in place, any attack counts, more damage but the
+boss's move is not stopped, and he flickers round it.
+
+- **The rings stay where the cut was made.** They no longer follow the foe.
+- **The Maelstrom**: a True Draw that cuts the boss while it is attacking (winding up counts). The whole ball of
+  six to eight rings, time slowed and the picture drawn in, and a shade of Eos at each ring as it is cut, all
+  the way round; then the gold burst and the split. 25% more damage again (130 at six notches, from 104).
+- **Any other True Draw**: three small rings, a gold ring and three lines at the click. Damage as before.
+- The boss's move is not cut short: that stays Still Point's.
+
+Checked in the game: both forms against the Knight, attacking and idle. Not played by a person.
 
 ## Sol's tells, and Aster lowered (v3.1l)
 

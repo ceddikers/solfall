@@ -37,6 +37,8 @@
     // true one: TRUE_MULT the damage, it passes through attacks, and it is the spin with the maelstrom. Held
     // longer, the charge is kept but goes cold: an ordinary draw.
     TRUE_WIN: 0.2, TRUE_MULT: 1.3,
+    // (v3.1m) the Maelstrom: a True Draw that cuts the boss while it is attacking. MAEL_MULT more again (1.3 x 1.25)
+    MAEL_MULT: 1.25,
     FOCUS: [0.26, 0.52, 0.78],    // (v3.1e-k: 0.07, 0.14, 0.22, which a long press set off by accident) the three ticks of the short hold that arms the draw (v3.1e; v3.1d 0.16/0.32/0.48; v2.1b 0.3/0.65/1.05)
     DRAW_DMG: [18, 46, 80],       // (v3.1d: 80, from 60, now that it is charged; v2.9c: only the full draw is used)
     DRAW_STEP: [170, 230, 300],   // how far it carries her
@@ -1364,23 +1366,40 @@
     G.fx.slow(0.4, 0.14); // the world catches as he goes
   }
   // (from sweepCut) something a True Draw crossed: the maelstrom begins round it
+  // (v3.1m) Asked: it should not "attach" to what it hits, and the Maelstrom itself is only for a True Draw that
+  // cuts the boss while it is attacking; any other True Draw gets a lesser one. So: the rings stay where the cut
+  // was made. Full: the whole ball, time slowed, and a shade of him at every ring as it is cut, all the way
+  // round. Lesser: three small rings.
   function maelAt(t, c, a) {
-    const R = G.clamp(Math.max(t.hw || t.r || 40, t.hh || t.r || 40) * 0.9 + 26, 62, 124) + 8 * a.lvl;
-    const m = { kind: 'orb', id: t.id, ox: 0, oy: 0, x: t.cx, y: t.cy, t: 0, life: 99, R, rings: ringsOf(5 + a.lvl, R), burst: 0 };
-    P.maels.push(m); a.owe.maels.push(m);
+    const B = G.boss, o = a.owe;
+    const full = !!B.attackName && !B.staggered && !B.dying;
+    const big = G.clamp(Math.max(t.hw || t.r || 40, t.hh || t.r || 40) * 0.9 + 26, 62, 124) + 8 * a.lvl;
+    const R = full ? big : big * 0.62, n = full ? 5 + a.lvl : 3;
+    const m = { kind: 'orb', x: t.cx, y: t.cy, t: 0, life: 99, R, rings: ringsOf(n, R), burst: 0, full, shades: null };
+    if (full) {
+      m.shades = m.rings.map((r, i) => {
+        const an = -Math.PI / 2 + (i % 2 ? 1 : -1) * (0.5 + Math.floor(i / 2) * 0.85), cs = Math.cos(an), sn = Math.sin(an);
+        return { x: m.x + cs * R * 0.95, y: Math.min(G.FLOOR, m.y + sn * R * 0.8 + 30), f: -G.sign(cs) || 1, dx: -cs, dy: -sn, at: r.delay + 0.02, life: 0.26 };
+      });
+      if (!o.full) {
+        o.full = true; o.dmg = Math.round(o.dmg * C.MAEL_MULT);
+        o.t = Math.max(o.t, m.rings[n - 1].delay + 0.3); P.atkCd = Math.max(P.atkCd, o.t + 0.03); // the blade is home when the last ring is cut
+        G.fx.slow(0.3, 0.16 + 0.3 * o.t);
+        G.fx.vig('12,4,10', 0.6, 0.7); G.fx.cineCut(m.x, m.y, 0.12);
+      }
+    }
+    P.maels.push(m); o.maels.push(m);
   }
   function maelStep(dt) {
     for (let i = P.maels.length - 1; i >= 0; i--) {
       const m = P.maels[i];
       m.t += dt;
       if (m.kind === 'orb') {
-        const t = G.boss.targets().find((q) => q.id === m.id);
-        if (t) { m.x = t.cx; m.y = t.cy; }
         for (const r of m.rings) {
           r.a0 += r.dir * r.spin * dt;
-          if (!r.rung && m.t >= r.delay) { r.rung = true; G.audio.play('glint'); G.fx.kick(Math.cos(r.tilt) * 2, Math.sin(r.tilt) * 2); }
+          if (!r.rung && m.t >= r.delay) { r.rung = true; G.audio.play('glint'); if (m.full) { G.audio.play('sweep'); G.fx.kick(Math.cos(r.tilt) * 3, Math.sin(r.tilt) * 3); } }
         }
-        if (Math.random() < dt * 50) { const a = G.rand(0, G.TAU), q = m.R * G.rand(0.5, 1.1); G.fx.spawn({ kind: 'spark', x: m.x + Math.cos(a) * q, y: m.y + Math.sin(a) * q, vx: -Math.sin(a) * 260, vy: Math.cos(a) * 260, life: 0.25, size: G.rand(1.4, 2.6), color: m.burst ? GOLD : HOT, len: 0.05 }); }
+        if (Math.random() < dt * (m.full ? 60 : 18)) { const a = G.rand(0, G.TAU), q = m.R * G.rand(0.5, 1.1); G.fx.spawn({ kind: 'spark', x: m.x + Math.cos(a) * q, y: m.y + Math.sin(a) * q, vx: -Math.sin(a) * 260, vy: Math.cos(a) * 260, life: 0.25, size: G.rand(1.4, 2.6), color: m.burst ? GOLD : HOT, len: 0.05 }); }
         if (m.burst) { m.burst += dt; if (m.burst > 0.3) P.maels.splice(i, 1); }
         else if (m.t > 2) P.maels.splice(i, 1); // (never left hanging)
       } else {
@@ -1410,14 +1429,15 @@
       const out = m.kind === 'spin' ? G.clamp((m.life - m.t) / 0.22, 0, 1) : m.burst ? 1 - m.burst / 0.3 : 1;
       const grow = m.burst ? 1 + 0.5 * G.ease.outCubic(Math.min(1, m.burst / 0.3)) : 1;
       const col = m.burst ? GOLD : STAR, hot = m.burst ? '255,250,230' : HOT;
-      if (m.kind === 'orb') glowAt(ctx, col, m.x, m.y, m.R * 1.7 * grow, 0.3 * out * Math.min(1, m.t / 0.2));
+      if (m.kind === 'orb') glowAt(ctx, col, m.x, m.y, m.R * 1.7 * grow, (m.full ? 0.3 : 0.14) * out * Math.min(1, m.t / 0.2));
       ctx.save(); ctx.translate(m.x, m.y); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       for (const r of m.rings) drawRing(ctx, r, G.clamp((m.t - r.delay) / 0.1, 0, 1), out, col, hot, grow);
       ctx.restore();
       if (m.shades) for (const sh of m.shades) {
-        const k = 1 - (m.t - sh.at) / 0.3;
+        const k = 1 - (m.t - sh.at) / (sh.life || 0.3);
         if (m.t < sh.at || k <= 0) continue;
-        ctx.globalAlpha = 0.5 * k;
+        if (sh.life) glowAt(ctx, STAR, sh.x, sh.y - 34, 40, 0.35 * k);
+        ctx.globalAlpha = (sh.life ? 0.8 : 0.5) * k;
         drawBody(ctx, H, { x: sh.x, y: sh.y, facing: sh.f, vx: 0, vy: 0, onGround: false, squash: 0, runT: 0, atk: { kind: 'draw', t: 0.09, a0: 0, a1: 0.1, dx: sh.dx, dy: sh.dy, lvl: 3, heavy: true }, primed: false, hurtFlash: 0, dash: false });
         ctx.globalAlpha = 1;
       }
@@ -1426,6 +1446,18 @@
   // (from landCut) the blade is home on a True Draw: the rings flare and burst, and the place feels it
   function trueLand(x, y, o) {
     for (const m of o.maels || []) if (!m.burst) m.burst = 0.001;
+    const m0 = (o.maels || [])[0];
+    if (m0) { x = m0.x; y = m0.y; } // (where the cut was made, not where the foe has got to)
+    if (!o.full) {
+      // the lesser one: the three rings let go, a gold ring and three lines
+      for (let i = 0; i < 3; i++) G.fx.cut(x, y, o.ang + (i - 1) * 0.6, 360 + 60 * i, 4, GOLD, HOT, 0.26);
+      G.fx.ring(x, y, { r0: 20, r1: 150, life: 0.32, color: GOLD, width: 5 });
+      G.fx.flash(GOLD, 0.07, 0.18); G.fx.shake(6);
+      G.fx.burst(x, y, { n: 10, color: STAR, speed: [40, 240], life: [0.6, 1.2], size: [1.6, 3], grav: 90, wob: 110, drag: 1.4, jitter: 20 });
+      G.audio.play('focus', { n: 3 });
+      return;
+    }
+    G.fx.cine.to = 0;
     G.fx.slow(0.25, 0.22);
     G.fx.impact(x, y, 0.09);
     G.flow.split = { t0: performance.now(), x: x - G.cam.x, y: y - G.cam.y, ang: o.ang, dur: 0.36, amp: 0.5 };
@@ -1472,6 +1504,7 @@
   // The blade is home, and what it cut finds out.
   function landCut(o) {
     G.audio.play('sheath');
+    if (o.full) G.fx.cine.to = 0;
     if (o.tru) for (const m of o.maels || []) if (!m.burst) m.burst = 0.001; // (whatever it cut is gone or would not be hurt: the rings still let go)
     if (o.heavy && !o.echo && G.boon('hanging') && o.cuts.length) hang(o);
     if (P.hush === o) P.hush = null;
