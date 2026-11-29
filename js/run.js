@@ -90,7 +90,7 @@
       blurb: 'Patient and exact. One cut, when it counts.',
       lines: ['Notched blade: every cut that lands notches the sheath, up to six', 'Hold attack for three chimes and let go to draw through the foe. Let go on the third chime for a True Draw', 'Still Point: turn a blow. If the foe struck with its body, he cuts through it'],
       how: {
-        attack: 'Notched blade: cut (10), cut (12), finisher (25). Every cut that lands notches the sheath, up to six (all six, it glows gold). Hold attack for three chimes and let go to draw: he blinks through the foe for 20, and 10 more for every notch it spends (80 at six). Let go right on the third chime for a True Draw: 30% more, and it passes through attacks. A True Draw through a foe that is attacking is a Maelstrom: 25% more again.',
+        attack: 'Notched blade: cut (10), cut (12), finisher (25). Every cut that lands notches the sheath, up to six (all six, it glows gold). Hold attack for three chimes and let go to draw: he blinks through the foe for 20, and 10 more for every notch it spends (80 at six). Let go right on the third chime for a True Draw: 30% more, and it passes through attacks. A True Draw that carries him through a blow and cuts the foe is a Maelstrom: it lands as a riposte, for double.',
         aim: 'The draw goes where you aim. Down in the air strikes below and bounces.',
         dash: 'A dash does not end a charge. Only a True Draw passes through attacks.',
         special: 'Still Point: brace for two thirds of a second. A blow that lands is turned and fills the sheath. If the foe struck with its own body, he cuts through it for 14. Brace just as it lands: the cut deals 40 and stops the foe mid-move. If nothing lands, half the Starlight comes back.',

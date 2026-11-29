@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.1n.
+Version 3.1o.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -116,6 +116,23 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Eos: the Maelstrom needs a blow passed through (v3.1o)
+
+Asked after v3.1n: "i feel like the maelstrom is happening whenever, it needs to hit when its like the instance of
+the damage hits, like it should be a small window but the normal one should be good too. make the dash a bit
+longer too."
+- **The Maelstrom** was given for cutting a boss that was "attacking", and a boss is nearly always in some move.
+  Now the True Draw must **carry him through a blow** (something would have hit him in the quarter second it
+  protects him) **and cut the boss**, in either order. A gold glint on him marks the blow passed.
+- **Its damage**: a blow passed through already makes the next cut a riposte, for double, so the Maelstrom's own
+  25% is gone (it stacked to more than three times a plain draw). At six notches: 80 cold, 104 true, 208 Maelstrom.
+- **The plain True Draw** has a fourth, wide ring on his path, and a real landing: time catches, three gold lines
+  open along the cut, and gold is thrown both ways along it.
+- **The draw carries him further**: 205, 275 and 350 by the size of the draw (from 170, 230, 300).
+
+Checked in the game against the Knight in mid-move: with no blow met, the plain one; with a blow landing on him
+mid-draw, the Maelstrom. Not played by a person.
 
 ## Eos: one maelstrom, on his path (v3.1n)
 

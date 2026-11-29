@@ -38,10 +38,10 @@
     // longer, the charge is kept but goes cold: an ordinary draw.
     TRUE_WIN: 0.2, TRUE_MULT: 1.3,
     // (v3.1m) the Maelstrom: a True Draw that cuts the boss while it is attacking. MAEL_MULT more again (1.3 x 1.25)
-    MAEL_MULT: 1.25,
+    MAEL_MULT: 1, // (v3.1o: 1.25. It now needs a blow passed through, and that already makes the cut a riposte, for double)
     FOCUS: [0.26, 0.52, 0.78],    // (v3.1e-k: 0.07, 0.14, 0.22, which a long press set off by accident) the three ticks of the short hold that arms the draw (v3.1e; v3.1d 0.16/0.32/0.48; v2.1b 0.3/0.65/1.05)
     DRAW_DMG: [18, 46, 80],       // (v3.1d: 80, from 60, now that it is charged; v2.9c: only the full draw is used)
-    DRAW_STEP: [170, 230, 300],   // how far it carries her
+    DRAW_STEP: [205, 275, 350],   // how far it carries her (v3.1o: 170, 230, 300; asked "make the dash a bit longer")
     DRAW_T: 0.1,                  // how long that takes
     DRAW_WAIT: [0.2, 0.32, 0.46], // how long after it the cut lands: the blade going home
     DRAW_GAIN: [12, 24, 44],      // Starlight for each thing a draw cut
@@ -1358,6 +1358,7 @@
       { tilt: ang + 0.07, rx: dist / 2 + 110, ry: 62, a0: Math.PI, dir: f, sweep: G.TAU * 0.92, delay: 0, w: 9, spin: 5, rung: true },
       { tilt: ang - 0.13, rx: dist / 2 + 50, ry: 104, a0: Math.PI * 0.8, dir: -f, sweep: G.TAU * 0.8, delay: 0.03, w: 7, spin: 4, rung: true },
       { tilt: ang + 0.24, rx: dist * 0.3 + 30, ry: 34, a0: Math.PI * 1.2, dir: f, sweep: G.TAU * 0.7, delay: 0.06, w: 5, spin: 6, rung: true },
+      { tilt: ang - 0.3, rx: dist / 2 + 150, ry: 44, a0: Math.PI * 0.6, dir: -f, sweep: G.TAU * 0.86, delay: 0.09, w: 6, spin: 3.4, rung: true }, // (v3.1o: a fourth, wide)
     ];
     const shades = [];
     for (let i = 1; i <= 4; i++) shades.push({ x: P.x + d.x * dist * i / 5, y: P.y + d.y * dist * i / 5, f: i % 2 ? f : -f, dx: i % 2 ? d.x : -d.x, dy: d.y, at: i * C.DRAW_T / 5 });
@@ -1371,10 +1372,23 @@
     G.fx.slow(0.4, 0.14); // the world catches as he goes
   }
   // (from sweepCut) a True Draw crossed something. If the boss was attacking, this draw is the Maelstrom.
-  function maelAt(t, c, a) {
-    const B = G.boss, o = a.owe, m = o.maels && o.maels[0];
-    if (!m || o.full || !(B.attackName && !B.staggered && !B.dying)) return;
+  // (v3.1o) Asked: "the maelstrom is happening whenever, it needs to hit when its like the instance of the damage
+  // hits, like it should be a small window". A boss is nearly always in some move, so "attacking" was no test at
+  // all. Now: the True Draw must pass through a blow (something would have hit him while it carried him, the
+  // quarter second it is protected for) and cut the boss. Either can come first.
+  function maelAt(t, c, a) { if (a.owe.dodged) maelUp(a.owe); }
+  function maelDodge() {
+    const o = P.owed.find((q) => q.tru && !q.full && !q.dodged);
+    if (!o) return;
+    o.dodged = true;
+    G.fx.glint(P.x, P.y - 30, 60, GOLD, 0.3); G.audio.play('focus', { n: 3 });
+    if (o.cuts.length) maelUp(o);
+  }
+  function maelUp(o) {
+    const m = o.maels && o.maels[0];
+    if (!m || o.full) return;
     o.full = true; m.full = true; m.life = 99;
+    const a = { lvl: o.lvl };
     const R = G.clamp(m.dist * 0.42, 96, 150), more = ringsOf(4 + a.lvl, R);
     for (const r of more) { r.delay += m.t + 0.04; m.rings.push(r); }
     m.R = R;
@@ -1441,9 +1455,15 @@
     const m0 = (o.maels || [])[0];
     if (m0) { x = m0.x; y = m0.y; } // (where the cut was made, not where the foe has got to)
     if (!o.full) {
-      // an ordinary True Draw: the rings on his path let go in gold, and a line of it along the cut
-      G.fx.cut(x, y, o.ang, 620, 5, GOLD, HOT, 0.3);
-      G.fx.flash(GOLD, 0.07, 0.18); G.fx.shake(6);
+      // an ordinary True Draw: the rings on his path let go in gold, and the cut opens along his line
+      // (v3.1o: "the normal one should be good too": a catch of time, three gold lines, light thrown along the cut)
+      G.fx.slow(0.4, 0.12); G.fx.stop(0.05); G.fx.punch(0.025);
+      for (let i = 0; i < 3; i++) G.fx.cut(x, y, o.ang + (i - 1) * 0.09, 760 + 120 * i, 6 - i, GOLD, HOT, 0.3 + 0.05 * i);
+      G.fx.lines(x, y, 12, GOLD, { r0: 24, speed: [500, 1100] });
+      G.fx.ripple(x, y, 360, 0.4, 1.1);
+      G.fx.burst(x, y, { n: 14, color: GOLD, speed: [200, 700], angle: o.ang, spread: 0.5, life: [0.15, 0.45], kind: 'spark', size: [2.2, 4] });
+      G.fx.burst(x, y, { n: 14, color: GOLD, speed: [200, 700], angle: o.ang + Math.PI, spread: 0.5, life: [0.15, 0.45], kind: 'spark', size: [2.2, 4] });
+      G.fx.flash(GOLD, 0.1, 0.2); G.fx.shake(9);
       G.fx.burst(x, y, { n: 10, color: STAR, speed: [40, 240], life: [0.6, 1.2], size: [1.6, 3], grav: 90, wob: 110, drag: 1.4, jitter: 20 });
       G.audio.play('focus', { n: 3 });
       return;
@@ -2202,6 +2222,7 @@
     // the guard into the same blow, still in the air, and answer the hit he had just taken
     if (P.cast && P.cast.kind === 'guard' && !P.cast.thrown && !(P.inv > 0)) { turned(srcX, src); return false; }
     if (P.iframes > 0) {
+      if (P.drawIfr > 0) maelDodge(); // (v3.1o) a True Draw carried him through this blow
       if (!P.pdDone) { P.pdDone = true; perfect(); }
       return false;
     }
