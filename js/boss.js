@@ -2722,6 +2722,13 @@
         G.fx.burst(this.x, FLOOR - 8, { n: big ? 18 : 8, color: '10,6,16', speed: [80, big ? 420 : 240], angle: -Math.PI / 2, spread: 2.6, life: [0.4, 0.9], size: [5, big ? 14 : 9] });
         if (big) { G.fx.ripple(this.x, FLOOR - 30, 300, 0.36, 1); G.fx.punch(0.025); if (G.fx.jolt) G.fx.jolt(1.2); }
       },
+      // (v3.1p, for the scripted player in tools/: it never saw these, and they were its most common hurt here)
+      danger() {
+        if (this.st === 'lock') return [this.mx, this.R + 16, this.lockT - this.e + this.diveT];
+        if (this.st === 'dive') return [this.mx, this.R + 16, this.diveT - this.e];
+        if (this.st === 'hop') return [this.mx, (this.heavy ? 84 : 46) + 16, 0.3];
+        return null;
+      },
       slash() {
         this.dead = true; G.audio.play('orbPop');
         G.fx.pop(this.x, this.y, G.pal().boss, this.r);

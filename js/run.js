@@ -581,6 +581,12 @@
   // Difficulty for the current trial: the chosen setting, stepped up once per trial cleared.
   const base = () => G.DIFFS[G.settings.difficulty] || G.DIFFS[1];
   G.diff = function () {
+    const d = diff0(), m = G.settings.difficulty >= 2 && G.boss && G.MERCY[G.boss.id];
+    if (!m) return d;
+    // (v3.1p) Merciless, eased for this boss: G.MERCY (util.js)
+    return Object.assign({}, d, { bossHp: d.bossHp * m.hp, tele: d.tele * m.tele, pace: d.pace * m.pace });
+  };
+  function diff0() {
     const b = base(), n = R.trial - 1, cor = G.corrupt ? G.corrupt.on() : R.corrupt && !G.practice;
     if (n <= 0 && !R.omens.length && !cor) return b;
     const bulwark = R.omens.includes('bulwark'), frenzy = R.omens.includes('frenzy');
@@ -591,7 +597,7 @@
       pace: Math.max((cor ? 0.42 : 0.5) * (b.asc ? 0.9 : 1), Math.max(0.55 * (b.asc ? 0.9 : 1), b.pace * (1 - 0.06 * n)) * (frenzy ? 0.75 : 1) * (cor ? 0.78 : 1)),
       stagger: b.stagger - (bulwark ? 0.8 : 0),
     });
-  };
+  }
   // (v2.8a: in a daily trial these picks come from the day: R.seeded)
   for (const k of ['foe', 'rollCorruption', 'rollRelicReward', 'rollOffer', 'freeBoon', 'freeCurse', 'banish']) {
     const f = R[k];

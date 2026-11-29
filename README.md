@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.1o.
+Version 3.1p.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -116,6 +116,34 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Five bosses eased on Merciless (v3.1p)
+
+Asked: "ease the five bosses on merciless" (Kairo, the Wolf, the Knight, the Warden and Sol, the five the
+scripted player hardly ever beat there).
+- **Each of the five has its own easing on Merciless**, and on Ascension, which is built on it (`G.MERCY` in
+  `js/util.js`, applied in `G.diff` in `js/run.js`). Gentle and Standard are untouched, and so are the Veil, the
+  Magus and the Leviathan.
+
+  | Boss | Health | Warnings | Rest between attacks |
+  | --- | --- | --- | --- |
+  | Kairo | 18% less | 12% longer | 20% more |
+  | The Warden | 18% less | 12% longer | 20% more |
+  | The Wolf | 15% less | 10% longer | 15% more |
+  | The Knight | 10% less | 8% longer | 12% more |
+  | Sol | 12% less | 10% longer | 15% more |
+
+  For Kairo and the Warden that puts their warnings and rest about where Standard's are. What still makes
+  Merciless Merciless for them is the hero's four health and the extra attacks from the first trial.
+- **Measured** with `tools/clear-rates.js` (trial V, Merciless, four heroes at its two best levels of play, 24
+  fights a boss), before and after: the Knight 5 to 9 wins, the Wolf 3 to 6, the Warden 0 to 6, Kairo 0 to 5.
+  The three left alone win about half. So these four are still the harder fights, but no longer walls.
+- **Sol is not measured.** The scripted player never beats her on Standard either (0 of 24, always lost in her
+  second form), so it can't say what her easing did. Her numbers are a judgement, not a result.
+- **The Warden, the Wolf and Kairo are as hard for the scripted player on Standard** (3 of 16, 3 of 16 and 2 of 8
+  at trial V), so what is left of the gap is the fights themselves, or the scripted player, not Merciless.
+- The scripted player now sees the Warden's sunspots (it never did, and they were what hurt it most there).
+  That is part of the Warden's 0 to 6.
 
 ## Eos: the Maelstrom needs a blow passed through (v3.1o)
 

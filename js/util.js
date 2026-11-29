@@ -3,7 +3,7 @@
 
 const G = window.G = {};
 
-G.VERSION = '3.1o';
+G.VERSION = '3.1p';
 G.bgK = 1; // how many pixels per unit the painted backdrops are kept at (set in game.js, resize)
 G.W = 1280;          // logical view size
 G.H = 720;
@@ -167,6 +167,18 @@ G.DIFFS = [
   { name: 'Merciless', hp: 4, bossHp: 1.875, tele: 0.8, pace: 0.7, stagger: 3.2 }, // (v2.9l: bossHp 1.25; v2.9j: bossHp 1.15)
 ];
 G.diff = () => G.DIFFS[G.settings.difficulty] || G.DIFFS[1];
+// (v3.1p) Asked: "ease the five bosses on merciless". The scripted player (tools/clear-rates.js, trial V,
+// Merciless, played at its two best levels) beat the Veil, the Leviathan and the Magus about half the time,
+// and these five hardly ever: Kairo 0 of 24, the Warden 0 of 24, the Wolf 3, the Knight 5, Sol 0 (trial VII).
+// So on Merciless (and Ascension, which is built on it) each of the five is eased by its own measure:
+// hp less health, tele longer warnings, pace more rest between attacks. Applied in G.diff (run.js).
+G.MERCY = {
+  kairo: { hp: 0.82, tele: 1.12, pace: 1.2 },
+  warden: { hp: 0.82, tele: 1.12, pace: 1.2 },
+  knight: { hp: 0.9, tele: 1.08, pace: 1.12 },
+  wolf: { hp: 0.85, tele: 1.1, pace: 1.15 },
+  sol: { hp: 0.88, tele: 1.1, pace: 1.15 },
+};
 // (v3.0c) Ascension: five steps above Merciless, a ladder for each hero, opened by beating Sol on Merciless
 // and climbed by beating her on the step below. Difficulty 3..7 is Ascension +1..+5, and each step keeps
 // everything below it:
