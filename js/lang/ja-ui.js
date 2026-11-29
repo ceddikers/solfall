@@ -237,7 +237,7 @@ G.i18n.add({
   'Trial': '試練',
   'One fight of a run. Each trial is against another boss and is harder than the last.': 'ランの中の一戦。試練ごとに別のボスと戦い、前より手強くなる。',
   'Portal': '門',
-  'After each trial, at the crossroads, walk into a boss’s portal to fight it next. A beaten boss’s portal is sealed.': '試練を終えるたび、分かれ道でボスの門に入ると次に戦う相手が決まる。倒したボスの門は閉ざされる。',
+  'After each trial the road forks. Take a way to meet who waits there, then two bosses show past it. Walk into a portal to fight that boss.': '試練を終えるたび、道がふたつに分かれる。一方を選ぶとそこで待つ者に会え、その先にボスの門がふたつ現れる。門に入るとそのボスと戦う。',
   'Corrupted': '穢れ',
   'Now and then a beaten boss’s portal turns corrupted: an optional, far harder fight that is not a trial. Win it for a second relic and three times the Sunshards; fall in it and the run ends.': '倒したボスの門がときどき穢れる。試練ではない、はるかに厳しい任意の戦い。勝てば2つ目の遺物と3倍の陽片。倒れればランは終わる。',
   'One power chosen at the reliquary before the gate. It lasts the whole run, and stays with you if you fall and go again; it is given up only by going back to the camp.': '門の前の遺物庫で選ぶ力。ランの間ずっと続き、倒れてやり直しても残る。手放すのは野営地へ戻ったときだけ。',

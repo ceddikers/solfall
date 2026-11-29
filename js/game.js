@@ -338,6 +338,8 @@
     const newCorrupt = !G.practice && !corrupt ? R.rollCorruption(id) : null;
     const meta = G.meta.onVictory(grade, id);
     const motes = G.motes.onVictory(grade, id); // (v2.9k)
+    // (v3.2c) a wager on this trial (the Wager Stone, rest.js) is settled; it is paid on the road
+    if (!G.practice && !corrupt) { if (R.wager === trial) { R.wagerRes = P.stats.hits <= 2 ? 'won' : 'lost'; R.wager = 0; } R.roused = false; }
     if (!G.practice && R.sum) R.sum.shards += meta.shards;
     const costume = G.practice ? null : G.mastery.gain(R.hero, 1 + (wonNow ? 3 : 0) + (id === 'sol' ? 2 : 0)); // (v2.8a: mastery, costumes.js; v2.9a: Sol gives 2 more)
     let solFirst = false, solHeroFirst = false, ascOpened = 0, ascBeat = 0;

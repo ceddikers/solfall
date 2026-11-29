@@ -10,7 +10,8 @@
 (function () {
   const FLOOR = G.FLOOR, F = G.fx, rnd = G.rand, W = G.W, TAU = G.TAU;
   const RW = 3820, WALL_L = 120, WALL_R = RW - 110, PAD = 48;
-  const ARCH_X = 210, FIRE_X = 600, MERCH_X = 850, ALTAR_X = 1090, STONE_X = 1400, FOUNT_X = 1610, EVENT_X = 1900, PORTAL_X = 2160, PORTAL_GAP = 192, SEVENTH_X = 3560;
+  const ARCH_X = 210, FIRE_X = 600, MERCH_X = 850, ALTAR_X = 1090, STONE_X = 1400, FOUNT_X = 1610, EVENT_X = 2360, PORTAL_X = 2680, PORTAL_GAP = 192, SEVENTH_X = 3560;
+  const FORK_X = 1900, WAY_GAP = 92, FOG_X = 2090; // (v3.2a) the fork, its two waystones, and where the mist stands
   const TAG_COL = { movement: '127,227,176', weapon: '255,186,92', starlight: '150,225,255', survival: '255,154,166', risk: '255,96,56', pair: '255,210,122', relic: '255,224,138', corrupted: '235,30,80', duo: '255,170,220' };
   // (a hero's own boons are in the hero's colour)
   const colOf = (b) => (b.tag === 'Signature' ? G.hero().col : b.set ? G.SETS[b.set].col : TAG_COL[b.tag.toLowerCase()] || '255,214,140');
@@ -55,15 +56,27 @@
     if (run.beaten.includes(id)) return 'sealed';
     return run.runWon() || run.trialsWon() >= G.TRIALS ? 'sealed' : 'open'; // (v2.9a: six trials, then only the last portal)
   }
+  // (v3.2a) Asked: "instead of having them choose each boss after the first, it can be branching road style like
+  // sts", and then: "portal start -> relic pick -> boss -> split path of two events and then the bosses for that
+  // are revealed, then 2 more, etc." and "i want the bosses to be randomized until its the next step".
+  // So the road no longer shows a portal for every boss. Past the fountain it forks: two waystones, each
+  // marked with who waits down that way (the fortune-teller, the smith, the altar, the shade, the doorway).
+  // The rest of the road is under mist. Take a way and the mist parts: that meeting is there, and past it two
+  // portals, drawn then from the bosses not yet beaten. Corrupted portals stand after them.
+  // run.fork = { trial, kinds: [a, b], pick: -1 | 0 | 1, bosses: [], spent } (kept with the run, so it is saved)
+  const fogged = () => { const f = R().fork; return !!f && f.pick < 0; };
   let portalSt = [], portalKey = '';
   function portals() {
-    const key = G.BOSS_IDS.join(',');
+    const run = R(), f = run.fork;
+    const ids = (f && f.pick >= 0 && !run.solOpen() && !run.runWon() ? f.bosses.filter((id) => !run.beaten.includes(id)) : []).concat(run.corrupted);
+    const key = ids.join(',');
     if (key !== portalKey) {
       portalKey = key;
-      portalSt = G.BOSS_IDS.map((id, i) => ({ id: 'portal', boss: id, x: PORTAL_X + i * PORTAL_GAP, reach: 70, top: 292 }));
+      portalSt = ids.map((id, i) => ({ id: 'portal', boss: id, x: PORTAL_X + i * PORTAL_GAP, reach: 70, top: 292 }));
     }
     return portalSt;
   }
+  const ways = () => (fogged() ? [0, 1].map((i) => ({ id: 'way', i, x: FORK_X + (i ? WAY_GAP : -WAY_GAP), reach: 64, top: 244 })) : []);
   function altars() {
     const offer = G.run.offer || [];
     return offer.map((b, i) => ({ id: 'boon', i, x: ALTAR_X + (i - (offer.length - 1) / 2) * 124, reach: 52, top: 168 }));
@@ -73,6 +86,7 @@
     if (!R().runWon()) out.push({ id: 'merchant', x: MERCH_X, reach: 60, top: 196 }); // (v2.9k: motes.js)
     if (G.run.rerolls > 0 && REST.taken < 0 && G.run.offerKind === 'boon' && G.run.offer.length) out.push({ id: 'stone', x: STONE_X, reach: 60, top: 190 });
     out.push({ id: 'fountain', x: FOUNT_X, reach: 70, top: 200 });
+    out.push(...ways());
     out.push(...evPlaces());
     out.push(...portals());
     out.push({ id: 'seventh', x: SEVENTH_X, reach: 100, top: 418 });
@@ -169,7 +183,7 @@
   REST.enter = function () {
     REST.t = 0; REST.taken = -1; REST.near = null; REST.msgT = 0;
     REST.taken2 = -1; REST.extra = false; REST.awakeT = -1;
-    REST.ev = G.run.seeded('event', rollEvent); // (v2.8a: from the day, in a daily trial)
+    enterFork();
     // (v2.9k) the merchant's stock, once for each road (a run continued keeps the road's own)
     const run = G.run;
     if (!run.runWon() && (!run.merch || run.merch.trial !== run.trial)) { run.seeded('merch', () => G.motes.rollStock()); run.merch.trial = run.trial; }
@@ -193,6 +207,8 @@
     if (!s) return;
     REST.taken = s.taken; REST.taken2 = s.taken2; REST.extra = !!s.extra;
     REST.ev = !s.ev ? null : s.ev.kind === 'duel' ? makeEvent('duel') : s.ev;
+    if (fogged()) REST.ev = null; // (a save from before the fork: its meeting waits down a way now)
+    REST.fogK = fogged() ? 1 : 0;
     initTurn(); cardFor = null;
     G.player.x = G.clamp(s.x || REST.spawn(), WALL_L + 20, WALL_R - 20); G.player.facing = s.f || 1;
     G.cam.x = REST.camTarget();
@@ -305,6 +321,7 @@
       if (G.relics.pending()) { G.audio.play('empty'); say(G.T('Your relic stirs at the fire')); return; }
       G.audio.play('uiSelect');
       if (st === 'corrupt') { G.audio.play('roar'); F.shake(8); }
+      run.roused = st !== 'corrupt' && isRoused(s.boss);
       G.enterPortal(s.boss, st === 'corrupt');
     } else if (s.id === 'seventh') {
       // (v2.9a) six trials won: it opens on Sol
@@ -328,6 +345,8 @@
       G.audio.play('uiSelect');
       G.ui.showFountain();
     } else if (s.id === 'merchant') { G.audio.play('uiSelect'); G.ui.showMerchant(); }
+    else if (s.id === 'way') takeWay(s);
+    else if (s.id === 'meet') meet(s);
     else if (s.id === 'card') turnCard(s);
     else if (s.id === 'smith') smith();
     else if (s.id === 'pledge') pledge(s);
@@ -426,6 +445,95 @@
     const kinds = ['fortune', 'smith', 'pledge', 'duel'].filter((k) => k !== run.lastEvent && (k !== 'smith' || run.temperable().length));
     return makeEvent(G.pick(kinds));
   }
+  // (v3.2a) the fork: two different meetings to choose between, never the one met on the last road. The
+  // Champion's doorway, when it would have opened, is one of the two (his duel is now a choice).
+  // (v3.2c) Five more ways, so the same pairs do not keep coming round: the Quiet Fire (one more health for the
+  // run), the Mote Cache, the Thorn Altar (a health for two boons), the Star Spring (Dawnbreak full) and the
+  // Wager Stone (win the next trial hit twice or less, for Motes). Each is one thing to touch, once.
+  const MEET = { camp: 1, cache: 1, blood: 1, spring: 1, wager: 1 };
+  const CACHE = () => 30 + 6 * R().trial, WAGER_PAY = 70, ROUSE_CHANCE = 0.3;
+  const WAY_COL = { fortune: EV_COL.fortune, smith: EV_COL.smith, pledge: EV_COL.pledge, duel: EV_COL.duel, champion: '255,226,186',
+    camp: '255,176,104', cache: '160,226,255', blood: '255,70,96', spring: '255,240,170', wager: '255,206,110' };
+  const wayName = (k) => ({ fortune: G.T('The Fortune-Teller'), smith: G.T('The Wandering Smith'), pledge: G.T('The Omen Altar'), duel: G.T('The Duelling Shade'), champion: G.T('The Doorway'),
+    camp: G.T('The Quiet Fire'), cache: G.T('The Mote Cache'), blood: G.T('The Thorn Altar'), spring: G.T('The Star Spring'), wager: G.T('The Wager Stone') }[k]);
+  const wayDesc = (k) => ({
+    camp: G.T('Rest here: one more health for the run.'),
+    cache: G.T('Motes left under a cairn: {0}.', CACHE()),
+    blood: G.T('Give one health for the run. Take two boons.'),
+    spring: G.T('Drink: Dawnbreak is full for the next trial.'),
+    wager: G.T('Win the next trial hit twice or less: {0} Motes.', WAGER_PAY),
+    fortune: G.T('Turn one of three cards: a boon, Motes, or a corrupted boon.'),
+    smith: G.T('Pay Motes for one more of a boon you hold.'),
+    pledge: G.T('An omen more next trial, for a second boon from the offering.'),
+    duel: G.T('Strike it three times before it touches you, for a relic.'),
+    champion: G.T('Someone waits in the light. A duel: lose it, and you lose nothing.'),
+  }[k]);
+  function rollFork() {
+    const run = R();
+    let kinds = ['fortune', 'smith', 'pledge', 'duel', 'camp', 'cache', 'blood', 'spring', 'wager'].filter((k) => (k !== 'smith' || run.temperable().length) && (k !== 'blood' || P().maxHp > 2));
+    if (kinds.length > 2) kinds = kinds.filter((k) => k !== run.lastEvent);
+    kinds = G.shuffle(kinds).slice(0, 2);
+    if (champDoor()) kinds[Math.random() < 0.5 ? 0 : 1] = 'champion';
+    if (G.debug.event) kinds[0] = G.debug.event;
+    return { trial: run.trial, kinds, pick: -1, bosses: [], spent: false };
+  }
+  // on to the road: a new fork after a trial won; the same one, as it was left, after a corrupted portal
+  function enterFork() {
+    const run = R();
+    if (run.runWon() || run.solOpen()) { run.fork = null; REST.ev = run.seeded('event', rollEvent); } // (no bosses left to choose: the road as it was)
+    else {
+      if (!run.fork || run.fork.trial !== run.trial) run.fork = run.seeded('fork', rollFork);
+      const f = run.fork;
+      REST.ev = f.pick >= 0 && !f.spent ? makeEvent(f.kinds[f.pick]) : null;
+    }
+    REST.fogK = fogged() ? 1 : 0;
+    // (v3.2c) a wager settled in the last trial is paid, or not, as the hero steps on to the road
+    if (run.wagerRes) {
+      const won = run.wagerRes === 'won'; run.wagerRes = null;
+      say(won ? G.T('Wager won: +{0} Motes', G.motes.add(WAGER_PAY)) : G.T('Wager lost')); REST.msgT = 4;
+      G.audio.play(won ? 'segment' : 'uiMove');
+    }
+  }
+  const isRoused = (id) => { const f = R().fork; return !!f && f.roused === id && !R().corrupted.includes(id); };
+  // one of the five plain ways: touched once
+  function meet(s) {
+    const ev = REST.ev, run = R(), p = P(), c = WAY_COL[ev.kind];
+    if (ev.done) { G.audio.play('uiMove'); return; }
+    let got = '';
+    if (ev.kind === 'camp') { run.bonusHp = (run.bonusHp || 0) + 1; got = G.T('One more health, for the run'); G.audio.play('heal'); }
+    else if (ev.kind === 'cache') { got = G.T('+{0} Motes', G.motes.add(CACHE())); G.audio.play('segment'); }
+    else if (ev.kind === 'blood') {
+      if (p.maxHp <= 2) { G.audio.play('empty'); say(G.T('You have too little to give')); return; }
+      run.bonusHp = (run.bonusHp || 0) - 1;
+      const names = [];
+      for (let i = 0; i < 2; i++) { const was = run.crownSet(), dw = run.duo(), b = run.freeBoon(); if (b) { names.push(b.name); crowned(was); duoed(dw); } }
+      if (!names.length) names.push(G.T('+{0} Motes', G.motes.add(60)));
+      got = names.join('  +  ');
+      G.audio.play('shatter'); G.audio.play('segment'); F.shake(6); F.flash(c, 0.12, 0.25);
+    } else if (ev.kind === 'spring') { p.ult = 100; run.ult = 100; got = G.T('Dawnbreak is full'); G.audio.play('heal'); G.audio.play('crownTaken'); }
+    else if (ev.kind === 'wager') { run.wager = run.trial + 1; got = G.T('The wager is made'); G.audio.play('pledge'); }
+    ev.done = true;
+    retake();
+    F.ring(s.x, FLOOR - 90, { r0: 10, r1: 170, life: 0.5, color: c, width: 5 });
+    F.burst(s.x, FLOOR - 80, { n: 18, color: c, speed: [40, 240], life: [0.5, 1.1], size: [2, 4], grav: -160, wob: 90 });
+    F.burst(p.x, p.y - 10, { n: 12, color: c, speed: [20, 130], life: [0.6, 1.2], size: [2, 4], grav: -220, wob: 130, jitter: 22 });
+    say(got); REST.msgT = 3.4;
+    cardFor = null;
+  }
+  function takeWay(s) {
+    const run = R(), f = run.fork, kind = f.kinds[s.i], c = WAY_COL[kind];
+    f.pick = s.i;
+    f.bosses = run.seeded('way', () => G.shuffle(run.left()).slice(0, 2)); // (only now are its bosses drawn)
+    // (v3.2c) now and then one of the two is roused: it fights its own way (G.twist, as on Ascension +3) and pays more
+    f.roused = run.seeded('rouse', () => (Math.random() < ROUSE_CHANCE ? f.bosses[Math.random() < 0.5 ? 0 : f.bosses.length - 1] : null));
+    run.ways = run.ways || []; run.ways[run.trial] = kind;
+    REST.ev = makeEvent(kind);
+    G.audio.play('uiSelect'); G.audio.play('whoosh'); F.shake(3);
+    F.ring(s.x, FLOOR - 110, { r0: 10, r1: 170, life: 0.5, color: c, width: 5 });
+    F.burst(s.x, FLOOR - 110, { n: 16, color: c, speed: [40, 220], life: [0.5, 1.1], size: [2, 4], grav: -140, wob: 90 });
+    say(G.T('The mist parts'));
+    cardFor = null;
+  }
   function makeEvent(kind) {
     R().lastEvent = kind;
     const ev = { kind, done: false, t: 0 };
@@ -443,6 +551,7 @@
     if (ev.kind === 'pledge') return [{ id: 'pledge', x: EVENT_X, reach: 70, top: 220 }];
     if (ev.kind === 'duel' && ev.state === 'wait') return [{ id: 'duel', x: ev.sh.x, reach: 90, top: 150 }];
     if (ev.kind === 'champion' && !ev.done) return [{ id: 'door', x: EVENT_X, reach: 80, top: 262 }];
+    if (MEET[ev.kind]) return [{ id: 'meet', x: EVENT_X, reach: 84, top: 256 }];
     return [];
   }
 
@@ -624,6 +733,7 @@
   function drawEvent(ctx, t) {
     const ev = REST.ev;
     if (!ev || !seen(EVENT_X, 500)) return;
+    if (MEET[ev.kind]) { drawMeet(ctx, t, ev); return; }
     const { poly, glow, pool, block, diamond, STONE, STONE2, DARK, RIM } = paint, x = EVENT_X;
     if (ev.kind === 'fortune') {
       const c = EV_COL.fortune;
@@ -787,6 +897,14 @@
     const p = P(), I = G.input;
     REST.t += dt;
     if (REST.msgT > 0) REST.msgT -= dt;
+    // (v3.2a) the mist stops the hero until a way is taken, then thins away; a meeting used is not met again
+    G.bounds.r = fogged() ? FOG_X - 40 : WALL_R;
+    if (!fogged() && REST.fogK > 0) REST.fogK = Math.max(0, REST.fogK - dt / 1.5);
+    if (R().fork && REST.ev && REST.ev.done) R().fork.spent = true;
+    if (R().fork) for (let i = 0; i < 2; i++) {
+      const fk = R().fork, live = fk.pick < 0 || fk.pick === i;
+      if (live && Math.random() < dt * 5) F.spawn({ x: FORK_X + (i ? WAY_GAP : -WAY_GAP) + rnd(-30, 30), y: FLOOR - rnd(60, 180), vx: rnd(-8, 20), vy: -rnd(14, 40), life: rnd(0.8, 1.6), size: rnd(1.2, 2.4), color: WAY_COL[fk.kinds[i]], wob: 30 });
+    }
     let best = null, bd = 1e9;
     for (const s of places()) {
       const d = Math.abs(p.x - s.x);
@@ -885,10 +1003,292 @@
     drawAltars(ctx, t);
     drawStone(ctx, t);
     drawFountain(ctx, t);
+    drawWays(ctx, t);
     drawEvent(ctx, t);
     drawPortals(ctx, t);
     drawSeventh(ctx, t);
+    drawFog(ctx, t);
   };
+
+  // (v3.2a) a meeting's mark: on its waystone, and small on the map
+  function emblem(ctx, kind, x, y, s, col, a) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.strokeStyle = G.rgba(col, a); ctx.fillStyle = G.rgba(col, a); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (kind === 'fortune') { // a card, and the stone on its face
+      ctx.rotate(-0.16); ctx.strokeRect(-12, -18, 24, 36);
+      ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6, 0); ctx.lineTo(0, 9); ctx.lineTo(-6, 0); ctx.closePath(); ctx.fill();
+    } else if (kind === 'smith') { // a hammer
+      ctx.rotate(-0.6); ctx.beginPath(); ctx.moveTo(0, 20); ctx.lineTo(0, -8); ctx.stroke(); ctx.fillRect(-13, -18, 26, 11);
+    } else if (kind === 'pledge') { // an open eye
+      ctx.beginPath(); ctx.moveTo(-18, 0); ctx.quadraticCurveTo(0, -17, 18, 0); ctx.quadraticCurveTo(0, 17, -18, 0); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 3, 8, 0, 0, TAU); ctx.fill();
+    } else if (kind === 'duel') { // two blades crossed
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 13, 18); ctx.lineTo(-d * 13, -18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(d * 13 - 6, 9); ctx.lineTo(d * 13 + 5, 15); ctx.stroke(); }
+    } else if (kind === 'camp') { // a tent, and its fire
+      ctx.beginPath(); ctx.moveTo(-18, 16); ctx.lineTo(0, -16); ctx.lineTo(18, 16); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 16); ctx.quadraticCurveTo(-7, 6, 0, -2); ctx.quadraticCurveTo(7, 6, 0, 16); ctx.fill();
+    } else if (kind === 'cache') { // three motes
+      for (const [ox, oy, r] of [[-9, 8, 6], [9, 8, 6], [0, -8, 7]]) { ctx.beginPath(); ctx.moveTo(ox, oy - r * 1.4); ctx.lineTo(ox + r, oy); ctx.lineTo(ox, oy + r * 1.4); ctx.lineTo(ox - r, oy); ctx.closePath(); ctx.fill(); }
+    } else if (kind === 'blood') { // a drop on a thorn
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.quadraticCurveTo(13, 2, 9, 9); ctx.arc(0, 9, 9, 0, Math.PI); ctx.quadraticCurveTo(-13, 2, 0, -18); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-18, 20); ctx.lineTo(18, 20); ctx.stroke();
+    } else if (kind === 'spring') { // a four-pointed star over water
+      ctx.beginPath(); ctx.moveTo(0, -20); ctx.quadraticCurveTo(2, -6, 14, -4); ctx.quadraticCurveTo(2, -2, 0, 12); ctx.quadraticCurveTo(-2, -2, -14, -4); ctx.quadraticCurveTo(-2, -6, 0, -20); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-16, 18); ctx.quadraticCurveTo(-8, 13, 0, 18); ctx.quadraticCurveTo(8, 23, 16, 18); ctx.stroke();
+    } else if (kind === 'wager') { // a pair of scales
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 18); ctx.moveTo(-8, 18); ctx.lineTo(8, 18); ctx.moveTo(-17, -12); ctx.lineTo(17, -8); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-17, -2, 7, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(17, 4, 7, 0, Math.PI); ctx.closePath(); ctx.fill();
+    } else { // the doorway: a rising sun
+      ctx.beginPath(); ctx.arc(0, 8, 10, Math.PI, 0); ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 5; i++) { const an = Math.PI + (i + 0.5) / 5 * Math.PI; ctx.beginPath(); ctx.moveTo(Math.cos(an) * 15, 8 + Math.sin(an) * 15); ctx.lineTo(Math.cos(an) * 22, 8 + Math.sin(an) * 22); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(-20, 10); ctx.lineTo(20, 10); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // (v3.2c) the five plain ways, as places on the road. Each dims once it is used.
+  function drawMeet(ctx, t, ev) {
+    const { poly, glow, pool, block, flame, diamond, STONE, STONE2, DARK, RIM } = paint, x = EVENT_X, c = WAY_COL[ev.kind], on = ev.done ? 0.25 : 1;
+    if (ev.kind === 'camp') {
+      // a lean-to of hide over a bedroll, a small fire before it, a pot hung over the flames
+      glow(ctx, c, x + 40, FLOOR - 40, 210, (0.34 + 0.05 * Math.sin(t * 10)) * on);
+      poly(ctx, [x - 150, FLOOR, x - 60, FLOOR - 128, x - 52, FLOOR - 128, x + 4, FLOOR], '#231a36');
+      poly(ctx, [x - 150, FLOOR, x - 60, FLOOR - 128, x - 78, FLOOR], '#17112a');
+      ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 56, FLOOR - 140); ctx.lineTo(x - 56, FLOOR); ctx.stroke();
+      poly(ctx, [x - 120, FLOOR, x - 116, FLOOR - 12, x - 40, FLOOR - 12, x - 34, FLOOR], '#3a2c50');
+      for (const s of [-1, 1]) { ctx.strokeStyle = '#2b2440'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 40 + s * 34, FLOOR); ctx.lineTo(x + 40, FLOOR - 76); ctx.stroke(); }
+      ctx.strokeStyle = G.rgba(RIM, 0.4); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 40, FLOOR - 76); ctx.lineTo(x + 40, FLOOR - 48); ctx.stroke();
+      poly(ctx, [x + 29, FLOOR - 48, x + 51, FLOOR - 48, x + 47, FLOOR - 32, x + 33, FLOOR - 32], '#1b1530');
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = '#2a1c14'; ctx.fillRect(x + 22 + i * 10, FLOOR - 7 - (i % 2) * 3, 12, 6); }
+      if (!ev.done) flame(ctx, x + 40, FLOOR - 4, 30, 44, c, t, 7); else { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { ctx.fillStyle = G.rgba(c, 0.4 + 0.2 * Math.sin(t * 3 + i)); ctx.fillRect(x + 28 + i * 7, FLOOR - 8, 4, 3); } ctx.globalCompositeOperation = 'source-over'; }
+      pool(ctx, c, x + 40, 150, 0.4 * on);
+    } else if (ev.kind === 'cache') {
+      // a cairn of flat stones, split, with motes held in it
+      glow(ctx, c, x, FLOOR - 70, 170, (0.3 + 0.06 * Math.sin(t * 3)) * on);
+      for (let i = 0; i < 5; i++) { const w = 120 - i * 20, y0 = i * 22; block(ctx, x + (i % 2 ? 5 : -4), w, 22, y0, i % 2 ? STONE : STONE2); }
+      poly(ctx, [x - 16, FLOOR - 22, x - 10, FLOOR - 96, x + 12, FLOOR - 96, x + 18, FLOOR - 22], '#06040e', false);
+      if (!ev.done) {
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 6; i++) { const a = t * 1.6 + i * 1.05, r = 9 + (i % 3) * 5; diamond(ctx, x + Math.cos(a) * r, FLOOR - 60 + Math.sin(a * 1.3) * 26, 3, 5, G.rgba(i % 2 ? c : '236,250,255', 0.9)); }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      pool(ctx, c, x, 110, 0.34 * on);
+    } else if (ev.kind === 'blood') {
+      // a low altar grown over with thorns, a bowl cut into its top
+      const g = ctx.createRadialGradient(x, FLOOR - 80, 10, x, FLOOR - 80, 190);
+      g.addColorStop(0, 'rgba(10,0,6,' + 0.5 * on + ')'); g.addColorStop(1, 'rgba(10,0,6,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 190, FLOOR - 270, 380, 380);
+      glow(ctx, c, x, FLOOR - 84, 130, (0.26 + 0.07 * Math.sin(t * 4)) * on);
+      block(ctx, x, 132, 12, 0, STONE2); block(ctx, x, 104, 54, 12, STONE);
+      poly(ctx, [x - 30, FLOOR - 66, x - 22, FLOOR - 58, x + 22, FLOOR - 58, x + 30, FLOOR - 66], '#0a0208');
+      ctx.strokeStyle = '#1a0d1c'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(x + s * 70, FLOOR); ctx.bezierCurveTo(x + s * 96, FLOOR - 70, x + s * 30, FLOOR - 110, x + s * 58, FLOOR - 168); ctx.stroke();
+        for (let i = 0; i < 5; i++) { const k = (i + 1) / 6, tx = x + s * (70 + Math.sin(k * 3.4) * 22 - k * 14), ty = FLOOR - k * 162; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + s * (i % 2 ? 14 : -12), ty - 8); ctx.stroke(); }
+      }
+      ctx.lineCap = 'butt';
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = G.rgba(c, 0.8 * on); ctx.beginPath(); ctx.ellipse(x, FLOOR - 64, 22, 4, 0, 0, TAU); ctx.fill();
+      if (!ev.done) { const k = (t * 0.7) % 1; ctx.fillStyle = G.rgba(c, 1 - k); ctx.beginPath(); ctx.ellipse(x - 34, FLOOR - 56 + k * 44, 2, 4, 0, 0, TAU); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over';
+      pool(ctx, c, x, 120, 0.3 * on);
+    } else if (ev.kind === 'spring') {
+      // a ring of stones round still water with the sky's stars in it, and a pale shaft standing over it
+      glow(ctx, c, x, FLOOR - 90, 220, (0.22 + 0.05 * Math.sin(t * 2)) * on);
+      if (!ev.done) {
+        const g = ctx.createLinearGradient(0, FLOOR - 330, 0, FLOOR);
+        g.addColorStop(0, 'rgba(255,240,170,0)'); g.addColorStop(1, 'rgba(255,240,170,0.34)');
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; poly(ctx, [x - 26, FLOOR - 330, x + 26, FLOOR - 330, x + 70, FLOOR - 8, x - 70, FLOOR - 8], null, false); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+      }
+      for (let i = 0; i < 7; i++) { const bx = x - 96 + i * 32; block(ctx, bx, 26, 14 + (i * 7) % 9, 0, i % 2 ? STONE : STONE2); }
+      ctx.fillStyle = '#0a0a22'; ctx.beginPath(); ctx.ellipse(x, FLOOR - 16, 84, 9, 0, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = G.rgba(c, 0.28 * on); ctx.beginPath(); ctx.ellipse(x, FLOOR - 16, 84, 9, 0, 0, TAU); ctx.fill();
+      for (let i = 0; i < 7; i++) { const sx = x - 66 + ((i * 53) % 132), tw = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.9); diamond(ctx, sx, FLOOR - 16 + ((i * 5) % 7) - 3, 1.5 + tw, 2.5 + tw * 1.5, G.rgba('255,255,255', (0.4 + 0.5 * tw) * on)); }
+      if (!ev.done) for (let i = 0; i < 5; i++) { const k = (t * 0.25 + i / 5) % 1; diamond(ctx, x - 40 + ((i * 37) % 80) + Math.sin(t + i) * 6, FLOOR - 20 - k * 250, 2.5, 5, G.rgba(c, 0.9 * (1 - k))); }
+      ctx.globalCompositeOperation = 'source-over';
+      pool(ctx, c, x, 150, 0.36 * on);
+    } else if (ev.kind === 'wager') {
+      // a standing stone with a great pair of scales hung from it; one pan sinks once the wager is made
+      glow(ctx, c, x, FLOOR - 150, 170, (0.24 + 0.05 * Math.sin(t * 2.6)) * on + (ev.done ? 0.06 : 0));
+      block(ctx, x, 96, 10, 0, STONE2);
+      poly(ctx, [x - 16, FLOOR - 10, x - 12, FLOOR - 214, x, FLOOR - 232, x + 12, FLOOR - 214, x + 16, FLOOR - 10], STONE);
+      const tip = ev.done ? 0.2 : Math.sin(t * 1.1) * 0.07, bx = Math.cos(tip) * 78, by = Math.sin(tip) * 78, py = FLOOR - 204;
+      ctx.strokeStyle = G.rgba(c, 0.9); ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x - bx, py - by); ctx.lineTo(x + bx, py + by); ctx.stroke();
+      ctx.lineWidth = 1.2;
+      for (const s of [-1, 1]) {
+        const hx = x + s * bx, hy = py + s * by, pan = hy + 70;
+        ctx.strokeStyle = G.rgba(c, 0.6); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - 20, pan); ctx.moveTo(hx, hy); ctx.lineTo(hx + 20, pan); ctx.stroke();
+        ctx.fillStyle = '#1b1530'; ctx.beginPath(); ctx.arc(hx, pan, 22, 0, Math.PI); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = G.rgba(c, 0.8); ctx.beginPath(); ctx.arc(hx, pan, 22, 0, Math.PI); ctx.closePath(); ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+        if (s > 0) for (let i = 0; i < 3; i++) diamond(ctx, hx - 8 + i * 8, pan - 3 - (i % 2) * 4, 3, 5, G.rgba('160,226,255', 0.9));
+        else if (ev.done) { ctx.fillStyle = G.rgba(c, 0.9); ctx.beginPath(); ctx.arc(hx, pan - 6, 5, 0, TAU); ctx.fill(); }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx.lineCap = 'butt';
+      ctx.globalCompositeOperation = 'lighter'; diamond(ctx, x, py, 5, 8, G.rgba(c, 0.95)); ctx.globalCompositeOperation = 'source-over';
+      pool(ctx, c, x, 120, 0.3 * on);
+    }
+  }
+
+  // The fork: two tall waystones. Each has the mark of who waits down its way cut inside a ring of light, and
+  // a lantern burning in that meeting's colour. The one taken stays lit; the other goes dark.
+  // (v3.2b) Asked: "i think the ui/etc could look much better". They were two plain slabs with a small mark.
+  function drawWays(ctx, t) {
+    const f = R().fork;
+    if (!f || !seen(FORK_X, 400)) return;
+    const { poly, glow, pool, block, flame, STONE, STONE2, RIM } = paint;
+    for (let i = 0; i < 2; i++) {
+      const x = FORK_X + (i ? WAY_GAP : -WAY_GAP), kind = f.kinds[i], c = WAY_COL[kind], open = f.pick < 0, mine = f.pick === i, live = open || mine;
+      const on = REST.near && REST.near.id === 'way' && REST.near.i === i;
+      const lit = open ? 0.62 + 0.14 * Math.sin(t * 2.4 + i * 2) + (on ? 0.3 : 0) : mine ? 0.6 : 0.06;
+      const lean = i ? 5 : -5, cx = x + lean * 0.5, cy = FLOOR - 118;
+      if (live) glow(ctx, c, cx, cy, on ? 210 : 160, 0.2 * lit + (on ? 0.1 : 0));
+      // the stone, on two worn steps
+      block(ctx, x, 104, 8, 0, STONE2); block(ctx, x, 84, 7, 8, STONE);
+      poly(ctx, [x - 36, FLOOR - 15, x - 33 + lean, FLOOR - 182, x - 15 + lean, FLOOR - 222, x + 17 + lean, FLOOR - 215, x + 34 + lean, FLOOR - 176, x + 36, FLOOR - 15], STONE);
+      poly(ctx, [x - 36, FLOOR - 15, x - 33 + lean, FLOOR - 182, x - 15 + lean, FLOOR - 222, x - 9 + lean, FLOOR - 180, x - 17, FLOOR - 15], STONE2);
+      ctx.fillStyle = G.rgba(RIM, 0.35); ctx.fillRect(x - 15 + lean, FLOOR - 222, 32, 2);
+      // the mark, in its ring
+      ctx.fillStyle = 'rgba(6,4,14,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, 36, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      const la = Math.min(1, lit + 0.15);
+      ctx.fillStyle = G.rgba(c, 0.1 * la); ctx.beginPath(); ctx.arc(cx, cy, 36, 0, TAU); ctx.fill();
+      ctx.strokeStyle = G.rgba(c, 0.85 * la); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 36, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 1.5;
+      for (let j = 0; j < 12; j++) {
+        const an = j / 12 * TAU + (live ? t * 0.25 * (i ? -1 : 1) : 0);
+        ctx.strokeStyle = G.rgba(c, (j % 3 ? 0.35 : 0.8) * la);
+        ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * 41, cy + Math.sin(an) * 41); ctx.lineTo(cx + Math.cos(an) * (j % 3 ? 45 : 48), cy + Math.sin(an) * (j % 3 ? 45 : 48)); ctx.stroke();
+      }
+      emblem(ctx, kind, cx, cy, 1.3, c, la);
+      // three small cuts under it, like a line of writing
+      for (let j = -1; j <= 1; j++) { ctx.fillStyle = G.rgba(c, 0.4 * la); ctx.fillRect(cx - 4 + j * 14, FLOOR - 56, 8, 2); }
+      ctx.globalCompositeOperation = 'source-over';
+      // the lantern, on an iron arm reaching down the way
+      const ax = x + 30 + lean, ay = FLOOR - 196, lx = x + 62, ly = FLOOR - 190;
+      ctx.strokeStyle = '#17122c'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(lx - 6, ay - 26, lx, ly - 22); ctx.stroke();
+      const sw = Math.sin(t * 1.3 + i * 2) * 2;
+      ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lx, ly - 22); ctx.lineTo(lx + sw, ly - 8); ctx.stroke(); ctx.lineCap = 'butt';
+      poly(ctx, [lx + sw - 8, ly - 8, lx + sw + 8, ly - 8, lx + sw + 6, ly + 14, lx + sw - 6, ly + 14], 'rgba(10,8,22,0.9)', G.rgba(live ? c : RIM, live ? 0.7 : 0.3));
+      if (live) { flame(ctx, lx + sw, ly + 12, 9, 15, c, t, 3 + i); glow(ctx, c, lx + sw, ly + 2, 70, 0.3 + 0.06 * Math.sin(t * 9 + i)); }
+      // flat stones leading on from it, into the mist
+      for (let j = 0; j < 5; j++) { ctx.fillStyle = G.rgba(live ? c : RIM, (live ? 0.34 : 0.1) * (1 - j * 0.17)); ctx.beginPath(); ctx.ellipse(x + 60 + j * 30, FLOOR + 7 + (i ? 8 : 0) + (j % 2) * 2, 10 - j, 2.6, 0, 0, TAU); ctx.fill(); }
+      pool(ctx, c, x + 20, 120, open ? 0.3 : mine ? 0.24 : 0.04);
+    }
+  }
+  // The mist over the road past the fork. It is pale and rolling, not a wall of dark, and two arches stand in
+  // it that cannot be read yet: nothing beyond shows until a way is taken, and then it thins and blows off.
+  function drawFog(ctx, t) {
+    const k = REST.fogK || 0, cam = G.cam.x, x1 = cam + W + PAD + 20;
+    if (k <= 0 || x1 < FOG_X - 260) return;
+    const e = k * k * (3 - 2 * k), a0 = FOG_X - 110, drift = (1 - e) * 320, glow = paint.glow;
+    const g = ctx.createLinearGradient(a0, 0, FOG_X + 150, 0);
+    g.addColorStop(0, 'rgba(52,47,88,0)'); g.addColorStop(0.5, 'rgba(52,47,88,' + 0.8 * e + ')'); g.addColorStop(1, 'rgba(44,40,78,' + 0.985 * e + ')');
+    ctx.fillStyle = g; ctx.fillRect(a0, -PAD, x1 - a0, G.H + PAD * 2);
+    // what waits in it: two arches, unread
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let j = 0; j < 2; j++) {
+      const x = FOG_X + 250 + j * 230 + drift * 0.3, hw = 52, top = FLOOR - 250;
+      ctx.beginPath(); ctx.moveTo(x - hw - 20, FLOOR); ctx.lineTo(x - hw - 16, top + hw); ctx.arc(x, top + hw, hw + 16, Math.PI, 0); ctx.lineTo(x + hw + 20, FLOOR); ctx.closePath();
+      ctx.fillStyle = 'rgba(22,18,44,' + 0.5 * e + ')'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x - hw, FLOOR - 14); ctx.lineTo(x - hw, top + hw); ctx.arc(x, top + hw, hw, Math.PI, 0); ctx.lineTo(x + hw, FLOOR - 14); ctx.closePath();
+      ctx.fillStyle = 'rgba(96,90,150,' + (0.2 + 0.05 * Math.sin(t * 1.4 + j * 2)) * e + ')'; ctx.fill();
+      paint.text(ctx, '?', x, FLOOR - 140, 46, '226,222,255', (0.3 + 0.1 * Math.sin(t * 1.4 + j * 2)) * e, '300');
+    }
+    // the mist itself: three depths of slow cloud, and wisps along the ground reaching back to the fork
+    for (let i = 0; i < 22; i++) {
+      const layer = i % 3, sp = 0.16 + layer * 0.07;
+      const px = FOG_X - 60 + ((i * 131) % 720) + Math.sin(t * sp + i * 1.7) * (26 + layer * 10) + drift * (0.6 + layer * 0.3);
+      const py = FLOOR - 30 - ((i * 67) % 440) + Math.cos(t * sp * 0.8 + i) * 12;
+      glow(ctx, layer === 2 ? '196,190,240' : '160,152,214', px, py, 120 + (i % 4) * 34, (0.05 + layer * 0.022) * e);
+    }
+    for (let i = 0; i < 9; i++) {
+      const px = FOG_X - 250 + i * 70 + Math.sin(t * 0.3 + i * 2.1) * 30 + drift;
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.05 + 0.03 * Math.sin(t * 0.5 + i)) * e * Math.min(1, (i + 1) / 4);
+      ctx.drawImage(F.glow('176,170,226'), px - 150, FLOOR - 46, 300, 70);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // (v3.2a) The map, at the top of the road: the six trials and Sol. (v3.2b: it was a thin strip of small
+  // diamonds; now a panel of medallions with names.) A trial won is a medallion in its boss's colour with its
+  // name; between two is the mark of the way taken; the road in hand shows its fork and, once a way is taken,
+  // the two bosses it showed, named; everything after is a question mark.
+  function drawMap(ctx, cam) {
+    const run = R(), { diamond, text, glow } = paint, f = run.fork, t = REST.t;
+    const order = run.beaten.filter((id) => id !== 'sol'), won = order.length, wayOf = run.ways || [];
+    const n = G.TRIALS + 1, gap = 104, x0 = cam + W / 2 - gap * (n - 1) / 2, y = 128, PALE = '236,233,244', INK = 'rgba(10,8,22,0.94)';
+    const nameOf = (id) => (G.bosses[id] ? G.bosses[id].short.toUpperCase() : '');
+    paint.plate(ctx, { x0: x0 - 40, x1: x0 + gap * (n - 1) + 40, y0: y - 36, y1: y + 56 });
+    const disc = (x, yy, r, col, a, w) => {
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, yy, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = G.rgba(col, a); ctx.lineWidth = w || 2; ctx.beginPath(); ctx.arc(x, yy, r, 0, TAU); ctx.stroke();
+    };
+    const curve = (xa, xb, up, col, a, w, dash) => {
+      ctx.strokeStyle = G.rgba(col, a); ctx.lineWidth = w; ctx.setLineDash(dash ? [3, 5] : []);
+      ctx.beginPath(); ctx.moveTo(xa + 15, y); ctx.quadraticCurveTo((xa + xb) / 2, y + up * 2, xb - 15, y); ctx.stroke(); ctx.setLineDash([]);
+    };
+    const mark = (kind, x, yy, r, a) => {
+      disc(x, yy, r, WAY_COL[kind], 0.9 * a, 1.5);
+      ctx.globalCompositeOperation = 'lighter'; emblem(ctx, kind, x, yy, r / 34, WAY_COL[kind], a); ctx.globalCompositeOperation = 'source-over';
+    };
+    ctx.lineCap = 'round';
+    // the roads between
+    for (let k = 0; k < n - 1; k++) {
+      const xa = x0 + k * gap, xb = xa + gap, mid = (xa + xb) / 2;
+      if (k + 1 < won) { // walked: the way that was taken
+        curve(xa, xb, 0, PALE, 0.5, 2);
+        if (wayOf[k + 1]) mark(wayOf[k + 1], mid, y, 10, 0.9);
+      } else if (k + 1 === won && f) { // the road in hand: its fork
+        for (let i = 0; i < 2; i++) {
+          const up = i ? 17 : -17, mine = f.pick === i, open = f.pick < 0, c = WAY_COL[f.kinds[i]], pulse = 0.6 + 0.25 * Math.sin(t * 3 + i * 3);
+          curve(xa, xb, up, mine || open ? c : PALE, mine ? 0.95 : open ? pulse : 0.14, mine ? 2.5 : 2, !mine && !open);
+          if (mine || open) { if (mine) glow(ctx, c, mid, y + up, 26, 0.5); mark(f.kinds[i], mid, y + up, 12, mine ? 1 : 0.55 + 0.35 * pulse); }
+        }
+      } else if (k + 1 === won) curve(xa, xb, 0, paint.GOLD, 0.55 + 0.25 * Math.sin(t * 3), 2.5); // (the last road: straight to her)
+      else if (k === n - 2) curve(xa, xb, 0, PALE, 0.2, 1.5, true);
+      else for (const up of [-12, 12]) curve(xa, xb, up, PALE, 0.16, 1.5, true); // (a fork not yet reached)
+    }
+    // the trials, and Sol
+    for (let k = 0; k < n; k++) {
+      const x = x0 + k * gap, sol = k === n - 1;
+      if (sol) {
+        const lit = run.runWon() ? 1 : run.solOpen() ? 0.8 + 0.2 * Math.sin(t * 3) : 0.3, c = lit > 0.4 ? '255,232,180' : PALE;
+        if (lit > 0.4) glow(ctx, c, x, y, 44, 0.55 * lit);
+        disc(x, y, 16, c, lit, 2);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = G.rgba(c, lit); ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); ctx.fill();
+        ctx.strokeStyle = G.rgba(c, lit); ctx.lineWidth = 1.5;
+        for (let i = 0; i < 8; i++) { const an = i / 8 * TAU + t * 0.2; ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * 8, y + Math.sin(an) * 8); ctx.lineTo(x + Math.cos(an) * 12, y + Math.sin(an) * 12); ctx.stroke(); }
+        ctx.globalCompositeOperation = 'source-over';
+        text(ctx, nameOf('sol'), x, y + 30, 10, c, Math.max(0.4, lit), '600');
+      } else if (k < won) {
+        const c = bossCol(order[k]), here = k === won - 1 && !run.runWon();
+        glow(ctx, c, x, y, 26, 0.3);
+        disc(x, y, 13, c, 0.95, 2);
+        ctx.globalCompositeOperation = 'lighter'; diamond(ctx, x, y, 5, 8, G.rgba(c, 0.95)); ctx.globalCompositeOperation = 'source-over';
+        if (here) { ctx.strokeStyle = G.rgba(paint.GOLD, 0.55 + 0.35 * Math.sin(t * 4)); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 18 + Math.sin(t * 4), 0, TAU); ctx.stroke(); } // (you are here)
+        text(ctx, nameOf(order[k]), x, y + 30, 10, c, 0.85, '600');
+      } else if (k === won && f && f.pick >= 0) { // the two bosses the way showed
+        f.bosses.forEach((id, i) => {
+          const yy = y + (i - (f.bosses.length - 1) / 2) * 24, c = bossCol(id), p = 0.75 + 0.2 * Math.sin(t * 3 + i * 2);
+          glow(ctx, c, x, yy, 20, 0.3 * p);
+          disc(x, yy, 10, c, p, 2);
+          ctx.globalCompositeOperation = 'lighter'; diamond(ctx, x, yy, 4, 6, G.rgba(c, p)); ctx.globalCompositeOperation = 'source-over';
+          text(ctx, nameOf(id), x, y + 33 + i * 11, 9, c, 0.9, '600');
+        });
+      } else {
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, 12, 0, TAU); ctx.fill();
+        ctx.strokeStyle = G.rgba(PALE, k === won ? 0.7 : 0.28); ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(x, y, 12, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        text(ctx, '?', x, y + 1, 13, PALE, k === won ? 0.85 : 0.4, '700');
+      }
+      text(ctx, G.roman(k + 1), x, y - 26, 9, PALE, k < won ? 0.6 : 0.32, '600');
+    }
+    ctx.lineCap = 'butt';
+  }
 
   // where you came in: a broken arch with the last fight's light still in it. Once the run is won it
   // is the way home.
@@ -1163,6 +1563,11 @@
       ctx.globalCompositeOperation = 'lighter';
       diamond(ctx, x, top - 6, 7, 12, G.rgba(c, st === 'sealed' ? 0.25 : 0.95));
       ctx.globalCompositeOperation = 'source-over';
+      if (st === 'open' && isRoused(s.boss)) { // (v3.2c) roused: a fire on the keystone, and embers down the arch
+        paint.flame(ctx, x, top - 10, 26, 46, '255,120,70', t, 11);
+        glow(ctx, '255,120,70', x, top - 20, 90, 0.4 + 0.08 * Math.sin(t * 9));
+        for (const side of [-1, 1]) { ctx.fillStyle = G.rgba('255,120,70', 0.45 + 0.25 * Math.sin(t * 7 + side)); ctx.fillRect(x + side * (hw + 8) - 1, top + hw, 2, 150); }
+      }
       pool(ctx, c, x, 110, st === 'sealed' ? 0.06 : st === 'corrupt' ? 0.32 : ready ? 0.4 : 0.18);
     }
   }
@@ -1242,6 +1647,12 @@
       return [G.T('The Cleansing Fountain'), n ? G.T('Purge a corrupted boon’s drawback: {0} Motes (you hold {1})', cost, G.motes.held())
         : G.T('Its water purges the drawback of a corrupted boon. You carry none.'), n ? G.T('cleanse') : ''];
     }
+    if (s.id === 'way') { const k = run.fork.kinds[s.i]; return [wayName(k), wayDesc(k), G.T('take this way')]; }
+    if (s.id === 'meet') {
+      const k = REST.ev.kind;
+      if (REST.ev.done) return [wayName(k), k === 'wager' ? G.T('Made. It is paid on the road after the next trial.') : G.T('There is nothing more here.'), ''];
+      return [wayName(k), wayDesc(k), { camp: G.T('rest'), cache: G.T('take them'), blood: G.T('give'), spring: G.T('drink'), wager: G.T('wager') }[k]];
+    }
     if (s.id === 'card') {
       const done = REST.ev.done;
       return [G.T('A Face-Down Card'), done ? G.T('Turned. The fortune-teller has nothing more for you.') : G.T('Turn one of the three: a boon, Motes, or a corrupted boon. You will not know which.'), done ? '' : G.T('turn it')];
@@ -1264,14 +1675,16 @@
       const B = G.bosses[s.boss], st = portalState(s.boss), ready = offerTaken();
       if (st === 'corrupt') return [G.T('Corrupted: {0}', B.name), G.T('Optional. Far stronger, and it does not count as a trial. Win it for a second relic and triple Sunshards.'), ready ? G.T('enter, if you dare') : G.T('take from the offering first')];
       if (st === 'sealed') return [B.name, run.beaten.includes(s.boss) ? (run.cleansed.includes(s.boss) ? G.T('Beaten, and its corruption cleansed') : G.T('Beaten this run')) : G.T('Sealed'), ''];
-      return [B.name, G.T('Trial {0} of {1}', next, of), !ready ? G.T('take from the offering first') : G.relics.pending() ? G.T('awaken your relic at the fire first') : G.T('enter')];
+      return [B.name, G.T('Trial {0} of {1}', next, of) + (isRoused(s.boss) ? '  ·  ' + G.T('Roused: {0} It pays {1} more Motes.', G.ui.TWIST[s.boss] || '', G.motes.ROUSED) : ''), !ready ? G.T('take from the offering first') : G.relics.pending() ? G.T('awaken your relic at the fire first') : G.T('enter')];
     }
     return ['', '', ''];
   }
   function shortName(s) {
     if (s.id === 'boon') return shownDef(s.i).name;
     if (s.id === 'card') return s.i === 1 ? G.T('The Fortune-Teller') : '';
-    if (s.id === 'portal') { const B = G.bosses[s.boss]; return B ? (portalState(s.boss) === 'corrupt' ? G.Tx('portal', 'Corrupted') : B.short) : ''; }
+    if (s.id === 'way') return wayName(R().fork.kinds[s.i]);
+    if (s.id === 'meet') return wayName(REST.ev.kind);
+    if (s.id === 'portal') { const B = G.bosses[s.boss]; return B ? (portalState(s.boss) === 'corrupt' ? G.Tx('portal', 'Corrupted') : B.short + (isRoused(s.boss) ? '  ·  ' + G.T('Roused') : '')) : ''; }
     return { fire: G.T('The Fire'), merchant: G.T('The Merchant'), stone: G.T('Second Thoughts'), seventh: G.T('The Last Portal'), home: G.T('The Way Home'), fountain: G.T('The Fountain'), smith: G.T('The Smith'), pledge: G.T('The Omen Altar'), duel: G.T('The Shade'), door: G.T('The Doorway') }[s.id];
   }
 
@@ -1299,6 +1712,9 @@
       const what = run.offerKind === 'relic' ? G.T('THE SPOILS') : G.T('THE OFFERING');
       text(ctx, closed() ? what : REST.taken >= 0 ? G.T('{0}  ·  CHOOSE ONE MORE', what) : REST.extra ? G.T('{0}  ·  CHOOSE TWO', what) : G.T('{0}  ·  CHOOSE ONE', what), ALTAR_X, FLOOR - 200, 12, closed() ? '236,233,244' : paint.GOLD, closed() ? 0.55 : 0.6 + 0.25 * Math.sin(REST.t * 3));
     }
+    if (run.fork && seen(FORK_X, 200) && !(near && near.id === 'way') && !paint.covers(box, FORK_X, FLOOR - 282)) {
+      text(ctx, fogged() ? G.T('THE FORK  ·  CHOOSE A WAY') : G.T('THE FORK'), FORK_X, FLOOR - 282, 12, fogged() ? paint.GOLD : '236,233,244', fogged() ? 0.6 + 0.25 * Math.sin(REST.t * 3) : 0.55);
+    }
     if (Lb) {
       const corrupt = near.id === 'portal' && portalState(near.boss) === 'corrupt';
       paint.drawLabel(ctx, box, Lb, key, corrupt ? '255,110,140' : '255,255,255', corrupt ? '255,110,140' : paint.GOLD, 0.85 + 0.15 * Math.sin(REST.t * 6));
@@ -1310,9 +1726,10 @@
       const sub = run.solOpen() && !G.relics.pending() ? (offerTaken() ? G.T('Six trials won  ·  the last portal is open') : G.T('Six trials won  ·  take from the offering, then the last portal'))
         : G.relics.pending() && run.runWon() ? G.T('All {0} trials won  ·  your relic stirs at the fire, one last time', RF) : run.runWon()
         ? (run.corrupted.length ? (run.corrupted.length > 1 ? G.T('All {0} trials won  ·  corrupted portals wait, if you dare  ·  or the way home, behind you', RF) : G.T('All {0} trials won  ·  a corrupted portal waits, if you dare  ·  or the way home, behind you', RF)) : G.T('All {0} trials won  ·  the way home is behind you', RF))
-        : G.relics.pending() ? G.T('Trial {0} won  ·  your relic stirs at the fire', G.roman(run.trial)) : (run.offerKind === 'relic' ? G.T('The corruption is cleansed  ·  take a relic, then choose a portal') : G.T('Trial {0} of {1} won  ·  take from the offering, then choose a portal', G.roman(run.trial), RF));
+        : G.relics.pending() ? G.T('Trial {0} won  ·  your relic stirs at the fire', G.roman(run.trial)) : (run.offerKind === 'relic' ? G.T('The corruption is cleansed  ·  take a relic, then choose a portal') : fogged() ? G.T('Trial {0} of {1} won  ·  take from the offering, then choose a way', G.roman(run.trial), RF) : G.T('Trial {0} of {1} won  ·  take from the offering, then choose a portal', G.roman(run.trial), RF));
       text(ctx, sub, cam + W / 2, 66, 12, '236,233,244', 0.45, '500');
-      if (PORTAL_X > cam + W + 40 && offerTaken()) text(ctx, G.T('THE PORTALS  ›'), cam + W - 96, 40, 12, paint.GOLD, 0.5 + 0.2 * Math.sin(REST.t * 3));
+      if (fogged() ? FORK_X > cam + W + 40 : PORTAL_X > cam + W + 40 && offerTaken() && portals().length) text(ctx, fogged() ? G.T('THE FORK  ›') : G.T('THE PORTALS  ›'), cam + W - 96, 40, 12, paint.GOLD, 0.5 + 0.2 * Math.sin(REST.t * 3));
+      if (!cardFor) drawMap(ctx, cam);
     }
   };
 })();

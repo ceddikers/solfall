@@ -2,11 +2,11 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.1p.
+Version 3.2c.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
-at random, then whichever portal you walk into. A final eighth fight, behind the Last Portal, is still to come.
+at random, then one of the two shown down the way you take at each fork in the road. A final eighth fight, behind the Last Portal, is still to come.
 
 ## Play
 
@@ -116,6 +116,70 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Five more ways, and roused bosses (v3.2c)
+
+Asked: "alright take tonight to do any big updates or stuff". Built on the fork, where v3.2a was thinnest: four
+meetings and the Champion meant the same pairs kept coming round, and the two portals differed only by boss.
+- **Five more ways** at the fork, each a place on the road you touch once:
+
+  | Way | What it does |
+  | --- | --- |
+  | The Quiet Fire | One more health for the run. |
+  | The Mote Cache | Motes: 30, and 6 more for each trial won. |
+  | The Thorn Altar | Give one health for the run, take two boons. Not offered at two health or less. |
+  | The Star Spring | Dawnbreak is full for the next trial. |
+  | The Wager Stone | Win the next trial hit twice or less: 70 Motes, paid on the next road. Lose the wager and nothing is lost. |
+
+  With the four from before and the Champion's doorway that is ten kinds. In 150 scripted roads 42 different
+  pairs came up.
+- **Roused bosses.** About three roads in ten, one of the two portals has a fire on its keystone and says
+  "Roused". That boss fights its own way (the same one thing it does harder on Ascension +3: the Knight's sword
+  comes back sooner, the Magus fires one more shard, and so on) and pays 25 more Motes. The portal's label says
+  what it does. On Ascension +3 and above, where every boss already fights that way, a roused portal only pays more.
+- **Checked** by script: each new way does what it says, a wager is won and paid, a roused boss pays its 25,
+  and 150 random roads (every hero, one to five trials won, both ways, every kind used, saved and restored)
+  ran without an error. Pictures of the five places and a roused portal. Not played by a person, and the
+  numbers (one health, 70 Motes, 25 Motes, three in ten) are first guesses.
+
+## The fork, the mist and the map redrawn (v3.2b)
+
+Asked after v3.2a: "i think the ui/etc could look much better". Taken to mean the new fork, mist and map.
+- **The waystones** were two plain slabs with a small mark. Now each is a tall stone on steps, its mark cut
+  large inside a turning ring of light, with a lantern on an iron arm burning in that meeting's colour, motes
+  rising from it, and stones leading on into the mist. The one not taken goes dark.
+- **The mist** was a wall of near-black. Now it is pale and rolling, in three depths, with wisps along the
+  ground, and two arches stand in it marked with a question mark. It blows off to the right when a way is taken.
+- **The map** was a thin strip of small diamonds. Now it is a panel of medallions: each trial won in its boss's
+  colour with its name under it, the mark of the way taken between them, the fork in hand as two branches with
+  their marks, the two bosses named once a way is taken, question marks after, and Sol at the end.
+- Checked by pictures only.
+
+## The road forks (v3.2a)
+
+Asked: "instead of having them choose each boss after the first, it can be branching road style like sts", then:
+"portal start -> relic pick -> boss -> split path of two events and then the bosses for that are revealed, then
+2 more, etc." and "i want the bosses to be randomized until its the next step".
+- **The road no longer shows a portal for every boss.** Past the fountain it forks: two waystones, each cut
+  with the mark of who waits down that way (the fortune-teller, the smith, the omen altar, the duelling shade,
+  or the Champion's doorway). Everything past them is under mist, and the hero can't walk into it.
+- **Take a way and the mist parts.** That meeting is there, and past it **two portals**, drawn at that moment
+  from the bosses not yet beaten. The other way is gone for this road.
+- **Every road now has a meeting**, and you choose which of two. Before, a little over half the roads had one,
+  picked for you. The two are always different and never the one you met on the last road.
+- **The Champion's doorway is one of the two ways** when it would have opened (still a one in five chance on the
+  roads after trials II to V, once a run). Meeting him is now a choice.
+- **The map** is at the top of the road: six trials and Sol. A trial won is its boss's colour, the mark between
+  two is the way you took, the road you stand on shows its fork and (once a way is taken) the two bosses, and
+  the rest are question marks.
+- **Unchanged**: the fire, the offering, the merchant, Second Thoughts and the fountain come before the fork on
+  every road. Corrupted portals stand after the two bosses. After six trials there is no fork, only the Last
+  Portal. Coming back from a corrupted portal or the Champion, the road is as you left it.
+- A run saved on an older build opens on a road with a fork not yet taken.
+- Checked in the page by script (new fork each road, the mist stops the hero, bosses drawn only when a way is
+  taken and never a beaten one, save and restore, back from a corrupted portal, the last road, an old save) and
+  by pictures of the fork, the mist and the map. Not played through by a person.
+- (Only four meetings plus the Champion at first, so the same pairs came round: v3.2c added five more.)
 
 ## Five bosses eased on Merciless (v3.1p)
 

@@ -319,6 +319,12 @@
     R.purged = []; R.cleanses = 0; // corrupted boons cleansed at the fountain, and how often it has been used
     // who was met on the road last (rest.js), boons tempered by the smith, and an omen pledged at the altar
     R.lastEvent = null; R.tempers = 0; R.pledge = false;
+    // (v3.2a) the fork on the road in hand (rest.js): the two ways offered, the one taken, the bosses it showed;
+    // and the way taken after each trial, for the map
+    R.fork = null; R.ways = [];
+    // (v3.2c) a wager made at the Wager Stone (the trial it is on), how it came out, and whether the boss
+    // being fought was roused (its portal said so: it fights its own way, and pays more)
+    R.wager = 0; R.wagerRes = null; R.roused = false;
     R.champMet = false; R.champFight = false; R.champUlt = 0; // the Champion's doorway: met this run, being fought, the meter before (champion.js, rest.js)
     R.crown = 0; R.replaced = null; // the crown's charge, which carries over like Dawnbreak; the set boon a take just pushed out
     // (v2.7a) what the run has dealt and taken, by source, for the recap on the result screens: the whole run,

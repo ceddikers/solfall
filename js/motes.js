@@ -11,6 +11,7 @@
   const R = () => G.run;
   MO.COL = '160,226,255';  // a mote's pale starlight
   MO.HOT = '236,250,255';
+  MO.ROUSED = 25;          // more for a boss whose portal was roused (v3.2c)
   MO.PER_SHARD = 5;        // Motes for one Sunshard at the run's end
   MO.STAGGER = 10;         // shaken loose by each break of the stagger (v2.9l: 5; the bar is twice as long)
   const fighting = () => G.state === 'fight' && !G.practice && !G.run.champFight;
@@ -37,6 +38,7 @@
     let n = (20 + 4 * (R().trial - 1)) * (K[grade] || 1);
     if (R().corrupt) n *= 2;
     if (id === 'champion') n += 25;
+    if (R().roused && !R().corrupt && id !== 'champion') n += MO.ROUSED; // (v3.2c: a roused boss, rest.js)
     return MO.add(Math.round(n));
   };
   // each break of the stagger shakes a few loose: they fly to the hero

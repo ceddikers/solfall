@@ -3,7 +3,7 @@
 
 const G = window.G = {};
 
-G.VERSION = '3.1p';
+G.VERSION = '3.2c';
 G.bgK = 1; // how many pixels per unit the painted backdrops are kept at (set in game.js, resize)
 G.W = 1280;          // logical view size
 G.H = 720;
@@ -203,7 +203,7 @@ for (let n = 1; n <= 5; n++) {
   });
 }
 G.ascLevel = (d) => (G.DIFFS[d == null ? G.settings.difficulty : d] || {}).asc || 0;
-G.twist = () => G.ascLevel() >= 3;
+G.twist = () => G.ascLevel() >= 3 || !!(G.run && G.run.roused && !G.run.corrupt && !G.run.champFight && !G.practice); // (v3.2c: or a roused boss, rest.js)
 // each hero's ladder: { open: the highest step open (0: none yet), best: the highest step beaten }
 G.ascOf = (hero) => (G.ascMemo || (G.ascMemo = G.store.load('asc', {}) || {}))[hero || G.settings.hero] || { open: 0, best: 0 };
 // (v3.0d) What each step beaten unlocks for that hero (the first time):

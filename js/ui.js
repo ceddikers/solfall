@@ -404,7 +404,7 @@
     ] },
     { name: G.T('A run'), lead: G.T('From the gate to the fall.'), words: [
       [G.T('Trial'), G.T('One fight of a run. Each trial is against another boss and is harder than the last.')],
-      [G.T('Portal'), G.T('After each trial, at the crossroads, walk into a boss\u2019s portal to fight it next. A beaten boss\u2019s portal is sealed.')],
+      [G.T('Portal'), G.T('After each trial the road forks. Take a way to meet who waits there, then two bosses show past it. Walk into a portal to fight that boss.')],
       [G.T('Corrupted'), G.T('Now and then a beaten boss\u2019s portal turns corrupted: an optional, far harder fight that is not a trial. Win it for a second relic and three times the Sunshards; fall in it and the run ends.')],
       [G.T('Relic'), G.T('One power chosen at the reliquary before the gate. It lasts the whole run, and stays with you if you fall and go again; it is given up only by going back to the camp.')],
       [G.T('Boon'), G.T('A smaller power chosen after each victory. They add up through the run.')],
@@ -632,7 +632,7 @@
     const held = G.run.held(), relic = G.relicDef(G.run.relic);
     el.resetItem.textContent = G.T('Reset progress');
     const omens = G.run.omens.map((id) => '<p><b>' + G.T('Omen: {0}', G.omenDef(id).name) + '</b> ' + G.omenDef(id).desc + '</p>').join('')
-      + (G.twist() && G.state === 'fight' && TWIST[G.boss.id] ? '<p><b>' + G.T('Ascension: its own way') + '</b> ' + TWIST[G.boss.id] + '</p>' : ''); // (v3.0c)
+      + (G.twist() && G.state === 'fight' && TWIST[G.boss.id] ? '<p><b>' + (G.ascLevel() >= 3 ? G.T('Ascension: its own way') : G.T('Roused')) + '</b> ' + TWIST[G.boss.id] + '</p>' : ''); // (v3.0c)
     el.pauseBoons.innerHTML = (held.length || relic || omens)
       ? '<h3>' + G.T('{0}’s run · {1}', G.hero().name, G.diff().name) + '</h3>' + omens
         + (relic ? '<p><b>' + esc(G.relics.title(relic.id)) + '</b> ' + G.relics.html(relic.id, { next: true }) + '</p>' : '')
