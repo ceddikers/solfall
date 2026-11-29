@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.1k.
+Version 3.1l.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -116,6 +116,79 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Sol's tells, and Aster lowered (v3.1l)
+
+Asked: "the final boss, sol, felt like there werent enough tells for the moves can you give it the polish the
+other fights have?" Her wind-ups were a pose and little else, and several poses looked alike (the same coiled
+stance opened three different moves). Her timings are unchanged; what changed is what you can see.
+
+**Her way of telling: her light goes to whatever is about to strike.** Nothing is drawn where a blow will land.
+- **The blade brightens before every cut**, and dims again after.
+- **Her wings say what kind of move it is**: wide open before she crosses ground or leaves it, shut tight before
+  a thrust or a rising cut.
+- **A glint 0.2 s before every blow**, as her cuts already had: now also on the point for thrusts, sweeps, dashes
+  and the thrown blade, and on the hand that is about to move at Noon. **A red glint is a grab or a blow that
+  takes two.**
+
+| Move | Its own touch |
+|---|---|
+| Meridian | Two cuts: wings shut. Three: wings open and light streams up off the point |
+| The Verdict's third cut | Overhead: wings open, light off the point. Low: the point drags sparks off the ridge behind her. Thrust: she sinks, wings shut, her heel digs in |
+| Horizon, Dayrise | The point drags sparks along the ridge |
+| The Crossing | Wings wide, light pouring off her, dust off her back heel; the same again before she comes back |
+| Zenith Fall | Wings spread and light pours up off her before she leaps |
+| Sunhold | Embers rise off her free hand; a red glint on it |
+| Solstice | Light winds round her, faster and faster |
+| Afterglow | She shimmers: shapes of her slip off her before she goes |
+| The Returning Noon | Rings of light close on the blade behind her |
+| The Hours | A glint where she clings to the wall, at the height she will cross |
+| Gnomons | Light runs along the ridge the way the pillars will: out from her, or in from the walls |
+| Corona Whip | Embers gather ahead of her at the height the lash will go |
+| Palm Press, the Meeting, Rake, Swat | The hand takes light and glints before it goes; a fist drips embers; knuckles on the ridge grind sparks |
+| Hammer of Noon, the Kind Hand's grab | Light is drawn in (the Kind Hand trembles); a red glint |
+| Crown Volley | A point of light under the sun for each ray to come, going out one by one as they fall |
+| Sun-Tears | The drops gather at her lower edge before they fall, as many as will fall |
+
+**Aster** ("aster is a bit strong too, can we nerf the numbers/heat damage bonus?"): Heat gives 10% more damage
+for each, from 15% (a Starfall at six Heat is 67, from 80). The smash is 34, from 36 (fully charged 61, from 65).
+
+**Blows at the hero's height** (asked: "make sure some of the moves are at character height like some of the
+bosses like leviathan and death knight attack over the player like with the charge and the head sweep"):
+- **The Knight's charge**: the blade is levelled at the hero's chest. It was held at the Knight's own, 60 above
+  the floor, over a hero who stands 43 tall, though the charge always hit. Its glint moved down with it.
+- **The Leviathan's Lunge**: the high strike is 30% of them, from 50%, and passes just over the hero's head
+  (22 lower). **Thrash**: a high bite is 25%, from 40%, and also 22 lower. Standing still under a high one is
+  still the answer to it.
+
+**Eos, to feel more solid** (a friend's note: "eos feels a bit weird to play", "vesper feels the best"). Two
+things Vesper's sword did and his blade did not:
+- His cuts step forward as a sword's do. His first two had no step at all, and his finisher a shorter one.
+- (Tried and taken out the same day: holding the button to swing while the sheath is empty. The hold is the charge.)
+
+**Eos: the True Draw.** The friend then said the old loop was what felt good, "like with the ding ding charge
+playstyle"; the worry was "iframe spamming". Four loops were researched and offered (a draw that only dodges a
+blow that meets it; a timed release; a Calm gauge; a charge paid for in Starlight); picked the timed release:
+"lets try 2 and make the animation SICK if you hit it", then "like a spin attack passing through the enemy",
+"like a maelstrom", and "would be nice if dash didn't cancel charge too".
+- **Three chimes again**: hold attack and the marks light at 0.26, 0.52 and 0.78 s (it was 0.22 s in all, which
+  a long press set off by accident). Let go after the third to draw; sooner, and nothing is spent.
+- **The charge needs no notch.** A draw is 20, and 10 more for each notch it spends, as before.
+- **The True Draw**: let go within 0.2 s of the third chime (the sheath is gold and trembling, a gold ring
+  opening at its mouth). It does 30% more and passes through attacks, and using it puts the dash on its
+  cooldown. Held longer, the charge is kept but goes cold with a dull tick: an ordinary draw, no protection.
+- **How it looks**: he goes through the foe spinning, great flat rings of light wheeling round the line he took
+  and shades of him left along it, turned about. Round everything he cut, slash-rings wind into a ball one after
+  another and turn there while the blade goes home. At the click they flare gold and burst, and the picture splits.
+- **A dash does not end a charge**: it keeps building through it.
+- The bot's draws are all true ones (it lets go on the frame), so its figures for him are a ceiling.
+
+**Merciless, measured** (asked: "are all bosses fair even on merciless?"). The bot at its two best levels,
+trial V, two fights each for every hero: Veil 9 of 16, Leviathan 8, Magus 7, Wolf 3, Knight 2, Warden 2,
+Kairo 0; Sol at trial VII, 0 of 16. Nothing was changed from this.
+
+Checked in the game: pictures of every wind-up, and every move of hers run to its end and cut short, with no
+errors. Not played by a person. The bot has not been rerun for Aster's new numbers.
 
 ## Vesper's Tethered Lance and Aster's Heat (v3.1k)
 

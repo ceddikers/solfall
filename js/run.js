@@ -41,16 +41,16 @@
         // (v2.4c: 20, 20, 40 before; she cleared the most fights and killed fastest of the four)
         { dmg: 18, cd: 0.44, dur: 0.36, wind: 0.08, act: 0.14 }, // the sweep
         { dmg: 18, cd: 0.44, dur: 0.36, wind: 0.08, act: 0.14 },
-        { dmg: 36, cd: 0.66, dur: 0.5, wind: 0.16, act: 0.16 },  // the smash
+        { dmg: 34, cd: 0.66, dur: 0.5, wind: 0.16, act: 0.16 },  // the smash (v3.1l: 36; asked "aster is a bit strong too")
       ],
       down: 15, special: 'starfall', specialName: 'Starfall', verb: 'starfall',
       blurb: 'Slow, heavy and hard to kill. Every swing counts.',
       lines: ['Maul: a wide sweep, then a smash you can hold to charge', 'Starfall: a blast around you. It spends the maul\u2019s Heat to hit harder', 'One more health; she cannot be knocked back while charging'],
       how: {
-        attack: 'Maul: sweep (18), then smash (36). Hold the smash to charge it to 65 with a floor wave (18); nothing knocks you back while you charge.',
+        attack: 'Maul: sweep (18), then smash (34). Hold the smash to charge it to 61 with a floor wave (18); nothing knocks you back while you charge.',
         aim: 'Up swings overhead. Down in the air strikes below and bounces.',
         dash: 'Slower to start and stop. A sweep straight out of a dash hits 40% harder.',
-        special: 'Starfall: a blast of 42 at your feet. In the air you plunge first, through attacks. It spends the maul\u2019s Heat: 15% more damage for each (80 at six), and at six it staggers hard. Heat: 1 for a blow landed, 3 for a full charge, 2 for a blow taken while charging.',
+        special: 'Starfall: a blast of 42 at your feet. In the air you plunge first, through attacks. It spends the maul\u2019s Heat: 10% more damage for each (67 at six), and at six it staggers hard. Heat: 1 for a blow landed, 3 for a full charge, 2 for a blow taken while charging.',
         ult: 'Worldbreaker: crash down for 250 and split the floor.',
       },
     },
@@ -88,11 +88,11 @@
       ],
       down: 11, special: 'guard', specialName: 'Still Point', verb: 'guard',
       blurb: 'Patient and exact. One cut, when it counts.',
-      lines: ['Notched blade: every cut that lands notches the sheath, up to six', 'Hold attack and let go to draw through the foe: each notch makes it harder', 'Still Point: turn a blow. If the foe struck with its body, he cuts through it'],
+      lines: ['Notched blade: every cut that lands notches the sheath, up to six', 'Hold attack for three chimes and let go to draw through the foe. Let go on the third chime for a True Draw', 'Still Point: turn a blow. If the foe struck with its body, he cuts through it'],
       how: {
-        attack: 'Notched blade: cut (10), cut (12), finisher (25). Every cut that lands notches the sheath, up to six (all six, it glows gold). Hold attack a moment and let go to draw: he blinks through the foe for 20, and 10 more for every notch it spends (80 at six).',
+        attack: 'Notched blade: cut (10), cut (12), finisher (25). Every cut that lands notches the sheath, up to six (all six, it glows gold). Hold attack for three chimes and let go to draw: he blinks through the foe for 20, and 10 more for every notch it spends (80 at six). Let go right on the third chime for a True Draw: 30% more, and it passes through attacks.',
         aim: 'The draw goes where you aim. Down in the air strikes below and bounces.',
-        dash: 'The draw is a cut, not a dodge: it does not pass through attacks.',
+        dash: 'A dash does not end a charge. Only a True Draw passes through attacks.',
         special: 'Still Point: brace for two thirds of a second. A blow that lands is turned and fills the sheath. If the foe struck with its own body, he cuts through it for 14. Brace just as it lands: the cut deals 40 and stops the foe mid-move. If nothing lands, half the Starlight comes back.',
         ult: 'Horizon: one cut across the whole arena for 250.',
       },

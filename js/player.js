@@ -17,7 +17,7 @@
     PIN_T: 7, PIN_MAX: 5, FLY_DMG: [10, 5], FLY_SPEED: 2600, // (first try 20 and 8: the bot won 23% faster with her)
     // (v3.1k) Aster's Heat: heavy blows landed, and blows taken while she charges, heat the maul (up to HEAT_MAX);
     // Starfall spends it all: HEAT_DMG more damage and HEAT_R more reach for each
-    HEAT_MAX: 6, HEAT_DMG: 0.15, HEAT_R: 0.08, // (first try 0.25: the bot won 21% faster with her)
+    HEAT_MAX: 6, HEAT_DMG: 0.1, HEAT_R: 0.08, // (first try 0.25: the bot won 21% faster with her; v3.1l: 0.15, asked to lower it)
     LANCE_WIND: 0.09, // Vesper draws her arm back with the lance before it flies
     ARROW_SPEED: 1350, ARROW_LIFE: 0.4, VOLLEY_DMG: 10,
     // (v3.1f) Lune's Moon Burst: every arrow that lands stays in the foe, and the special sets them all off
@@ -30,9 +30,14 @@
     // (v1.7b: 0.9 s for +80% and a wave of 20. At 1.05 s for +50% and a wave of 14, holding the smash
     // dealt less in a second than not holding it; before v1.4a, at 0.9 s for double and 24, it was too much.)
     CHARGE_T: 0.9,   // how long Aster's smash takes to charge fully
-    CHARGE_DMG: 0.8, // how much a full charge adds to the smash (0.8 = 36 becomes 65; v2.4c trimmed the smash, not the charge)
+    CHARGE_DMG: 0.8, // how much a full charge adds to the smash (0.8 = 34 becomes 61; v2.4c trimmed the smash, not the charge)
     // Eos keeps her blade in its sheath. Holding the attack gathers Focus; letting go is the draw.
-    FOCUS: [0.07, 0.14, 0.22],    // the three ticks of the short hold that arms the draw (v3.1e; v3.1d 0.16/0.32/0.48; v2.1b 0.3/0.65/1.05)
+    // (v3.1l) The True Draw. Asked: the "ding ding charge playstyle" back, without a dodge that can be spammed.
+    // The three chimes come evenly, a quarter second apart; let go within TRUE_WIN of the third and the draw is a
+    // true one: TRUE_MULT the damage, it passes through attacks, and it is the spin with the maelstrom. Held
+    // longer, the charge is kept but goes cold: an ordinary draw.
+    TRUE_WIN: 0.2, TRUE_MULT: 1.3,
+    FOCUS: [0.26, 0.52, 0.78],    // (v3.1e-k: 0.07, 0.14, 0.22, which a long press set off by accident) the three ticks of the short hold that arms the draw (v3.1e; v3.1d 0.16/0.32/0.48; v2.1b 0.3/0.65/1.05)
     DRAW_DMG: [18, 46, 80],       // (v3.1d: 80, from 60, now that it is charged; v2.9c: only the full draw is used)
     DRAW_STEP: [170, 230, 300],   // how far it carries her
     DRAW_T: 0.1,                  // how long that takes
@@ -103,7 +108,7 @@
       recov: null, // how the weapon comes back to rest after the last attack (see recoverPose)
       fidget: null, idleT: 0, idleNext: 4, // (v2.6f) standing still: what the hero does with their hands (fidgetPose)
       // Eos: the stance she is holding, the Focus gathered in it, the draw carrying her, and the cuts made but not yet landed
-      hold: null, focus: 0, strung: 0, sun: 0, hangs: [], pin: null, fly: null, heat: 0, heatFx: 0, stars: null, faults: [], drawT: 0, drawV: null, owed: [], arc2: null, hush: null,
+      hold: null, focus: 0, strung: 0, sun: 0, hangs: [], maels: [], ripe: 0, cold: false, pin: null, fly: null, heat: 0, heatFx: 0, stars: null, faults: [], drawT: 0, drawV: null, owed: [], arc2: null, hush: null,
       pad: 0, grazeCd: 0, streakN: 0, streakT: 0, fallT: 0, edge: 0, fadeT: 0, castN: 0,
       grabbed: null, wraps: 0, wrapsHit: 0, // (held by Kairo; Sparring Wraps' blink and its blow)
       hiltT: 0, hiltUsed: false, hiltN: 0, // (the Offered Hilt's six seconds of echoes, once a fight: champion.js)
@@ -169,6 +174,7 @@
       o.t -= dt;
       if (o.t <= 0) { P.owed.splice(i, 1); landCut(o); }
     }
+    maelStep(dt);
     sigStep(dt); // (the signature boons that keep time: see below)
     // a Dawnbreak takes the hero over until it is done
     if (P.ulting) { G.flow.ultStep(dt); return; }
@@ -697,7 +703,7 @@
     if (P.onGround && a.kind === 'side' && (a.heavy || a.thrust)) G.fx.dust(P.x - a.dir * 8, P.y, 3, { dir: -a.dir, speed: [40, 160], size: [5, 9] });
     if (a.kind === 'side' && P.stun <= 0) {
       if (a.thrust) P.vx = a.dir * Math.max(Math.abs(P.vx), 560);
-      else if (P.onGround && (!a.flick || a.heavy)) P.vx += a.dir * (a.heavy ? (a.flick ? 260 : 330) : 100);
+      else if (P.onGround) P.vx += a.dir * (a.heavy ? 330 : 100); // (v3.1l: Eos's cuts step in as a sword's do; they had no step, and his finisher a shorter one: "feels a bit weird to play")
       else if (a.heavy) P.vx += a.dir * 150;
     }
     if (a.heavy && a.kind === 'up' && !P.onGround) P.vy = Math.min(P.vy, -240);
@@ -1209,33 +1215,39 @@
   function stance(dt, ctl, mx, up, down, free) {
     if (!ctl || P.stun > 0) { P.hold = null; P.focus = 0; P.edge = 0; return; }
     P.edge = 0;
-    const I = G.input, can = free && P.healT === 0 && P.flT === 0, full = (P.sheath || 0) >= 1;
+    // (v3.1l) the charge needs no notch (they only add to the draw), and a dash does not end it (asked)
+    const I = G.input, can = free && P.healT === 0 && P.flT === 0, full = true;
     if (P.hold) {
-      if (!full || !can || P.dashT > 0 || P.atk) { P.hold = null; P.focus = 0; }
+      if (!can || P.atk) { P.hold = null; P.focus = 0; P.ripe = 0; P.cold = false; }
       else if (I.down.attack) {
         const was = focusMark(P.focus);
         P.focus = Math.min(C.FOCUS[2], P.focus + dt);
         const m = focusMark(P.focus);
+        // past the third chime: the moment for a true draw, then the charge goes cold (a dull tick, the gold gone)
+        if (m >= 3 && was >= 3) {
+          P.ripe += dt;
+          if (!P.cold && P.ripe > C.TRUE_WIN) { P.cold = true; G.audio.play('tink'); G.fx.ring(mouthX(), mouthY(), { r0: 40, r1: 6, life: 0.18, color: HOT, width: 2 }); }
+        }
         if (m > was) { // each mark lights with a tick and a glint at the mouth of the sheath; the third rings
           const hx = mouthX(), hy = mouthY();
           G.audio.play('focus', { n: m });
           G.fx.glint(hx, hy, m >= 3 ? 34 : 14 + 6 * m, m >= 3 ? GOLD : HOT, m >= 3 ? 0.3 : 0.16);
-          if (m >= 3) { G.fx.ring(hx, hy, { r0: 8, r1: 54, life: 0.3, color: GOLD, width: 3 }); G.fx.light(hx, hy, 120, GOLD, 0.25, 0.4); }
+          if (m >= 3) { P.ripe = 0; P.cold = false; G.fx.ring(hx, hy, { r0: 8, r1: 60, life: C.TRUE_WIN, color: GOLD, width: 4 }); G.fx.light(hx, hy, 150, GOLD, 0.3, C.TRUE_WIN); }
         }
         P.atkBuf = 0;
         return;
       } else {
-        const ready = P.focus >= C.FOCUS[2], n = P.sheath || 0;
-        P.hold = null; P.focus = 0; P.atkBuf = 0;
-        if (ready) { P.cast = null; P.sheath = 0; drawCut(n >= C.SHEATH_COMBOS ? 3 : n >= 3 ? 2 : 1, mx, up, down, n); }
+        const ready = P.focus >= C.FOCUS[2], n = P.sheath || 0, tru = ready && !P.cold;
+        P.hold = null; P.focus = 0; P.atkBuf = 0; P.ripe = 0; P.cold = false;
+        if (ready) { P.cast = null; P.sheath = 0; drawCut(n >= C.SHEATH_COMBOS ? 3 : n >= 3 ? 2 : 1, mx, up, down, n, tru); }
         return;
       }
     }
-    P.focus = 0;
+    P.focus = 0; P.ripe = 0; P.cold = false;
     if (P.atkBuf > 0 && can && P.dashT <= 0 && P.atkCd <= 0) {
       P.atkBuf = 0; P.cast = null;
       flick(mx, up, down);
-    } else if (full && can && P.dashT <= 0 && !P.atk && P.atkBuf <= 0 && I.down.attack) {
+    } else if (full && can && !P.atk && P.atkBuf <= 0 && I.down.attack && (P.dashT <= 0 || P.atkCd <= 0)) {
       P.hold = { t: 0 }; // the button still down after the cut: the charge begins
     }
   }
@@ -1281,31 +1293,31 @@
   }
 
   // The draw.
-  function drawCut(lvl, mx, up, down, notches) {
+  function drawCut(lvl, mx, up, down, notches, tru) {
     const d = aim(mx, up, down, G.input.aim.attack), k = lvl - 1, heavy = lvl >= 3;
     // from the ground, a line that is nearly level is level
     if (P.onGround && Math.abs(d.y) < 0.26) { d.x = G.sign(d.x) || P.facing; d.y = 0; }
     const dist = C.DRAW_STEP[k] * (1 + 0.3 * G.boon('reach')) * (P.onGround ? 1 : C.AIR_REACH), spd = dist / C.DRAW_T;
     if (P.dashT > 0) { P.dashT = 0; P.dashCd = P.dashCdMax; P.sinceDash = 0; } // straight out of a dash
     const owe = {
-      t: C.DRAW_T + C.DRAW_WAIT[k], lvl, heavy, cuts: [], dir: G.sign(d.x) || P.facing, ang: Math.atan2(d.y, d.x),
-      dmg: Math.round((notches ? C.NOTCH_DMG[0] + C.NOTCH_DMG[1] * notches : C.DRAW_DMG[k]) * weaponMult(heavy)),
+      t: C.DRAW_T + C.DRAW_WAIT[k] + (tru ? 0.16 : 0), lvl, heavy, cuts: [], dir: G.sign(d.x) || P.facing, ang: Math.atan2(d.y, d.x), tru: !!tru,
+      dmg: Math.round((C.NOTCH_DMG[0] + C.NOTCH_DMG[1] * (notches || 0)) * (tru ? C.TRUE_MULT : 1) * weaponMult(heavy)),
     };
     P.owed.push(owe);
     P.atk = {
       kind: 'draw', lvl, heavy, thrust: false, t: 0, dur: C.DRAW_T, a0: 0, a1: C.DRAW_T, hit: new Set(),
-      dir: P.facing, dx: d.x, dy: d.y, swung: true, hold: 0, charge: 0, x0: P.x, y0: P.y, owe,
+      dir: P.facing, dx: d.x, dy: d.y, swung: true, hold: 0, charge: 0, x0: P.x, y0: P.y, owe, tru: !!tru,
     };
     P.drawT = C.DRAW_T; P.drawV = { x: d.x * spd, y: d.y * spd }; P.ghostT = 0;
     if (d.y < -0.05) { P.plat = null; P.onGround = false; P.coyote = 0; }
     // it passes through attacks, as a dash does: drawn through one, it is a perfect dodge. (v2.9a: it is the
     // dash's dodge, so the dash goes on its cooldown and the two do not chain into one long escape.)
-    if (C.DRAW_DODGE) {
-      const ifr = C.DRAW_T + 0.06 + 0.02 * lvl;
+    if (C.DRAW_DODGE || tru) { // (v3.1l: a True Draw only)
+      const ifr = C.DRAW_T + 0.08 + 0.02 * lvl;
       P.iframes = Math.max(P.iframes, ifr); P.pdDone = false; P.drawIfr = ifr;
       P.dashCd = Math.max(P.dashCd, P.dashCdMax);
     }
-    P.atkCd = C.DRAW_T + C.DRAW_WAIT[k] + 0.03;
+    P.atkCd = owe.t + 0.03;
     P.cast = null; P.recov = null; P.healT = 0; P.squash = -0.07; P.dashHit.clear(); P.edge = 0; P.strung = 0;
     if (heavy && G.boon('secondsun')) P.sheath = 3; // (Second Sun, v3.1e: a full draw leaves three notches; v2.9c one string)
     if (heavy) G.relics.drew(); // (v3.0d: the Dawn Scabbard)
@@ -1317,6 +1329,114 @@
     if (P.onGround) G.fx.dust(P.x - d.x * 8, P.y, 3 + lvl, { dir: -G.sign(d.x) || -P.facing, speed: [80, 320], size: [5, 11], up: 30 });
     else G.fx.ring(P.x, P.y - 24, { r0: 8, r1: 40 + 10 * lvl, life: 0.22, color: STAR, width: 3 });
     if (heavy) { G.fx.light(hx, hy, 240, GOLD, 0.2, 0.6); G.fx.flash(HOT, 0.07, 0.14); }
+    if (tru) trueSpin(d, dist, owe);
+  }
+
+  // ---------------------------------------------------------------- (v3.1l) the True Draw: the spin and the maelstrom
+  // Asked: "make the animation SICK if you hit it", "sort of like a spin attack passing through the enemy", "like a
+  // maelstrom". He goes through the foe spinning: great flat rings of light wheel round the line he took, and
+  // shades of him are left along it, turned about. Round everything he cut, slash-rings wind into a ball, one after
+  // another at every tilt, and turn there while the blade goes home. At the click they flare gold and burst.
+  // A ring: an ellipse (rx, ry) tilted by tilt, drawn from a0 round by sweep, appearing over 0.1 s after delay.
+  function ringsOf(n, R, flat) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      out.push({ tilt: i / n * Math.PI + G.rand(-0.16, 0.16), rx: R * G.rand(0.92, 1.18), ry: R * (flat ? G.rand(0.14, 0.3) : G.rand(0.2, 0.62)),
+        a0: G.rand(0, G.TAU), dir: i % 2 ? -1 : 1, sweep: G.TAU * G.rand(0.78, 0.94), delay: i * 0.05, w: G.rand(5, 8), spin: G.rand(2.2, 4.2), rung: false });
+    }
+    return out;
+  }
+  function trueSpin(d, dist, owe) {
+    const ang = Math.atan2(d.y, d.x), mx = P.x + d.x * dist / 2, my = P.y - 30 + d.y * dist / 2, f = G.sign(d.x) || P.facing;
+    const rings = [
+      { tilt: ang + 0.07, rx: dist / 2 + 110, ry: 62, a0: Math.PI, dir: f, sweep: G.TAU * 0.92, delay: 0, w: 9, spin: 5, rung: true },
+      { tilt: ang - 0.13, rx: dist / 2 + 50, ry: 104, a0: Math.PI * 0.8, dir: -f, sweep: G.TAU * 0.8, delay: 0.03, w: 7, spin: 4, rung: true },
+      { tilt: ang + 0.24, rx: dist * 0.3 + 30, ry: 34, a0: Math.PI * 1.2, dir: f, sweep: G.TAU * 0.7, delay: 0.06, w: 5, spin: 6, rung: true },
+    ];
+    const shades = [];
+    for (let i = 1; i <= 4; i++) shades.push({ x: P.x + d.x * dist * i / 5, y: P.y + d.y * dist * i / 5, f: i % 2 ? f : -f, dx: i % 2 ? d.x : -d.x, dy: d.y, at: i * C.DRAW_T / 5 });
+    P.maels.push({ kind: 'spin', x: mx, y: my, t: 0, life: 0.5, rings, shades, R: dist / 2 });
+    owe.maels = [];
+    G.audio.play('iai'); G.audio.play('whoosh');
+    G.fx.flash(GOLD, 0.12, 0.16); G.fx.shake(7); G.fx.punch(0.02);
+    G.fx.glint(mouthX(), mouthY(), 70, GOLD, 0.3);
+    G.fx.lines(P.x, P.y - 30, 16, GOLD, { r0: 20, speed: [600, 1300] });
+    G.fx.slow(0.4, 0.14); // the world catches as he goes
+  }
+  // (from sweepCut) something a True Draw crossed: the maelstrom begins round it
+  function maelAt(t, c, a) {
+    const R = G.clamp(Math.max(t.hw || t.r || 40, t.hh || t.r || 40) * 0.9 + 26, 62, 124) + 8 * a.lvl;
+    const m = { kind: 'orb', id: t.id, ox: 0, oy: 0, x: t.cx, y: t.cy, t: 0, life: 99, R, rings: ringsOf(5 + a.lvl, R), burst: 0 };
+    P.maels.push(m); a.owe.maels.push(m);
+  }
+  function maelStep(dt) {
+    for (let i = P.maels.length - 1; i >= 0; i--) {
+      const m = P.maels[i];
+      m.t += dt;
+      if (m.kind === 'orb') {
+        const t = G.boss.targets().find((q) => q.id === m.id);
+        if (t) { m.x = t.cx; m.y = t.cy; }
+        for (const r of m.rings) {
+          r.a0 += r.dir * r.spin * dt;
+          if (!r.rung && m.t >= r.delay) { r.rung = true; G.audio.play('glint'); G.fx.kick(Math.cos(r.tilt) * 2, Math.sin(r.tilt) * 2); }
+        }
+        if (Math.random() < dt * 50) { const a = G.rand(0, G.TAU), q = m.R * G.rand(0.5, 1.1); G.fx.spawn({ kind: 'spark', x: m.x + Math.cos(a) * q, y: m.y + Math.sin(a) * q, vx: -Math.sin(a) * 260, vy: Math.cos(a) * 260, life: 0.25, size: G.rand(1.4, 2.6), color: m.burst ? GOLD : HOT, len: 0.05 }); }
+        if (m.burst) { m.burst += dt; if (m.burst > 0.3) P.maels.splice(i, 1); }
+        else if (m.t > 2) P.maels.splice(i, 1); // (never left hanging)
+      } else {
+        for (const r of m.rings) r.a0 += r.dir * r.spin * dt;
+        if (m.t >= m.life) P.maels.splice(i, 1);
+      }
+    }
+  }
+  function drawRing(ctx, r, prog, alpha, col, hot, grow) {
+    if (prog <= 0 || alpha <= 0.01) return;
+    const N = 20, sw = r.sweep * prog, rx = r.rx * grow, ry = r.ry * grow;
+    ctx.save(); ctx.rotate(r.tilt);
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = G.rgba(pass ? hot : col, (pass ? 0.95 : 0.4) * alpha);
+      for (let i = 0; i < N; i++) {
+        // (a crescent: thin at the tail, thick towards the head, a sharp point at the very front)
+        const u0 = i / N, u1 = (i + 1) / N, um = (u0 + u1) / 2, tp = Math.pow(um, 0.7) * Math.min(1, (1 - um) * 7);
+        const a0 = r.a0 + r.dir * sw * u0, a1 = r.a0 + r.dir * sw * u1;
+        ctx.lineWidth = Math.max(0.5, (pass ? r.w * 0.38 : r.w * 2.1) * tp);
+        ctx.beginPath(); ctx.moveTo(Math.cos(a0) * rx, Math.sin(a0) * ry); ctx.lineTo(Math.cos(a1) * rx, Math.sin(a1) * ry); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function drawMaels(ctx) {
+    for (const m of P.maels) {
+      const out = m.kind === 'spin' ? G.clamp((m.life - m.t) / 0.22, 0, 1) : m.burst ? 1 - m.burst / 0.3 : 1;
+      const grow = m.burst ? 1 + 0.5 * G.ease.outCubic(Math.min(1, m.burst / 0.3)) : 1;
+      const col = m.burst ? GOLD : STAR, hot = m.burst ? '255,250,230' : HOT;
+      if (m.kind === 'orb') glowAt(ctx, col, m.x, m.y, m.R * 1.7 * grow, 0.3 * out * Math.min(1, m.t / 0.2));
+      ctx.save(); ctx.translate(m.x, m.y); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (const r of m.rings) drawRing(ctx, r, G.clamp((m.t - r.delay) / 0.1, 0, 1), out, col, hot, grow);
+      ctx.restore();
+      if (m.shades) for (const sh of m.shades) {
+        const k = 1 - (m.t - sh.at) / 0.3;
+        if (m.t < sh.at || k <= 0) continue;
+        ctx.globalAlpha = 0.5 * k;
+        drawBody(ctx, H, { x: sh.x, y: sh.y, facing: sh.f, vx: 0, vy: 0, onGround: false, squash: 0, runT: 0, atk: { kind: 'draw', t: 0.09, a0: 0, a1: 0.1, dx: sh.dx, dy: sh.dy, lvl: 3, heavy: true }, primed: false, hurtFlash: 0, dash: false });
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+  // (from landCut) the blade is home on a True Draw: the rings flare and burst, and the place feels it
+  function trueLand(x, y, o) {
+    for (const m of o.maels || []) if (!m.burst) m.burst = 0.001;
+    G.fx.slow(0.25, 0.22);
+    G.fx.impact(x, y, 0.09);
+    G.flow.split = { t0: performance.now(), x: x - G.cam.x, y: y - G.cam.y, ang: o.ang, dur: 0.36, amp: 0.5 };
+    G.fx.flash(GOLD, 0.16, 0.3); G.fx.shake(14); G.fx.punch(0.045);
+    G.fx.ripple(x, y, 520, 0.5, 1.5);
+    for (let i = 0; i < 6; i++) G.fx.cut(x, y, o.ang + (i - 2.5) * 0.5 + G.rand(-0.1, 0.1), 520 + 90 * i, 5, GOLD, HOT, 0.3 + 0.03 * i);
+    G.fx.ring(x, y, { r0: 30, r1: 300, life: 0.45, color: GOLD, width: 9 });
+    G.fx.shatter(x, y, STAR, 16, { hot: HOT, r: 360, r0: 40 });
+    G.fx.lines(x, y, 20, GOLD, { r0: 30, speed: [700, 1400] });
+    G.fx.burst(x, y, { n: 26, color: STAR, speed: [40, 300], life: [0.8, 1.7], size: [1.8, 3.4], grav: 90, wob: 120, drag: 1.4, jitter: 30 });
+    G.audio.play('iai'); G.audio.play('focus', { n: 3 });
   }
 
   // Everything her blade crosses while the draw carries her. Nothing is hurt yet: each is owed a cut.
@@ -1332,6 +1452,7 @@
       G.audio.play('glint');
       G.fx.stop(0.02 + 0.012 * a.lvl);
       G.fx.glint(c.x, c.y, 26 + 10 * a.lvl, HOT, 0.24);
+      if (a.tru) maelAt(t, c, a);
     }
     for (const o of G.hazards.slashables()) {
       if (G.circleRect(o.x, o.y, o.r + 5, hb)) { o.slash(); P.gain(C.GAIN_ORB); }
@@ -1351,6 +1472,7 @@
   // The blade is home, and what it cut finds out.
   function landCut(o) {
     G.audio.play('sheath');
+    if (o.tru) for (const m of o.maels || []) if (!m.burst) m.burst = 0.001; // (whatever it cut is gone or would not be hurt: the rings still let go)
     if (o.heavy && !o.echo && G.boon('hanging') && o.cuts.length) hang(o);
     if (P.hush === o) P.hush = null;
     for (const c of o.cuts) {
@@ -1379,6 +1501,7 @@
       }
       G.audio.play(lvl >= 2 ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
       if (counter) counterLand(x, y, o);
+      else if (o.tru) trueLand(x, y, o);
       struck(t, x, y);
       G.moments.landed(em, x, y, o.ang, o.heavy);
     }
@@ -2839,7 +2962,7 @@
     if (s.hold && s.focus > 0.12) {
       // the stance: sheath drawn forward and levelled, hand closed on the grip, the guard thumbed clear
       // of the mouth so a sliver of the blade shows. With all three marks lit it trembles.
-      const m = focusMark(s.focus), q = m >= 3 ? Math.sin(G.t * 34) * 0.22 : 0;
+      const m = focusMark(s.focus), q = m >= 3 && !s.cold ? Math.sin(G.t * 34) * 0.22 : 0;
       return sheathed(sx + 2.5, sy + 0.5 + q, 3.04, { out: m ? 1.2 + 0.7 * m : 0 });
     }
     const W = sheathed(sx, sy, sang, {});
@@ -3052,7 +3175,7 @@
   function drawScabbard(ctx, W, h, st, marks, fill) {
     ctx.save();
     ctx.translate(W.sx, W.sy); ctx.rotate(W.sang);
-    const L = KAT + 3, lit = marks >= 3 ? GOLD : h.hot;
+    const L = KAT + 3, lit = marks >= 3 && !P.cold ? GOLD : h.hot; // (v3.1l: gold only while a True Draw can still be had)
     ctx.fillStyle = '#16070d';
     ctx.beginPath();
     ctx.moveTo(-0.6, -2.1); ctx.quadraticCurveTo(L * 0.6, -2.3, L, -3.1);
@@ -3735,6 +3858,7 @@
       drawBody(ctx, H, { x: gh.x, y: gh.y, facing: gh.f, vx: gh.f * C.DASH_SPEED, vy: 0, onGround: false, squash: 0, runT: 0, atk: gh.atk || null, primed: false, hurtFlash: 0, dash: !gh.atk });
       ctx.globalAlpha = 1;
     }
+    if (P.maels.length) drawMaels(ctx); // (v3.1l) the True Draw
     // (v3.1h) the Still Moment: a shade of him at the end of each cut, fading on the clock on the wall
     if (P.seq) for (const sh of P.seq.shades) {
       const k = 1 - (P.seq.t - sh.t) / 0.34;

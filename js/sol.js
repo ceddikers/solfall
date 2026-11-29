@@ -389,6 +389,7 @@
     // breath, and the light running in the cracks of her plate
     b.breath = Math.sin(B.t * 2.2);
     b.bladeA = b.p[8];
+    b.bladeGlow = Math.max(0, (b.bladeGlow || 0) - dt * 3.5);
   }
   // her joints in the world, from the pose (b.p): what draws her and where her blade's point is
   function jointsOf(b, p) {
@@ -635,13 +636,14 @@
     // the blade arm, and the blade of noon (the brightest thing on her)
     const lead = arm(true);
     if (b.palm > 0 && !o.ghost) D.glow(ctx, BURN, rear.ex, rear.ey, 30, b.palm);
-    if (b.blade !== false && !o.noBlade) drawBlade(ctx, lead.ex, lead.ey, p[8], 1, b.bladeK == null ? 1 : b.bladeK, ek);
+    if (b.blade !== false && !o.noBlade) drawBlade(ctx, lead.ex, lead.ey, p[8], 1, b.bladeK == null ? 1 : b.bladeK, ek, o.ghost ? 0 : b.bladeGlow);
     ctx.restore();
     if (mid && !o.ghost) drawVeins(ctx, J, ek);
     return J;
   }
-  function drawBlade(ctx, x, y, a, f, k, ecl) {
+  function drawBlade(ctx, x, y, a, f, k, ecl, g) {
     if (k <= 0.01) return;
+    g = g || 0; // (v3.1l) how bright it burns: it brightens before it cuts
     const len = 104 * k, cv = 10 * k * f; // (it curves away from the cutting edge)
     const tx = x + Math.cos(a) * len, ty = y + Math.sin(a) * len;
     const nx = -Math.sin(a), ny = Math.cos(a);
@@ -652,9 +654,10 @@
     ctx.beginPath(); ctx.moveTo(x - nx * 2, y - ny * 2); ctx.quadraticCurveTo(mx - nx * 4, my - ny * 4, tx, ty); ctx.quadraticCurveTo(mx + nx * 1, my + ny * 1, x + nx * 2, y + ny * 2); ctx.closePath(); ctx.fill();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    ctx.strokeStyle = G.rgba(col, 0.35); ctx.lineWidth = 6;
+    ctx.strokeStyle = G.rgba(col, 0.35 + 0.35 * g); ctx.lineWidth = 6 + 10 * g;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-    ctx.strokeStyle = G.rgba(hot, 1); ctx.lineWidth = 1.8;
+    if (g > 0.02) { D.glow(ctx, col, mx, my, 70, 0.45 * g); D.glow(ctx, hot, tx, ty, 26, 0.8 * g); }
+    ctx.strokeStyle = G.rgba(hot, 1); ctx.lineWidth = 1.8 + 2.4 * g;
     ctx.beginPath(); ctx.moveTo(x + nx * 1.5, y + ny * 1.5); ctx.quadraticCurveTo(mx + nx * 1.5, my + ny * 1.5, tx, ty); ctx.stroke();
     ctx.restore();
     // the guard
@@ -754,6 +757,15 @@
     // the rim
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = G.rgba(SUNHOT, 1); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, G.TAU); ctx.stroke();
+    // (v3.1l) Crown Volley: a point of light under her for each ray to come; Sun-Tears: the drops gathering at her lower edge
+    for (let i = 0; i < (B.volleyN || 0); i++) {
+      const a = Math.PI / 2 + (i - ((B.volleyOf || 1) - 1) / 2) * 0.44, px = x + Math.cos(a) * r * 1.7, py = y + Math.sin(a) * r * 1.7;
+      D.glow(ctx, SUNHOT, px, py, 15, 0.9); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, py, 5, 0, G.TAU); ctx.fill();
+    }
+    if (B.tearK > 0.01) for (let i = 0; i < (B.tearN || 0); i++) {
+      const px = x + (i - (B.tearN - 1) / 2) * 46, py = y + r * 0.96 + 10 * B.tearK;
+      D.glow(ctx, BURN, px, py, 10 + 12 * B.tearK, 0.9); ctx.fillStyle = G.rgba(SUNHOT, 1); ctx.beginPath(); ctx.ellipse(px, py, 3 + 5 * B.tearK, 4 + 8 * B.tearK, 0, 0, G.TAU); ctx.fill();
+    }
     ctx.restore();
     // blazing: the disc burns white from the heart out
     if (F.eyes > 0.02) {
@@ -883,7 +895,7 @@
   // her fight speeds up as she fights: the gaps between moves
   B.onRelease = function () {
     const b = B.body;
-    b.fast = false;
+    b.fast = false; b.wingT = null;
     if (B.form !== 'noon') { b.air = false; b.y = FLOOR; }
     for (const h of B.hands) { h.busy = false; }
   };
@@ -896,7 +908,7 @@
     if (B.flyBlade) { B.flyBlade = null; b.blade = true; }
     B.total = 0; B.lightK = 1;
     if (B.form !== 'noon') { b.hidden = false; b.alpha = 1; }
-    b.palm = 0; b.crownK = 0;
+    b.palm = 0; b.crownK = 0; b.wingT = null; b.bladeGlow = 0; B.volleyN = 0; B.tearK = 0;
     B.shades.length = 0;
     for (const h of B.hands) { h.busy = false; h.shade = false; h.glow = 0; h.stuck = 0; }
     B.flare = 0; B.faceS.eyes = Math.min(B.faceS.eyes, 0.3);
@@ -987,7 +999,7 @@
       D.chainStep(B.hairPts2, J.head.x - b.face * 4, J.head.y + 1, dt, { seg: 8.5, grav: 170, drift: 95, face: b.face, wave: 70, rate: 5.3 });
       D.chainStep(B.hairPts3, J.head.x - b.face * 7, J.head.y - 8, dt, { seg: 8, grav: 90, drift: 140, face: b.face, wave: 80, rate: 6.1 });
       b.hair = Math.sin(B.t * 6) * 3;
-      const wt = b.crownK > 0 ? 0.6 + 0.4 * b.crownK : b.air ? 0.75 : b.fast ? 0.45 : 0.12;
+      const wt = b.wingT != null ? b.wingT : b.crownK > 0 ? 0.6 + 0.4 * b.crownK : b.air ? 0.75 : b.fast ? 0.45 : 0.12; // (v3.1l: wingT, a wind-up's own)
       b.wingK = (b.wingK || 0) + (wt - (b.wingK || 0)) * (1 - Math.exp(-(wt > (b.wingK || 0) ? 9 : 3) * dt));
       // the light she gives off as she moves
       if (b.eclipse < 0.5 && Math.random() < dt * 10) G.fx.spawn({ kind: 'spark', x: b.x + G.rand(-16, 16), y: b.y - G.rand(10, 100), vx: G.rand(-20, 20), vy: -G.rand(30, 90), life: G.rand(0.4, 0.8), size: G.rand(1.2, 2.4), color: FALL });
@@ -1333,6 +1345,53 @@
   const nearHand = () => { const P = G.player; return B.hands.filter((h) => !h.broken).sort((a, c) => Math.abs(a.x - P.x) - Math.abs(c.x - P.x))[0] || B.hands[0]; };
   const freeHands = () => B.hands.filter((h) => !h.broken);
 
+  // ------------------------------------------------------------------ (v3.1l) her tells
+  // Asked: "sol felt like there werent enough tells for the moves". Her own way of telling: her light goes
+  // to whatever is about to strike. The blade brightens before it cuts, her wings open before she crosses
+  // ground, and a glint shows on the point, the palm or the hand that is about to move. Each move adds a
+  // touch of its own (below). Nothing is drawn where a blow will land: it is all on her.
+  const telC = () => (B.phase === 3 ? RIM : FALL), telH = () => (B.phase === 3 ? RIMHOT : SUNHOT);
+  const J0 = () => jointsOf(B.body, B.body.p);
+  function glintAt(x, y, size, col) { G.fx.glint(x, y, size || 30, col || telH()); AU.play('glint'); }
+  const spark = (x, y, vx, vy, col, life) => G.fx.spawn({ kind: 'spark', x, y, vx, vy, life: life || 0.3, size: G.rand(1.6, 3), color: col || telH(), len: 0.05 });
+  // the point of her blade dragging on the ridge: sparks off the floor under it (a low cut, a rising one)
+  function scrape(dt) { const J = J0(), b = B.body; if (Math.random() < dt * 60) spark(J.tip.x + G.rand(-8, 8), FLOOR - 2, -b.face * G.rand(40, 220), -G.rand(80, 280), telH(), G.rand(0.2, 0.45)); }
+  // light streaming up off the point of a blade held high (a long string, an overhead)
+  function spire(dt, n) { const J = J0(); if (Math.random() < dt * 50 * (n || 1)) spark(J.tip.x + G.rand(-4, 4), J.tip.y + G.rand(0, 30), G.rand(-20, 20), -G.rand(300, 760), telH(), G.rand(0.2, 0.4)); }
+  // dust kicked back off her rear heel as she sets herself to cross ground
+  function heel(dt) { const b = B.body; if (Math.random() < dt * 16) G.fx.dust(b.x - b.face * 30, FLOOR, 1, { dir: -b.face, speed: [60, 240], size: [5, 10], up: 30 }); }
+  // A wind-up of her fallen form, held for dur. o.glow: the blade brightens; o.wings: they open this far;
+  // o.aura: light streams up off her; o.tip: a glint on the blade's point 0.2 s before the end; o.palm: a
+  // red one on her free hand (a grab); o.fn(k, dt, e): the move's own touch
+  function* windup(dur, o) {
+    o = o || {};
+    const b = B.body;
+    let e = 0, gl = false;
+    if (o.wings != null) b.wingT = o.wings;
+    while (e < dur) {
+      const dt = yield; e += dt; const k = Math.min(1, e / dur);
+      if (o.glow) b.bladeGlow = Math.max(b.bladeGlow || 0, k * o.glow);
+      if (o.aura && Math.random() < dt * 60 * o.aura) K.aura(b.x, b.y, telH(), 24, 70, 1);
+      if (o.fn) o.fn(k, dt, e);
+      if ((o.tip || o.palm) && !gl && e >= dur - 0.2) {
+        gl = true; const J = J0();
+        if (o.palm) glintAt(J.off.x, J.off.y, 36, DANGER); else glintAt(J.tip.x, G.clamp(J.tip.y, 0, FLOOR - 6), o.tip === true ? 30 : o.tip);
+      }
+    }
+    b.wingT = null;
+  }
+  // Her hands at noon: a hand about to move takes light, and glints 0.2 s before it goes.
+  // fn(h, k, dt, e): the move's own touch; col: the glint (red for a blow that takes two)
+  function* handTell(hs, dur, fn, col) {
+    let e = 0, gl = false;
+    while (e < dur) {
+      const dt = yield; e += dt; const k = Math.min(1, e / dur);
+      for (const h of hs) { h.glow = Math.max(h.glow || 0, 0.4 * k); if (fn) fn(h, k, dt, e); }
+      if (!gl && e >= dur - 0.2) { gl = true; for (const h of hs) { h.flash = 1; glintAt(h.x, h.y, 52, col || SUNHOT); } }
+    }
+    for (const h of hs) h.glow = 0;
+  }
+
   // ------------------------------------------------------------------ Noon: her moves
   // Noonray: the sun drifts to one side of the sky, its crown flares, a gong, and it blazes white:
   // the ridge burns but for the gnomon's shade. The long form (her crown flaring twice): she keeps
@@ -1383,7 +1442,12 @@
       mk.x = h.x;
       h.y = FLOOR - 440 - 30 * Math.sin(Math.min(1, e / tele) * Math.PI / 2);
       h.shadowK = 1 + e / tele;
+      // (v3.1l) it takes light as it rises; a fist drips embers; a glint before it falls
+      h.glow = 0.4 * e / tele;
+      if (fist && Math.random() < dt * 30) spark(h.x + G.rand(-60, 60), h.y + 30, G.rand(-30, 30), G.rand(60, 260), BURN, G.rand(0.3, 0.6));
+      if (!h.told && e >= tele - 0.2) { h.told = true; h.flash = 1; glintAt(h.x, h.y, 52, SUNHOT); }
     }
+    h.told = false; h.glow = 0;
     yield* handMove(h, h.x, FLOOR - 46, 0.16, E.inCubic);
     mk.dead = true;
     K.crush(h.x, FLOOR - 40, 100, 50, 1);
@@ -1408,7 +1472,7 @@
     AU.play('solHand');
     yield* both(handMove(l, WL + 70, FLOOR - 58, 0.6), handMove(r, WR - 70, FLOOR - 58, 0.6));
     B.faceS.mouth = 0.6; AU.play('charge', { dur: 0.8 });
-    yield* wait(0.75 * T());
+    yield* handTell([l, r], 0.75 * T(), (h, k, dt) => { if (Math.random() < dt * 14) G.fx.dust(h.x - h.side * 60, FLOOR, 1, { dir: -h.side, speed: [60, 260], size: [6, 12], up: 30 }); });
     B.faceS.mouth = 0;
     AU.play('solHand', { vol: 1.2 }); AU.play('whoosh');
     const hz = [boxHaz(() => handBox(l), 0.5), boxHaz(() => handBox(r), 0.5)];
@@ -1439,7 +1503,11 @@
     hand.topen = low ? 0 : 1; hand.tcurl = low ? 1.7 : 0; hand.trot = low ? 0.4 * hand.side : 1.5 * hand.side;
     AU.play('solHand');
     yield* handMove(hand, from, y, 0.55);
-    yield* wait(0.7 * T());
+    // (v3.1l) knuckles down, they grind sparks off the ridge; the palm up, wind streams off it
+    yield* handTell([hand], 0.7 * T(), (h, k, dt) => {
+      if (low) { if (Math.random() < dt * 50) spark(h.x + G.rand(-50, 50), FLOOR - 2, -h.side * G.rand(40, 200), -G.rand(60, 260), SUNHOT, G.rand(0.2, 0.4)); }
+      else if (Math.random() < dt * 30) spark(h.x + G.rand(-20, 20), h.y + G.rand(-60, 60), h.side * G.rand(300, 700), 0, SUNHOT, 0.2);
+    });
     AU.play('whoosh'); AU.play('solHand', { vol: 1.1 });
     const hz = boxHaz(() => ({ cx: hand.x, cy: hand.y, hw: 70, hh: low ? 36 : 40 }), 0.8);
     hz.dir = G.sign(to - from); hz.low = low;
@@ -1462,23 +1530,29 @@
     const xs = [G.clamp(P.x, WL + 30, WR - 30)];
     const gap = 150;
     for (let i = 1; i < n; i++) xs.push(G.clamp(xs[0] + (i % 2 ? 1 : -1) * gap * Math.ceil(i / 2), WL + 30, WR - 30));
+    B.volleyOf = n;
     for (let i = 0; i < n; i++) {
       B.flare = (i + 1) / n * 0.7;
+      B.volleyN = i + 1; // (v3.1l: a point of light under her for each ray)
       AU.play('chGlow', { n: i % 4 });
       yield* wait(0.22);
     }
     for (let i = 0; i < n; i++) ray(xs[i], 0.6 * T() + i * 0.12, 46);
-    yield* wait(0.6 * T() + n * 0.12 + 0.3);
-    B.flare = 0;
+    for (let i = 0; i < n; i++) { yield* wait(i ? 0.12 : 0.6 * T()); B.volleyN = n - 1 - i; }
+    yield* wait(0.3);
+    B.flare = 0; B.volleyN = 0;
   }
 
   // Sun-Tears: the sun swells at its lower edge; burning drops fall from it and roll along the ridge.
   function* atkTears() {
     const s = B.sun, P = G.player;
-    B.faceS.eyes = 0.4; AU.play('charge', { dur: 0.5 });
-    yield* wait(0.6 * T());
-    B.faceS.eyes = 0;
     const n = K.hard() ? 4 : 3;
+    B.faceS.eyes = 0.4; AU.play('charge', { dur: 0.5 });
+    // (v3.1l) the drops gather at her lower edge, as many as will fall
+    B.tearN = n;
+    { let e = 0; const d = 0.6 * T(); while (e < d) { const dt = yield; e += dt; B.tearK = Math.min(1, e / d); } }
+    B.tearK = 0;
+    B.faceS.eyes = 0;
     for (let i = 0; i < n; i++) {
       const sd = i % 2 ? 1 : -1, x = s.x + sd * 30;
       tear(x, s.y + 10, G.sign(P.x - x) || sd, 300 + 40 * i, i * 0.45);
@@ -1509,7 +1583,8 @@
       h.tcurl = 1.0; h.topen = 0.6;
       AU.play('solHand', { vol: 0.5 });
       const mk = K.columnMark(h.x, 220, true);
-      yield* wait(0.75 * T());
+      yield* handTell([h], 0.75 * T(), (q, k, dt, e) => { q.trot = 0.05 * Math.sin(e * 46) * k; }, DANGER); // (v3.1l: it trembles as it closes)
+      h.trot = 0;
       mk.dead = true;
       h.shade = false;
       h.topen = 0; h.tcurl = 1.8;
@@ -1570,7 +1645,7 @@
     const from = h.side < 0 ? WL + 80 : WR - 80, dir = -h.side;
     AU.play('solHand');
     yield* handMove(h, from, FLOOR - 160, 0.5);
-    for (let i = 0; i < 4; i++) { AU.play('tink'); h.tcurl = i % 2 ? 0.6 : 1.1; yield* wait(0.16 * T()); }
+    for (let i = 0; i < 4; i++) { AU.play('tink'); h.flash = 0.7; h.tcurl = i % 2 ? 0.6 : 1.1; yield* wait(0.16 * T()); }
     const n = 8, step = (WR - WL - 120) / (n - 1), beat = K.hard() ? 0.15 : 0.19;
     for (let i = 0; i < n; i++) {
       const x = from + dir * step * i;
@@ -1624,7 +1699,7 @@
     const from = hand.side < 0 ? WL - 40 : WR + 40, to = hand.side < 0 ? WR + 80 : WL - 80;
     AU.play('solHand');
     yield* handMove(hand, from, y, 0.45);
-    yield* wait(0.45 * T());
+    yield* handTell([hand], 0.45 * T(), (h, k, dt) => { if (Math.random() < dt * 30) spark(h.x + G.rand(-20, 20), h.y + G.rand(-60, 60), h.side * G.rand(300, 700), 0, SUNHOT, 0.2); });
     AU.play('whoosh');
     const hz = boxHaz(() => ({ cx: hand.x, cy: hand.y, hw: 60, hh: 70 }), 0.5);
     yield* handMove(hand, to, y, 0.45, E.inOutSine);
@@ -1646,7 +1721,15 @@
     AU.play('charge', { dur: 1.1 * T() });
     const mk = K.columnMark(MID, 320, true);
     let e = 0;
-    while (e < 1.1 * T()) { const dt = yield; e += dt; l.y = r.y = FLOOR - 470 - 30 * Math.min(1, e); }
+    let told = false;
+    while (e < 1.1 * T()) {
+      const dt = yield; e += dt; l.y = r.y = FLOOR - 470 - 30 * Math.min(1, e);
+      // (v3.1l) light is drawn in to the laced hands; a red glint before they fall (it takes two)
+      l.glow = r.glow = 0.5 * Math.min(1, e / (1.1 * T()));
+      if (Math.random() < dt * 40) { const a = G.rand(0, G.TAU), q = G.rand(120, 240); spark(MID + Math.cos(a) * q, l.y + Math.sin(a) * q, -Math.cos(a) * q * 3, -Math.sin(a) * q * 3, SUNHOT, 0.3); }
+      if (!told && e >= 1.1 * T() - 0.2) { told = true; l.flash = r.flash = 1; glintAt(MID, l.y, 64, DANGER); }
+    }
+    l.glow = r.glow = 0;
     B.faceS.mouth = 0;
     yield* both(handMove(l, MID - 60, FLOOR - 50, 0.2, E.inCubic), handMove(r, MID + 60, FLOOR - 50, 0.2, E.inCubic));
     mk.dead = true;
@@ -1670,7 +1753,7 @@
     facePlayer();
     setPose(wind);
     swing(o);
-    yield* wait(Math.max(0.05, o.tele - 0.06));
+    yield* windup(Math.max(0.05, o.tele - 0.06), { glow: 1, wings: o.wings, fn: o.wind }); // (v3.1l: the blade brightens before it cuts)
     setPose(strike, true);
     if (o.step) yield* stepIn(o.step, 0.12); else yield* wait(0.06);
     yield* wait((o.active || 0.12) + (o.after || 0.05));
@@ -1700,7 +1783,7 @@
   // and its rise); straight up, three, the third a leaping cut that comes down on you.
   function* atkMeridian() {
     const three = K.chance(B.phase === 3 ? 0.6 : 0.45, 'three'), t0 = (three ? 0.62 : 0.52) * T();
-    yield* cut(three ? 'upC' : 'crownC', 'cutDown', Object.assign({ tele: t0, step: 34, k: 0 }, OVER));
+    yield* cut(three ? 'upC' : 'crownC', 'cutDown', Object.assign({ tele: t0, step: 34, k: 0 }, OVER, three ? { wings: 1, wind: (k, dt) => spire(dt, 2) } : { wings: 0 })); // (v3.1l: three: her wings open and light streams off the point; two: they stay shut)
     yield* cut('cutDown', 'cutUp', Object.assign({ tele: 0.3 * T(), step: 24, k: 2, trail: !three }, RISE));
     if (three) {
       const P = G.player, b = B.body;
@@ -1726,7 +1809,10 @@
     const hold = end === 'over' ? 'upC' : end === 'low' ? 'lowC' : 'thrustC';
     yield* cut('cutDown', hold === 'upC' ? 'cutUp' : hold, Object.assign({ tele: 0.28 * T(), step: 20, k: 2 }, RISE));
     setPose(hold);
-    yield* wait(0.34 * T());
+    // (v3.1l) the third cut, read from her light as well as her body: overhead, her wings open and light
+    // streams off the point; low, the point drags sparks off the ridge behind her; a thrust, she sinks, her
+    // wings shut and her heel digs in
+    yield* windup(0.34 * T(), end === 'over' ? { glow: 1, wings: 1, fn: (k, dt) => spire(dt, 2) } : end === 'low' ? { glow: 0.6, wings: 0, fn: (k, dt) => scrape(dt) } : { glow: 1, wings: 0, fn: (k, dt) => heel(dt * 2) });
     if (end === 'over') yield* cut('upC', 'cutDown', Object.assign({ tele: 0.12, step: 40, k: 4, dmg: 1, trail: true }, OVER, { r: 170 }));
     else if (end === 'low') yield* horizonCut(0.1);
     else yield* thrust(0.12, 220);
@@ -1736,7 +1822,7 @@
   function* horizonCut(tele) {
     const b = B.body;
     facePlayer(); setPose('lowC');
-    yield* wait(tele);
+    yield* windup(tele, { glow: 0.7, tip: 34, fn: (k, dt) => scrape(dt) });
     setPose('sweep', true); AU.play('solBlade', { k: 1 }); AU.play('whoosh');
     const f = b.face;
     yield* stepIn(40, 0.1);
@@ -1749,7 +1835,7 @@
   function* thrust(tele, far) {
     const b = B.body;
     facePlayer(); setPose('thrustC');
-    yield* wait(tele);
+    yield* windup(tele, { glow: 1, tip: 34, wings: 0 });
     setPose('thrust', true); AU.play('solBlade', { k: 3 }); AU.play('dash');
     const f = b.face, x0 = b.x, x1 = clampX(b.x + f * far);
     const hz = boxHaz(() => ({ cx: b.x + f * 70, cy: b.y - 58, hw: 70, hh: 16 }), 0.24);
@@ -1769,7 +1855,7 @@
     const b = B.body, P = G.player, back = K.chance(B.phase === 3 ? 0.55 : 0.4, 'back');
     facePlayer(); setPose('lungeC'); b.crownK = 1; AU.play('charge', { dur: 0.6 });
     K.gentleLane(b.x, b.face > 0 ? WR : WL, 0.6 * T());
-    yield* wait(0.6 * T());
+    yield* windup(0.6 * T(), { glow: 1, wings: 1, tip: 40, aura: 0.6, fn: (k, dt) => heel(dt) });
     b.crownK = 0;
     for (let pass = 0; pass < (back ? 2 : 1); pass++) {
       const f = b.face, x0 = b.x, x1 = f > 0 ? WR - 70 : WL + 70;
@@ -1783,7 +1869,7 @@
       setPose('ready');
       if (pass === 0 && back) {
         // her head turns back: the tell for the return
-        b.face = -f; yield* wait(0.5 * T()); setPose('lungeC'); yield* wait(0.25);
+        b.face = -f; yield* wait(0.5 * T()); setPose('lungeC'); yield* windup(0.25, { glow: 1, wings: 1, tip: 40, fn: (k, dt) => heel(dt) });
       } else yield* wait(0.55);
     }
   }
@@ -1872,8 +1958,9 @@
   function* atkZenith() {
     const b = B.body, P = G.player;
     facePlayer(); setPose('crouch'); b.eyes = 1;
-    yield* wait(0.55 * T());
+    yield* windup(0.55 * T(), { glow: 0.6, wings: 1, aura: 1.4 }); // (v3.1l: her wings spread and light pours up off her)
     AU.play('jump'); AU.play('whoosh');
+    G.fx.ring(b.x, FLOOR - 4, { r0: 20, r1: 150, life: 0.3, color: telC(), width: 6 }); G.fx.dust(b.x, FLOOR, 6, { speed: [80, 300], size: [6, 12], up: 40 });
     setPose('dive');
     const x0 = b.x;
     let e = 0;
@@ -1908,7 +1995,7 @@
     const b = B.body, P = G.player;
     yield* stepTo(G.lerp(b.x, P.x, 0.5), 0.2);
     facePlayer();
-    yield* cut('risingC', 'rising', { a0: 1.3, a1: -1.6, r: 140, dy: 40, tele: 0.5 * T(), step: 20, k: 3, onFire() { B.pushPlayer(200, 160); } });
+    yield* cut('risingC', 'rising', { a0: 1.3, a1: -1.6, r: 140, dy: 40, tele: 0.5 * T(), step: 20, k: 3, wings: 0, wind: (k, dt) => scrape(dt), onFire() { B.pushPlayer(200, 160); } });
     b.y = FLOOR; b.air = true;
     let e = 0;
     while (e < 0.5) { const dt = yield; e += dt; b.y = FLOOR - 100 * Math.sin(Math.PI * Math.min(1, e / 0.5)); }
@@ -1921,7 +2008,8 @@
   function* atkSunhold() {
     const b = B.body, P = G.player;
     facePlayer(); setPose('thrustC'); b.palm = 1; AU.play('charge', { dur: 0.6 });
-    yield* wait(0.6 * T());
+    // (v3.1l) her free hand burns: embers rise off it, and the glint on it is red (a grab)
+    yield* windup(0.6 * T(), { palm: true, fn: (k, dt) => { if (Math.random() < dt * 50) { const J = J0(); spark(J.off.x + G.rand(-8, 8), J.off.y + G.rand(-8, 8), G.rand(-40, 40), -G.rand(80, 300), BURN, G.rand(0.25, 0.5)); } } });
     setPose('lunge', true); AU.play('dash');
     const f = b.face, x0 = b.x, x1 = clampX(b.x + f * 260);
     let caught = false, e = 0;
@@ -1953,7 +2041,10 @@
   function* atkSolstice() {
     const b = B.body, P = G.player;
     facePlayer(); setPose('spinC'); AU.play('charge', { dur: 0.5 });
-    yield* wait(0.55 * T());
+    // (v3.1l) light winds round her, faster and faster
+    yield* windup(0.55 * T(), { glow: 1, wings: 0.7, tip: 34, fn: (k, dt, e) => {
+      if (Math.random() < dt * 70) { const a = e * (10 + 14 * k) + G.rand(0, 0.5), c = Math.cos(a), sn = Math.sin(a); spark(b.x + c * 62, b.y - 56 + sn * 20, -sn * 420, c * 130, telH(), 0.22); }
+    } });
     const f = b.face, x0 = b.x, x1 = clampX(b.x + f * 330);
     const hz = boxHaz(() => ({ cx: b.x, cy: b.y - 56, hw: 96, hh: 40 }), 1.0);
     let e = 0, n = 0;
@@ -1973,7 +2064,9 @@
   function* atkAfterglow() {
     const b = B.body, P = G.player;
     facePlayer(); setPose('lungeC');
-    yield* wait(0.45 * T());
+    // (v3.1l) she shimmers: shapes of her slip off her before she goes
+    let shim = 0;
+    yield* windup(0.45 * T(), { glow: 0.6, tip: 30, fn: (k, dt) => { shim -= dt; if (shim <= 0) { shim = 0.07; B.ghosts.push({ x: b.x - b.face * G.rand(8, 30), y: b.y, face: b.face, p: b.p.slice(), t: 0, life: 0.28, blade: b.bladeA }); } } });
     const f = b.face, x0 = b.x, x1 = clampX(P.x + f * 180);
     B.echo = { x0, x1, y: b.y, p: b.p.slice(), face: f, t: 0, k: 0 };
     setPose('lunge', true); AU.play('dash'); AU.play('solBlade', { k: 2 });
@@ -1999,8 +2092,10 @@
   // along the ridge (jump it) to the wall and comes back high (stay down). While it is gone, she is open.
   function* atkReturning() {
     const b = B.body, P = G.player;
-    facePlayer(); setPose('spinC');
-    yield* wait(0.5 * T());
+    facePlayer(); setPose('spinC'); AU.play('solRing');
+    // (v3.1l) rings of light close on the blade behind her: it is about to leave her hand
+    let rg = 0;
+    yield* windup(0.5 * T(), { glow: 1, tip: 30, fn: (k, dt) => { rg -= dt; if (rg <= 0) { rg = 0.16; const J = J0(); G.fx.ring((J.hand.x + J.tip.x) / 2, G.clamp((J.hand.y + J.tip.y) / 2, 0, FLOOR - 10), { r0: 70, r1: 12, life: 0.16, color: telC(), width: 3 }); } } });
     setPose('spin', true); AU.play('whoosh');
     b.blade = false;
     const f = b.face, wall = f > 0 ? WR - 30 : WL + 30, sx = b.x + f * 30;
@@ -2027,7 +2122,7 @@
   function* atkHours() {
     const b = B.body, P = G.player;
     facePlayer(); setPose('crouch');
-    yield* wait(0.5 * T());
+    yield* windup(0.5 * T(), { wings: 0.8 });
     let side = P.x < MID ? 1 : -1;
     yield* leapTo(side > 0 ? WR - 30 : WL + 30, 160, 0.4, 'leapCut');
     for (let i = 0; i < 3; i++) {
@@ -2036,7 +2131,8 @@
       // clinging to the wall at that height
       b.air = true; b.y = y + 40; b.face = -side; setPose('crouch');
       G.fx.dust(b.x, y, 3, { speed: [20, 90], size: [4, 8], up: 10 });
-      yield* wait(0.45 * T());
+      // (v3.1l) a glint where she clings, at the height she will cross
+      { let e = 0, gl = false; const d = 0.45 * T(); while (e < d) { const dt = yield; e += dt; b.bladeGlow = e / d; if (!gl && e >= d - 0.2) { gl = true; glintAt(b.x - side * 26, y, 38); } } }
       setPose('lunge', true); AU.play('dash'); AU.play('solBlade', { k: i + 2 });
       const x0 = b.x, x1 = side > 0 ? WL + 30 : WR - 30;
       const hz = boxHaz(() => ({ cx: b.x, cy: y, hw: 44, hh: 24 }), 0.42);
@@ -2058,7 +2154,14 @@
     facePlayer(); setPose('risingC');
     yield* wait(0.35);
     setPose(out ? 'stuck' : 'pull', true); slamFx(b.x + b.face * 30, FLOOR, false);
-    yield* wait(0.4 * T());
+    // (v3.1l) light runs along the ridge the way the pillars will: out from her, or in from the walls
+    { let e = 0; const d = 0.4 * T(); while (e < d) {
+      const dt = yield; e += dt; const k = Math.min(1, e / d);
+      for (const sd of [-1, 1]) {
+        const x = out ? b.x + sd * (40 + 560 * k) : (sd < 0 ? WL + 20 : WR - 20) - sd * 420 * k;
+        if (x > WL && x < WR) for (let i = 0; i < 2; i++) spark(x + G.rand(-10, 10), FLOOR - 2, (out ? sd : -sd) * G.rand(100, 300), -G.rand(60, 240), telH(), G.rand(0.2, 0.4));
+      }
+    } }
     const n = 6, gap = 100;
     for (let i = 0; i < n; i++) {
       const xs = out ? [b.x - (i + 1) * gap, b.x + (i + 1) * gap] : [WL + 40 + i * gap, WR - 40 - i * gap];
@@ -2154,7 +2257,7 @@
     const b = B.body;
     facePlayer(); b.crownK = 1; setPose('spinC');
     AU.play('solRing');
-    yield* wait(0.55 * T());
+    yield* windup(0.55 * T(), { wings: 1, aura: 0.8 });
     setPose('spin', true); AU.play('whoosh');
     const f = b.face, x0 = b.x + f * 30, wall = f > 0 ? WR - 40 : WL + 40;
     const ring = { x: x0, y: FLOOR - 34, a: 0 };
@@ -2236,9 +2339,14 @@
     const b = B.body, low = K.chance(0.5, 'low');
     facePlayer(); setPose(low ? 'lowC' : 'crownC'); b.crownK = 0.6;
     AU.play('solRing');
-    yield* wait(0.5 * T());
-    setPose(low ? 'sweep' : 'cutDown', true); AU.play('whoosh'); AU.play('solFlare', { vol: 0.4 });
+    // (v3.1l) embers gather ahead of her at the height the lash will go
     const f = b.face, y = low ? FLOOR - 18 : FLOOR - 120;
+    let wg = false;
+    yield* windup(0.5 * T(), { glow: 0.6, fn: (k, dt, e) => {
+      if (Math.random() < dt * 60) spark(b.x + f * G.rand(20, 140 * k + 30), y + G.rand(-8, 8), -f * G.rand(20, 120), G.rand(-30, 30), RIMHOT, 0.25);
+      if (!wg && e >= 0.5 * T() - 0.2) { wg = true; glintAt(b.x + f * 70, y, 36, RIMHOT); }
+    } });
+    setPose(low ? 'sweep' : 'cutDown', true); AU.play('whoosh'); AU.play('solFlare', { vol: 0.4 });
     B.lash = { x0: b.x, x1: clampX(b.x + f * 520), y, t: 0 };
     const hz = boxHaz(() => ({ cx: (B.lash.x0 + B.lash.x1) / 2, cy: y, hw: Math.abs(B.lash.x1 - B.lash.x0) / 2, hh: 16 }), 0.2);
     yield* wait(0.3);
@@ -2395,7 +2503,7 @@
   // every move ends back at rest; after a string of cuts she lowers the blade and breathes (a pause to punish)
   B.recover = function* () {
     const b = B.body;
-    b.fast = false; b.palm = 0; b.crownK = 0;
+    b.fast = false; b.palm = 0; b.crownK = 0; b.wingT = null;
     if (B.form === 'noon') { yield* wait(0.1); return; }
     if (b.y < FLOOR - 1 && !B.lastLightOn) { b.air = false; b.y = FLOOR; }
     setPose(B.breathe ? 'kneel' : 'idle');

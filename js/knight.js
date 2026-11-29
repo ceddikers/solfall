@@ -129,7 +129,7 @@
     // the charge: the blade comes down off the shoulder and levels in both hands, and it hunches
     // lower and lower behind it, the back foot tearing at the floor
     chargeSet: [0.3, -50, 22, 0, -26, 0, 14, -80, -0.6, 999, 0],
-    chargeUpDeep: [0.68, -38, 26, 0, -36, 0, 22, -54, 0.16, 999, 0],
+    chargeUpDeep: [0.74, -36, 26, 0, -36, 0, 26, -30, 0.06, 999, 0],
     crashHit: [-0.45, -54, 18, 0, -26, 0, 4, -100, -1.2, -20, -96],
     // the grip: leaning back against the pull, the off hand reaching; then the haul, the off hand
     // dragged in to its chest while the sword goes up behind
@@ -211,8 +211,10 @@
   }
   // (the charge: hunched behind the blade levelled like a ram, its weight all forward, where the
   // thrust's draw has its weight back)
-  POSES.chargeUp = [0.55, -44, 24, 0, -32, 0, 24, -62, 0.12, 999, 0];
-  POSES.charge = [0.66, -46, 28, -4, -32, -2, 34, -60, 0.1, 999, 0];
+  // (v3.1l) asked: moves should come at the hero's height, the charge went over their head. The blade is levelled at
+  // chest height of the hero now (it was at the Knight's own, 60 above the floor; the hero stands 43 tall)
+  POSES.chargeUp = [0.6, -42, 24, 0, -32, 0, 26, -44, 0.08, 999, 0];
+  POSES.charge = [0.76, -40, 30, -4, -34, -2, 38, -28, 0.02, 999, 0];
   // (the overhead: both hands, blade straight up and higher than the cleave's)
   POSES.overRaise = [-0.1, -60, 18, 0, -18, 0, 8, -126, -1.62, 999, 0];
   // where a sword is left stuck in the floor (B.recover wrenches it free) or dropped in a crash
@@ -605,7 +607,7 @@
         b.pose = 'dyn';
       }
       if (Math.random() < dt * 30) G.fx.dust(b.x - dir * 26, FLOOR, 1, { dir: -dir, speed: [60, 260], size: [6, 11], life: [0.3, 0.6], up: 40, a: 0.4 });
-      if (!glinted && ce >= tele - 0.22) { glinted = true; G.fx.glint(b.x + dir * 22, b.y - 84, 30, G.pal().hot); G.audio.play('glint'); }
+      if (!glinted && ce >= tele - 0.22) { glinted = true; G.fx.glint(b.x + dir * 70, b.y - 30, 30, G.pal().hot); G.audio.play('glint'); }
     }
     b.pose = 'charge'; b.hurt = true;
     G.audio.play('sweep');

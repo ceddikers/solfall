@@ -1332,7 +1332,7 @@
     b.coil = 0; b.direct = true; b.hurt = true; b.jawT = 0.95; b.ta = aim(dir, low ? 0.05 : 0.03);
     G.audio.play('lunge'); G.fx.shake(9); G.fx.kick(dir * 7, 0); G.fx.punch(0.012);
     G.fx.ripple(b.x, b.y - HH, 240, 0.32, 0.9);
-    const ys = low ? FLOOR : FLOOR - 92, xs = b.x, ys0 = b.y, dur = K.gentle() ? 0.86 : 0.74;
+    const ys = low ? FLOOR : FLOOR - 70, xs = b.x, ys0 = b.y, dur = K.gentle() ? 0.86 : 0.74;
     e = 0;
     while (e < dur) {
       const dt = yield;
@@ -1363,9 +1363,9 @@
     let side = P.x < 640 ? 1 : -1;
     const twice = B.phase === 3 ? K.chance(0.7, 'twice') : B.phase === 2 && K.chance(0.4, 'twice');
     const late = () => K.chance(B.phase === 1 ? 0.3 : 0.4, 'late');
-    yield* lunge(side, true, !K.chance(0.5, 'high'), late());
+    yield* lunge(side, true, !K.chance(0.3, 'high'), late());
     // (between the two it hauls its head up off the sand and swings round, the coils dragged after)
-    if (twice) { pose('lungeHaul'); yield* hold(0.22); b.jawT = 0; side = -side; yield* lunge(side, false, !K.chance(0.5, 'high'), late()); }
+    if (twice) { pose('lungeHaul'); yield* hold(0.22); b.jawT = 0; side = -side; yield* lunge(side, false, !K.chance(0.3, 'high'), late()); }
     b.exposed = true;
     let e = 0;
     const lie = B.phase === 3 ? 1.05 : 1.3;
@@ -2197,7 +2197,7 @@
     yield* glide(G.clamp(P.x - f * 300, WL + 110, WR - 110), FLOOR - 40, 0, aim(f, 0.2), 0.7, true);
     G.audio.play('hiss');
     for (let i = 0; i < n; i++) {
-      const last = i === n - 1, high = !last && K.chance(0.4, 'high');
+      const last = i === n - 1, high = !last && K.chance(0.25, 'high'); // (v3.1l: 0.4; asked for more of its blows at the hero's height)
       f = facePlayer();
       const read = (last ? 0.62 : G.lerp(0.5, 0.36, i / Math.max(1, n - 2))) * T * (B.phase === 3 ? 0.92 : 1);
       // it draws back, the neck winding, snout down at the sand or cocked up at the air, and follows
@@ -2225,7 +2225,7 @@
       b.coil = 0; b.direct = true; b.hurt = true; b.jawT = 1;
       const x0 = b.x, y0 = high ? b.y : FLOOR, reach = last ? 330 : 270;
       const x1 = G.clamp(x0 + f * Math.min(reach, Math.max(150, Math.abs(P.x - x0) + 50)), WL + 90, WR - 90);
-      const y1 = high ? FLOOR - 100 : last ? (flooded() ? FLOOR - 2 : FLOOR + 12) : FLOOR;
+      const y1 = high ? FLOOR - 78 : last ? (flooded() ? FLOOR - 2 : FLOOR + 12) : FLOOR;
       b.ta = aim(f, high ? -0.04 : last ? 0.42 : 0.06);
       G.audio.play('whoosh');
       e = 0;
