@@ -38,9 +38,9 @@
     answer: 'shards', kiting: (P) => !P.onGround && P.y < FLOOR - 150,
     gaps: [0, 0.84, 0.66, 0.48], // (v2.9g: phase III 0.53; v2.4d: 0.95, 0.75, 0.6)
     bags: {
-      1: ['shards', 'rime', 'fireball', 'bolts', 'spheres', 'comet', 'invoke', 'nova', 'serpent', 'motes', 'blink', 'glacier'],
-      2: ['shards', 'rime', 'fireball', 'bolts', 'spheres', 'firewall', 'crystals', 'storm', 'comet', 'invoke', 'nova', 'serpent', 'motes', 'blink', 'glacier'],
-      3: ['shards', 'fireball', 'bolts', 'firewall', 'crystals', 'storm', 'blizzard', 'rime', 'comet', 'invoke', 'nova', 'serpent', 'motes', 'blink', 'glacier'],
+      1: ['shards', 'rime', 'fireball', 'bolts', 'spheres', 'comet', 'invoke', 'nova', 'serpent', 'motes', 'blink', 'glacier', 'threeRunes'],
+      2: ['shards', 'rime', 'fireball', 'bolts', 'spheres', 'firewall', 'crystals', 'storm', 'comet', 'invoke', 'nova', 'serpent', 'motes', 'blink', 'glacier', 'prism'],
+      3: ['shards', 'fireball', 'bolts', 'firewall', 'crystals', 'storm', 'blizzard', 'rime', 'comet', 'invoke', 'nova', 'serpent', 'motes', 'blink', 'glacier', 'triad'],
     },
     cards: { 2: [G.T('CONFLUENCE'), G.T('The spells begin to overlap')], 3: [G.T('TRINITY'), G.T('Every element answers')] },
     first: { 1: 'shards', 2: 'crystals', 3: 'blizzard' },
@@ -130,7 +130,8 @@
   function* castT(el, dur, fn) {
     const b = B.body;
     setElem(el); b.want = 1;
-    G.audio.play('charge', { dur });
+    const own = B.attackName ? 'm' + B.attackName[0].toUpperCase() + B.attackName.slice(1) + 'Tell' : ''; // (v3.2q: movesfx.js)
+    G.audio.play(own && G.audio.has(own) ? own : 'charge', { dur });
     let e = 0;
     while (e < dur) { const dt = yield; e += dt; b.charge = Math.min(1, e / dur); fn(b.charge, e, dt); }
     b.charge = 0;
@@ -2561,7 +2562,7 @@
   // Back to rest. The staff comes down and what is left of the spell leaves it in its element's own
   // way: ice drops off the head of the staff in splinters, fire goes out in smoke, lightning crawls
   // down the wood and earths itself. Then the Magus sinks a little in the air and floats back up.
-  const ELEM_OF = { spire: BOLT, blink: BOLT, glacier: ICE, serpent: FIRE, shards: ICE, rime: ICE, crystals: ICE, blizzard: ICE, fireball: FIRE, firewall: FIRE, comet: FIRE, cataclysm: FIRE, bolts: BOLT, spheres: BOLT, storm: BOLT, invoke: BOLT, blacksun: VOID, foresight: VOID };
+  const ELEM_OF = { bellows: FIRE, brand: FIRE, shatter: ICE, coldSnap: ICE, threeRunes: BOLT, prism: BOLT, triad: FIRE, spire: BOLT, blink: BOLT, glacier: ICE, serpent: FIRE, shards: ICE, rime: ICE, crystals: ICE, blizzard: ICE, fireball: FIRE, firewall: FIRE, comet: FIRE, cataclysm: FIRE, bolts: BOLT, spheres: BOLT, storm: BOLT, invoke: BOLT, blacksun: VOID, foresight: VOID };
   B.recover = function* (name) {
     const b = B.body, el = name === 'nova' ? (B.novaEl || ICE) : name === 'motes' ? (B.moteEl || ICE) : (ELEM_OF[name] || ICE);
     if (b.hidden || b.spent) return;
@@ -2605,7 +2606,351 @@
     b.y = y0; b.elem = null;
   };
 
+  // ------------------------------------------------------------------ seven more (v3.2l)
+  // Two for each aspect (aspects.js: only met in that aspect) and one for each phase.
+
+  // Bellows (the Pyre's): it steps up into the middle of the air, takes the staff across itself in both hands,
+  // and swells. Then fire pours out of it in three arms that turn slowly round it, like the spokes of a wheel.
+  // Stand in the dark between two arms and walk with it as it turns, or cut a hole in an arm as it comes over.
+  // It drops back to the floor spent.
+  function* atkBellows() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* blink(G.clamp(P.x < 640 ? 760 : 520, 400, 880), GY - 190);
+    face();
+    // (a quiet tell, v3.2p: which way the arms will turn is settled before it swells. The staff across its chest
+    // is not level: the end on the side the fire will turn toward is the low one, and it leans that way.)
+    const dir = G.rng() < 0.5 ? 1 : -1, tip0 = 0.3 * dir * b.face;
+    yield* castT(FIRE, 0.85 * T, (k) => {
+      if (k < 0.4) stance('bellows-gather', { hx: 10, hy: -70, tilt: 1.57 + tip0 * k / 0.4 }, { stiff: 1.6, two: 1, oy: 6, lean: 0.05 });
+      else stance('bellows-swell', { hx: 6, hy: -96, tilt: 1.57 + tip0 }, { stiff: 1.2, two: 1, oy: -12 * (k - 0.4) / 0.6, lean: -0.1 + 0.08 * dir * b.face, trem: 0.02 + 0.04 * (k - 0.4) / 0.6 });
+    });
+    const om = (K.gentle() ? 0.62 : K.hard() ? 0.85 : 0.74) * dir, dur = B.phase === 3 ? 3.3 : 2.7;
+    // (the first arm starts pointing away from the hero: nobody is hit by where it begins)
+    let th = Math.atan2(P.y - 30 - (b.y - 60), P.x - b.x) + Math.PI / 3, acc = 0;
+    kick(0, -6, 0); G.audio.play('mBellowsHit'); G.fx.shake(6);
+    yield* act(dur, (k, e, dt) => {
+      stance('bellows-pour', { hx: 4, hy: -98, tilt: 1.57 + 0.5 * Math.sin(e * 5) }, { stiff: 2, two: 1, oy: -12, lean: -0.06, trem: 0.02 });
+      th += om * dt; acc += dt;
+      while (acc >= 0.085) {
+        acc -= 0.085;
+        for (let i = 0; i < 3; i++) {
+          const a = th + i * G.TAU / 3;
+          if (Math.sin(a) < -0.35) continue; // (what would only fly off into the sky is not thrown)
+          H.orb(b.x + Math.cos(a) * 30, b.y - 60 + Math.sin(a) * 30, Math.cos(a) * 340, Math.sin(a) * 340, { r: 10, life: 2.6, tint: FIRE });
+        }
+        if (Math.random() < 0.3) G.audio.play('mBellowsGo');
+      }
+    });
+    unstance();
+    yield* tween(b, { y: GY }, 0.3, E.inQuad);
+    b.homeY = GY;
+    yield* opening(B.phase === 3 ? 0.8 : 1.0);
+    yield* wait(0.3);
+  }
+
+  // Brand (the Pyre's): it levels the staff at you and a ring of fire closes over your head and stays with
+  // you, with three lights on it. They go out one at a time, each with a toll. When the third is out the ring
+  // bursts where you are: nowhere to walk to. Dash on the burst. The Magus only watches while it burns down:
+  // strike it, and count. From the second phase a second brand follows the first.
+  function* atkBrand() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* reposition();
+    face();
+    const n = B.phase >= 2 ? 2 : 1, beat = (B.phase === 3 ? 0.46 : 0.56) * (K.hard() ? 0.9 : 1);
+    for (let i = 0; i < n; i++) {
+      face();
+      yield* castT(FIRE, (i ? 0.35 : 0.55) * T, (k) => stance('brand-point', { hx: 34, hy: -58, tilt: 1.45 }, { stiff: 1.8, lean: 0.1, trem: 0.015 }));
+      kick(4, 0, 0.2); G.audio.play('mBrandHit');
+      const total = beat * 3 + 0.34;
+      H.add({
+        kind: 'brand', layer: 'over', x: P.x, y: P.y, lit: 3, burst: false, at: total, bx: 0, by: 0, tint: FIRE,
+        update(dt) {
+          this.srcX = this.x;
+          if (!this.burst) {
+            this.x = P.x; this.y = P.y - 30;
+            const left = 3 - Math.floor(this.t / beat);
+            if (left < this.lit && left >= 0) { this.lit = left; G.audio.play('mBrandTick', { pitch: 1.4 - 0.2 * left }); G.fx.ring(this.x, this.y, { r0: 60, r1: 30, life: 0.2, color: FIRE.hot, width: 3 }); }
+            if (this.t >= total) {
+              this.burst = true; this.bt = this.t; this.bx = this.x; this.by = this.y;
+              G.audio.play('mBrandHit'); G.fx.shake(9);
+              G.fx.ring(this.bx, this.by, { r0: 20, r1: 150, life: 0.3, color: FIRE.hot, width: 9 });
+              G.fx.burst(this.bx, this.by, { n: 30, color: FIRE.boss, speed: [150, 620], life: [0.25, 0.6], size: [3, 7] });
+              G.fx.light(this.bx, this.by, 300, FIRE.hot, 0.3, 0.4);
+            }
+          } else if (this.t > this.bt + 0.3) this.dead = true;
+        },
+        hits(Pl) { return this.burst && this.t < this.bt + 0.1 && Math.hypot(Pl.x - this.bx, Pl.y - 30 - this.by) < 110; },
+        draw(ctx) {
+          if (this.burst) return;
+          const k = Math.min(1, this.t / 0.2), left = total - this.t, r = 58 - 22 * (this.t / total), hot = left < 0.34;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = G.rgba(hot ? DANGER : FIRE.boss, 0.75 * k); ctx.lineWidth = hot ? 4 : 2.5;
+          ctx.beginPath(); ctx.arc(this.x, this.y, r * (hot ? 1 + 0.08 * Math.sin(this.t * 60) : 1), 0, G.TAU); ctx.stroke();
+          for (let j = 0; j < 3; j++) {
+            const a = -Math.PI / 2 + (j - 1) * 0.7, px = this.x + Math.cos(a) * (r + 14), py = this.y + Math.sin(a) * (r + 14);
+            ctx.fillStyle = G.rgba(j < this.lit ? FIRE.hot : '60,40,40', (j < this.lit ? 1 : 0.6) * k);
+            ctx.beginPath(); ctx.arc(px, py, j < this.lit ? 6 : 4, 0, G.TAU); ctx.fill();
+          }
+          ctx.restore();
+        },
+      });
+      // it watches it burn down, the staff still on you
+      b.exposed = true;
+      yield* act(total + 0.15, (k, e) => stance('brand-watch', { hx: 36, hy: -60, tilt: 1.5 + 0.05 * Math.sin(e * 7) }, { stiff: 1.2, lean: 0.12 }));
+      b.exposed = false;
+    }
+    unstance();
+    yield* wait(0.35);
+  }
+
+  // Shatter (the Rimebound's): the staff goes straight up, and a block of ice grows in the air over you and
+  // follows you; when it stops following it hangs a moment and falls. It breaks on the floor: a low ripple of
+  // ice runs out both ways (jump it), and splinters fly up and come down a little way off on each side. Be out
+  // from under it, then jump, and do not stand where the splinters land.
+  function* atkShatter() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* reposition();
+    face();
+    const n = B.phase === 3 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const track = (i ? 0.5 : 0.75) * T, lock = 0.3 * T, fall = 0.15, w = 112;
+      H.add({
+        kind: 'iceblock', layer: 'over', x: G.clamp(P.x, WL + 80, WR - 80), y: 84, tint: ICE, fell: false, done: false,
+        update(dt) {
+          this.srcX = this.x;
+          const t = this.t;
+          if (t < track) this.x = G.damp(this.x, G.clamp(P.x + P.vx * 0.12, WL + 80, WR - 80), 7, dt);
+          else if (t >= track + lock && !this.fell) { this.fell = true; G.audio.play('mShatterGo'); }
+          if (this.fell && !this.done) {
+            const k = Math.min(1, (t - track - lock) / fall);
+            this.y = G.lerp(84, FLOOR - 44, k * k);
+            if (k >= 1) {
+              this.done = true; this.dt0 = t;
+              G.audio.play('mShatterHit'); G.audio.play('mShatterHit'); G.fx.shake(10);
+              G.fx.shatter(this.x, FLOOR - 40, ICE.boss, 16, { hot: ICE.hot, r: 300, r0: 30 });
+              G.fx.thud(this.x, FLOOR, 1.4, { col: ICE.boss });
+              for (const d of [-1, 1]) H.shockwave(this.x + d * 50, d, K.gentle() ? 360 : 420, 40, ICE);
+              for (const [ang, sp] of [[-0.75, 640], [-0.38, 520], [0.38, 520], [0.75, 640]]) { const a = -Math.PI / 2 + ang; H.orb(this.x, FLOOR - 110, Math.cos(a) * sp, Math.sin(a) * sp, { grav: 1000, r: 11, tint: ICE }); }
+            }
+          }
+          if (this.done && t > this.dt0 + 0.12) this.dead = true;
+        },
+        hits(Pl) { return this.fell && !this.done && G.rectsOverlap(Pl.box(), { cx: this.x, cy: this.y, hw: w / 2 - 6, hh: 44 }); },
+        danger() { return [this.x, w / 2 + 16, Math.max(0, track + lock + fall - this.t)]; },
+        draw(ctx) {
+          if (this.done) return;
+          const g = Math.min(1, this.t / (track * 0.8)), s = 0.25 + 0.75 * g, x = this.x, y = this.y, hw = w / 2 * s, hh = 44 * s;
+          const sh = this.t >= track && !this.fell ? Math.sin(this.t * 70) * 2 : 0;
+          ctx.save(); ctx.translate(x + sh, y);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.drawImage(G.fx.glow(ICE.boss), -hw * 2.2, -hh * 2.2, hw * 4.4, hh * 4.4);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = 'rgba(18,34,52,0.92)';
+          ctx.beginPath(); ctx.moveTo(-hw, -hh * 0.5); ctx.lineTo(-hw * 0.5, -hh); ctx.lineTo(hw * 0.6, -hh * 0.9); ctx.lineTo(hw, -hh * 0.2); ctx.lineTo(hw * 0.7, hh * 0.7); ctx.lineTo(0, hh); ctx.lineTo(-hw * 0.75, hh * 0.6); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = G.rgba(ICE.hot, 0.95); ctx.lineWidth = 2; ctx.stroke();
+          ctx.strokeStyle = G.rgba(ICE.boss, 0.7); ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(-hw * 0.5, -hh); ctx.lineTo(-hw * 0.1, 0); ctx.lineTo(hw, -hh * 0.2); ctx.moveTo(-hw * 0.1, 0); ctx.lineTo(0, hh); ctx.stroke();
+          ctx.restore();
+          // its shadow on the floor: where it will land
+          ctx.fillStyle = G.rgba(this.t >= track ? DANGER : ICE.boss, 0.18 + 0.2 * g);
+          ctx.beginPath(); ctx.ellipse(x, FLOOR - 1, hw * (0.6 + 0.4 * g), 8, 0, 0, G.TAU); ctx.fill();
+        },
+      });
+      yield* castT(ICE, track + lock, (k) => {
+        if (k < 0.75) stance('shatter-raise', { hx: 12, hy: -114, tilt: -0.24 }, { stiff: 1.5, oy: -6, lean: -0.08, trem: 0.01 + 0.03 * k });
+        else stance('shatter-drop', { hx: 38, hy: -40, tilt: 0.1 }, { stiff: 4.5, oy: 5, lean: 0.14 });
+      });
+      kick(0, 8, 0.2);
+      yield* wait(fall + 0.2);
+    }
+    yield* opening(0.7);
+    yield* wait(0.3);
+  }
+
+  // Cold Snap (the Rimebound's): it draws the staff in to its chest with both hands, and the cold comes to it:
+  // a ring of frost closes in on it from the edges of the arena, through you. Dash through it as it passes.
+  // It is held a breath; then the staff goes up and the ring bursts back out. Dash again. Far from the Magus
+  // the two are well apart; close to it they come almost together.
+  function* atkColdSnap() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* reposition();
+    face();
+    const cx = b.x, cy = b.y - 56, r0 = 900, sp = K.gentle() ? 540 : 620;
+    yield* castT(ICE, 0.6 * T, (k) => stance('snap-open', { hx: 44, hy: -62, tilt: 1.57 }, { stiff: 1.5, two: 1, lean: -0.06, oy: -4 * k }));
+    G.audio.play('mColdSnapRing');
+    const inn = H.ring({ x: cx, y: cy, r: r0, speed: -sp, thick: 24, maxR: 3000, tint: ICE });
+    const up0 = inn.update;
+    inn.update = function (dt) { up0.call(this, dt); if (this.r <= 44) this.dead = true; };
+    const tIn = (r0 - 44) / sp;
+    yield* act(tIn, (k, e, dt) => {
+      stance('snap-draw', { hx: G.lerp(44, 14, k), hy: -66, tilt: 1.57 - 1.3 * k }, { stiff: 2, two: 1, lean: 0.1 * k, oy: 4 * k, trem: 0.03 * k });
+      if (Math.random() < dt * 40) { const a = G.rand(0, G.TAU), rr = inn.r; G.fx.spawn({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr, vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp, life: 0.25, size: G.rand(1.4, 3), color: ICE.hot }); }
+    });
+    // held
+    yield* act(0.42 * T, (k, e) => stance('snap-hold', { hx: 14, hy: -66, tilt: 0.27 }, { stiff: 2, two: 1, lean: 0.12, oy: 5, trem: 0.05 }));
+    stance('snap-burst', { hx: 10, hy: -118, tilt: -0.2 }, { stiff: 5, two: 1, lean: -0.14, oy: -10 });
+    kick(0, -8, -0.2);
+    H.ring({ x: cx, y: cy, r: 44, speed: K.gentle() ? 460 : 530, thick: 26, maxR: 1100, tint: ICE });
+    G.audio.play('mColdSnapRing'); G.fx.shake(8); G.fx.flash(ICE.hot, 0.14, 0.2);
+    yield* wait(0.3);
+    yield* opening(0.8);
+    yield* wait(0.3);
+  }
+
+  // Three Runes: the arena is three parts: left, middle, right. It points the staff at one, and a rune lights
+  // on that floor with a chime; then another, then another (four in the second phase, five in the third).
+  // Then the runes go dark, and lightning takes the same parts in the same order. Remember the order: be out
+  // of each part as its turn comes.
+  function* atkThreeRunes() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mThreeRunesTell', { dur: 0.5 * T });
+    yield* reposition();
+    face();
+    const zw = (WR - WL) / 3, n = 2 + B.phase, seq = [], hurt0 = G.feats.hurts();
+    for (let i = 0; i < n; i++) { let z = Math.floor(G.rng() * 3); if (i && z === seq[i - 1]) z = (z + 1 + Math.floor(G.rng() * 2)) % 3; seq.push(z); }
+    const zx = (z) => WL + zw * (z + 0.5);
+    B.runeSeq = seq; // (for the tests' scripted hero, which remembers the order as a player must)
+    const glow = [0, 0, 0];
+    const runes = H.add({
+      kind: 'mark', layer: 'under', a: 1,
+      update(dt) { for (let z = 0; z < 3; z++) glow[z] = Math.max(0, glow[z] - dt * 1.6); },
+      draw(ctx) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (let z = 0; z < 3; z++) {
+          const x = zx(z), g = glow[z] * this.a;
+          const al = (0.3 + 0.7 * g) * this.a * Math.min(1, this.t / 0.22); // (they come up over a fifth of a second: motion-check)
+          ctx.strokeStyle = G.rgba(BOLT.boss, al); ctx.lineWidth = 2.5 + 3 * g;
+          ctx.beginPath(); ctx.ellipse(x, FLOOR - 2, zw * 0.44, 14, 0, 0, G.TAU); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(x, FLOOR - 2, zw * 0.3, 9, 0, 0, G.TAU); ctx.stroke();
+          // the rune, standing in the air over its part of the floor: a ring, and one, two or three strokes
+          // through it, so each part has its own sign
+          const ry = FLOOR - 150 - 8 * Math.sin(this.t * 2 + z), rr = 34 + 8 * g;
+          D.glow(ctx, BOLT.boss, x, ry, 90 + 60 * g, (0.25 + 0.5 * g) * this.a);
+          ctx.strokeStyle = G.rgba(g > 0.3 ? BOLT.hot : BOLT.boss, al); ctx.lineWidth = 3 + 2 * g;
+          ctx.beginPath(); ctx.arc(x, ry, rr, 0, G.TAU); ctx.stroke();
+          for (let s = 0; s <= z; s++) { const sx = x + (s - z / 2) * 20; ctx.beginPath(); ctx.moveTo(sx - 5, ry + rr + 12); ctx.lineTo(sx + 5, ry - rr - 12); ctx.stroke(); }
+          if (g > 0.05) { ctx.fillStyle = G.rgba(BOLT.boss, 0.12 * g * this.a); ctx.fillRect(x - zw / 2 + 4, ry + rr, zw - 8, FLOOR - ry - rr); }
+        }
+        ctx.restore();
+      },
+    });
+    setElem(BOLT); b.want = 1;
+    const show = (K.hard() ? 0.36 : 0.44) * T;
+    for (let i = 0; i < n; i++) {
+      const z = seq[i], x = zx(z);
+      b.face = x >= b.x ? 1 : -1;
+      const tl = Math.atan2(Math.abs(x - b.x) + 40, 60); // (the staff pointed down at that floor)
+      glow[z] = 1; G.audio.play('mThreeRunesTick', { pitch: 0.9 + 0.25 * z }); kick(3, 2, 0.15);
+      G.fx.ring(x, FLOOR - 20, { r0: 20, r1: 110, life: 0.3, color: BOLT.hot, width: 4 });
+      yield* act(show, () => stance('rune-point', { hx: 32, hy: -62, tilt: G.clamp(tl, 0.9, 1.6) }, { stiff: 2.4, lean: 0.08 }));
+    }
+    // the runes go dark; the staff comes up
+    yield* act(0.5 * T, (k) => { runes.a = 1 - 0.55 * k; stance('rune-raise', { hx: 12, hy: -112, tilt: -0.24 }, { stiff: 1.6, lean: -0.08, oy: -4, trem: 0.03 * k }); });
+    const gap = K.hard() ? 0.58 : K.gentle() ? 0.8 : 0.7; // (time for the slowest hero to walk out of a third)
+    for (let i = 0; i < n; i++) {
+      const z = seq[i];
+      // (its own lightning, four bolts side by side: together they fill that part of the floor)
+      for (let j = 0; j < 4; j++) strike(WL + zw * z + zw * (j + 0.5) / 4, 0.3, zw / 4 - 2);
+      glow[z] = 1;
+      kick(0, 6, 0.1);
+      yield* act(gap, () => stance('rune-call', { hx: 30, hy: -44, tilt: 0.2 }, { stiff: 3, lean: 0.1, oy: 3 }));
+    }
+    yield* wait(0.3);
+    G.feats.clean('runes', hurt0);
+    runes.dead = true; b.want = 0;
+    yield* opening(0.7);
+    yield* wait(0.3);
+  }
+
+  // Prism: a crystal turns in the air over the middle of the arena, and the Magus levels its staff at it. One
+  // beam goes in and three come out of it, fanned down at the floor, and the fan turns slowly one way. Stand
+  // in the dark between two beams and walk with it. The crystal's tilt as it forms shows which way it will turn.
+  function* atkPrism() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* blink(P.x < 640 ? 1110 : 170, GY);
+    face();
+    const cx = 640, cy = 150, dir = G.rng() < 0.5 ? 1 : -1, spin = (K.gentle() ? 0.2 : B.phase === 3 ? 0.27 : 0.23) * dir /* (v3.2q: 0.3 and 0.26; eased after the balance check) */, active = B.phase === 3 ? 2.6 : 2.1;
+    const tele = 0.8 * T;
+    const cr = H.add({
+      kind: 'mark', layer: 'over', on: 0,
+      update() { },
+      draw(ctx) {
+        const k = Math.min(1, this.t / 0.4), tp = tip();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(dir * 0.35 + Math.sin(this.t * 2) * 0.05);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(G.fx.glow(BOLT.boss), -70 * k, -70 * k, 140 * k, 140 * k);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(30,28,50,0.92)'; ctx.strokeStyle = G.rgba(BOLT.hot, 0.95); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -34 * k); ctx.lineTo(20 * k, 0); ctx.lineTo(0, 34 * k); ctx.lineTo(-20 * k, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -34 * k); ctx.lineTo(0, 34 * k); ctx.moveTo(-20 * k, 0); ctx.lineTo(20 * k, 0); ctx.stroke();
+        ctx.restore();
+        // the beam that feeds it
+        if (this.on > 0) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = G.rgba(BOLT.hot, 0.8 * this.on); ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(tp.x, tp.y); ctx.lineTo(cx, cy); ctx.stroke();
+          ctx.restore();
+        }
+      },
+    });
+    G.audio.play('mPrismTick');
+    // (the fan starts turned back the way it came from, so it sweeps across the middle)
+    const base = Math.PI / 2 - spin * active * 0.5, beams = [];
+    for (const off of [-0.46, 0, 0.46]) beams.push(H.beam({ ox: cx, oy: cy + 20, ang: base + off, tele, lock: 99, active, fade: 0.2, width: 26, spin, clip: true, tint: BOLT }));
+    yield* castT(BOLT, tele, (k) => stance('prism-aim', { hx: 30, hy: -78, tilt: Math.atan2(Math.abs(cx - b.x), (b.y - 78) - cy) }, { stiff: 1.8, lean: -0.04, trem: 0.01 + 0.03 * k }));
+    cr.on = 1; kick(-4, 0, -0.1); G.fx.shake(6);
+    yield* act(active, (k, e) => { cr.on = 0.7 + 0.3 * Math.sin(e * 40); stance('prism-hold', { hx: 30, hy: -78, tilt: Math.atan2(Math.abs(cx - b.x), (b.y - 78) - cy) }, { stiff: 2, lean: -0.06, trem: 0.02 }); });
+    cr.dead = true;
+    G.fx.shatter(cx, cy, BOLT.boss, 10, { hot: BOLT.hot, r: 200, r0: 20 }); G.audio.play('mPrismHit');
+    yield* opening(0.9);
+    yield* wait(0.3);
+  }
+
+  // Triad: three throws, one of each element, in an order that changes; the light in the staff says which is
+  // coming. Fire, thrown overhand: it lands where you stood and bursts in a ring: dash through it. Ice, bowled
+  // underhand: it breaks on the floor and a ripple runs out both ways: jump. Lightning, the staff thrust
+  // straight up: a bolt comes down where you are heading: step out of the column.
+  function* atkTriad() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* reposition();
+    const order = G.shuffle([FIRE, ICE, BOLT]);
+    if (K.hard()) order.push(G.rpick([FIRE, ICE, BOLT]));
+    for (let i = 0; i < order.length; i++) {
+      const el = order[i];
+      face();
+      const dur = (i ? 0.5 : 0.7) * T;
+      yield* castT(el, dur, (k, e) => {
+        const left = dur - e;
+        if (el === FIRE) { if (left > 0.16) stance('triad-fire', { hx: 8, hy: -100, tilt: -1.45 }, { stiff: 1.5, lean: -0.13, oy: -2, trem: 0.022 }); else stance('triad-fire-throw', CAST, { stiff: 5, lean: 0.02 }); }
+        else if (el === ICE) { if (left > 0.16) stance('triad-ice', { hx: 14, hy: -82, tilt: -2.45 }, { stiff: 1.4, lean: 0.12, oy: 9, trem: 0.02 }); else stance('triad-ice-bowl', { hx: 34, hy: -50, tilt: 1.9 }, { stiff: 5, lean: 0.1, oy: 4 }); }
+        else stance('triad-bolt', { hx: 12, hy: -112 - 8 * k, tilt: -0.24 }, { stiff: 1.6, lean: -0.08, oy: -4 - 4 * k, trem: 0.01 + 0.03 * k });
+      });
+      const tp = tipCast(), tx = G.clamp(P.x, WL + 50, WR - 50);
+      if (el === BOLT) {
+        kick(0, -6, 0);
+        G.fx.cut(tp.x, tp.y - 300, -Math.PI / 2, 600, 3, BOLT.boss, BOLT.hot, 0.25);
+        strike(G.clamp(P.x + P.vx * 0.3, WL + 50, WR - 50), 0.56 * T, 92);
+      } else {
+        const tf = el === FIRE ? 0.72 : 0.6, g = 1100, fire = el === FIRE;
+        kick(5, fire ? 5 : -4, fire ? 0.24 : -0.15); G.audio.play('mTriadGo');
+        H.orb(tp.x, tp.y, (tx - tp.x) / tf, ((FLOOR - 16) - tp.y - 0.5 * g * tf * tf) / tf, {
+          r: 17, grav: g, life: 4, tint: el, slashable: false,
+          onPop(o) {
+            if (fire) { H.ring({ x: o.x, y: FLOOR - 18, r: 18, speed: K.gentle() ? 380 : 440, thick: 22, maxR: 340, tint: FIRE }); G.audio.play('mTriadRing'); }
+            else { for (const d of [-1, 1]) H.shockwave(o.x + d * 20, d, K.gentle() ? 360 : 420, 40, ICE); G.audio.play('mTriadHit'); G.fx.shatter(o.x, FLOOR - 20, ICE.boss, 8, { hot: ICE.hot, r: 160, r0: 16 }); }
+            G.fx.shake(6);
+          },
+        });
+      }
+      yield* act(0.4, () => {});
+    }
+    unstance();
+    yield* opening(0.75);
+    yield* wait(0.3);
+  }
+
   B.ATTACKS = {
+    bellows: atkBellows, brand: atkBrand, shatter: atkShatter, coldSnap: atkColdSnap, threeRunes: atkThreeRunes, prism: atkPrism, triad: atkTriad, // (v3.2l)
     invoke: atkInvoke,
     comet: atkComet,
     shards: coda(atkShards, ICE), rime: coda(atkRime, ICE), fireball: coda(atkFireball, FIRE), bolts: coda(atkBolts, BOLT),

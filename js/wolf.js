@@ -32,9 +32,9 @@
     finale: 'emberfall',
     gaps: [0, 1.0, 0.84, 0.7], // (v3.1f: 0.95, 0.78, 0.62; the bot won 15% on Merciless)
     bags: {
-      1: ['pounce', 'bite', 'sweep', 'howl', 'rake', 'breath', 'prowl', 'shake', 'harry', 'cinders', 'blaze'],
-      2: ['pounce', 'bite', 'sweep', 'howl', 'rake', 'wallrun', 'breath', 'prowl', 'shake', 'harry', 'cinders', 'blaze'],
-      3: ['frenzy', 'pounce', 'bite', 'sweep', 'howl', 'rake', 'wallrun', 'breath', 'prowl', 'shake', 'harry', 'cinders', 'blaze'],
+      1: ['pounce', 'bite', 'sweep', 'howl', 'rake', 'breath', 'prowl', 'shake', 'harry', 'cinders', 'blaze', 'tailBrand'],
+      2: ['pounce', 'bite', 'sweep', 'howl', 'rake', 'wallrun', 'breath', 'prowl', 'shake', 'harry', 'cinders', 'blaze', 'ledgefire'],
+      3: ['frenzy', 'pounce', 'bite', 'sweep', 'howl', 'rake', 'wallrun', 'breath', 'prowl', 'shake', 'harry', 'cinders', 'blaze', 'flashover'],
     },
     cards: { 2: [G.T('WILDFIRE'), G.T('The forest takes the flame')], 3: [G.T('EMBERBED'), G.T('Nothing left to burn but you')] },
     first: { 1: 'pounce', 2: 'wallrun', 3: 'frenzy' },
@@ -542,6 +542,7 @@
     voidOff();
   };
   B.onInterrupt = function () {
+    G.wind = 0; if (G.player.grabbed && G.player.grabbed.src === 'maul') G.player.grabbed = null; // (v3.2j: the Backdraft's pull, the Maul's hold)
     const b = B.body;
     b.strTo = 0;
     b.air = false; b.trail = false; b.wall = 0; b.rot = 0; b.throat = 0; B.gloomTo = 0; B.flatTo = 0; b.hidden = false;
@@ -2848,7 +2849,350 @@
     yield* wait(0.08);
   };
 
+  // ------------------------------------------------------------------ seven more (v3.2j)
+  // Two for each aspect (aspects.js: only met in that aspect) and one for each phase.
+  const grabsW = (box) => { const P = G.player; return !P.dead && !P.hidden && !P.ulting && P.inv <= 0 && !(P.iframes > 0) && G.canHurt() && !P.finishing && G.rectsOverlap(P.box(), box); };
+
+  // a coal that tunnels under the floor after the hero and comes up under them
+  function burrower(x0, maxT) {
+    const P = G.player, T = K.T(), sp = K.gentle() ? 350 : K.hard() ? 420 : 390;
+    return H.add({
+      kind: 'burrow', layer: 'under', x: x0, run: true, rt: 0,
+      danger() { return this.run ? null : [this.x, 70, 0.36 * T - this.rt]; },
+      update(dt) {
+        this.srcX = this.x;
+        if (this.run) {
+          const d = P.x - this.x;
+          this.x += G.sign(d) * Math.min(Math.abs(d), sp * dt);
+          if (Math.random() < dt * 40) G.fx.spawn({ kind: 'spark', x: this.x + G.rand(-10, 10), y: FLOOR - 2, vx: G.rand(-60, 60), vy: -G.rand(60, 220), life: G.rand(0.15, 0.4), size: G.rand(1.2, 2.4), color: G.pal().hot, grav: 700 });
+          if (Math.random() < dt * 12) G.fx.dust(this.x, FLOOR, 1, { speed: [10, 60], size: [4, 8], up: 24, a: 0.32 });
+          if ((Math.abs(d) < 16 && this.t > 0.45) || this.t > maxT) {
+            // it stops and the ground heaves: it is coming up here
+            this.run = false; G.audio.play('mBurrowTell'); G.fx.shake(3);
+            const x = this.x;
+            H.zone({ x: x - 50, y: FLOOR - 280, w: 100, h: 280, tele: 0.36 * T, active: 0.3, style: 'column', onFire() { G.audio.play('mBurrowHit'); G.fx.shake(6); blaze(x, 130); } });
+          }
+        } else { this.rt += dt; if (this.rt > 0.36 * T) this.dead = true; }
+      },
+      draw(ctx) {
+        const k = this.run ? 1 : 1 + this.rt * 3, pal = G.pal();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(G.fx.glow(pal.boss), this.x - 46 * k, FLOOR - 30 * k, 92 * k, 46 * k);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(20,14,14,0.95)';
+        ctx.beginPath(); ctx.ellipse(this.x, FLOOR + 1, 26 + 4 * Math.sin(this.t * 30), 7 * k + 2 * Math.sin(this.t * 41), 0, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = G.rgba(pal.hot, 0.8); ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(this.x - 14, FLOOR - 1); ctx.lineTo(this.x - 3, FLOOR - 5 * k); ctx.lineTo(this.x + 6, FLOOR - 2); ctx.lineTo(this.x + 15, FLOOR - 4 * k); ctx.stroke();
+      },
+    });
+  }
+
+  // Burrowing Coals (the Ashen's): it drops its head to the floor and digs, fast, with one forepaw, and its
+  // throat lights. What it buries goes after you under the stone: a moving swell in the floor, a little faster
+  // than you can walk. When it is under you, or tired, it stops, the ground heaves, and fire comes up. Keep
+  // moving until it stops, then leave the place. The Wolf stands panting, open, while they hunt.
+  function* atkBurrow() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    b.fast = false; b.pose = 'lowHead';
+    G.audio.play('mBurrowTell');
+    const n = (B.phase >= 2 ? 2 : 1) + (K.hard() ? 1 : 0), tele = 0.72 * T;
+    yield* hold(tele, (k, dt, e) => {
+      b.throat = Math.min(1, k * 1.6);
+      // the dig: one forepaw raking back under it, faster and faster, the head down between its legs
+      const s = Math.sin(e * (14 + 16 * k));
+      A(4, -22 * Math.max(0, s)); A(5, -10 * Math.max(0, -s)); A(12, 0.3 * outQ(k)); A(0, -4 * k); A(16, 0.6 * k); A(15, 0.25 * Math.sin(e * 9));
+      if (s > 0.6 && Math.random() < dt * 60) G.fx.dust(b.x + b.face * 40, FLOOR, 1, { dir: -b.face, speed: [80, 300], size: [5, 9], up: 60, a: 0.4 });
+    });
+    for (let i = 0; i < n; i++) {
+      G.audio.play('mBurrowTick');
+      burrower(b.x + b.face * 60, 2.3 + i * 0.5);
+      thump(b, 0.08, 1.2);
+      if (i < n - 1) yield* hold(0.55, (k, dt, e) => { const s = Math.sin(e * 26); A(4, -20 * Math.max(0, s)); A(12, 0.3); A(16, 0.6); });
+    }
+    b.throat = 0; b.pose = 'crouch'; b.exposed = true;
+    yield* hold(B.phase === 3 ? 1.0 : 1.3, (k, dt, e) => { A(1, 3 * Math.sin(e * 9)); A(12, 0.16); A(14, 0.25 + 0.1 * Math.sin(e * 9)); A(16, 0.4); });
+    b.exposed = false;
+  }
+
+  // Backdraft (the Ashen's): it plants its feet and draws one enormous breath, and the air goes to it: you are
+  // pulled in from wherever you stand, faster than you can walk away. Then it lets the breath go as a burst
+  // of fire round its head. Far off, run against the pull and it falls short. Close, go through it to its
+  // back: the burst is all in front. It stands spent after.
+  function* atkBackdraft() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    b.fast = false; b.pose = 'inhale';
+    G.audio.play('mBackdraftTell');
+    const tele = (B.phase === 3 ? 1.0 : 1.15) * T, f = b.face, pull = K.gentle() ? 370 : 430;
+    const reach = 285;
+    H.arc({
+      x: b.x + f * 56, y: FLOOR - 80, r: reach, a0: mir(-1.25), a1: mir(1.1), tele, active: 0.2, owner: b, heavy: true,
+      onFire() { b.pose = 'breath'; G.audio.play('mBackdraftHit'); G.fx.shake(10); },
+    });
+    yield* hold(tele, (k, dt, e) => {
+      b.throat = Math.min(1, k * 1.3);
+      const dx = b.x - P.x;
+      G.wind = Math.abs(dx) > 50 ? G.sign(dx) * pull * Math.min(1, k * 4) : 0;
+      // the chest swelling, the head going up and back, the whole body drawn up onto its toes
+      A(1, -10 * outQ(k)); A(12, -0.3 * outQ(k)); A(0, -8 * k); A(14, 0.3 * k); A(16, 0.5); A(15, -0.3 * k);
+      if (k > 0.7) A(1, Math.sin(e * 52) * 1.4);
+      // the air going in: sparks and dust streaming to its mouth from both sides
+      if (Math.random() < dt * 50) { const m = mouthAt(b), sx = m.x + G.rand(-520, 520), sy = FLOOR - G.rand(0, 180); G.fx.spawn({ x: sx, y: sy, vx: (m.x - sx) / 0.4, vy: (m.y - sy) / 0.4, life: 0.4, size: G.rand(1.4, 2.8), color: G.pal().boss }); }
+    });
+    G.wind = 0;
+    b.fast = true; b.pose = 'breath';
+    const m = mouthAt(b);
+    G.fx.ring(m.x, m.y, { r0: 30, r1: reach + 20, life: 0.35, color: G.pal().hot, width: 10 });
+    G.fx.burst(m.x, m.y, { n: 40, color: G.pal().boss, speed: [200, 900], angle: f > 0 ? 0 : Math.PI, spread: 2.4, life: [0.2, 0.6], size: [3, 7] });
+    G.fx.light(m.x, m.y, 420, G.pal().hot, 0.3, 0.5);
+    blaze(clampX(b.x + f * 190, 120), 200);
+    thump(b, 0.12, -2);
+    yield* hold(0.3, (k) => { A(12, 0.2 * (1 - k)); A(14, 0.6 * (1 - k)); });
+    b.throat = 0; b.pose = 'crouch'; b.exposed = true;
+    yield* hold(B.phase === 3 ? 0.9 : 1.2, (k, dt, e) => { A(1, 4 * Math.sin(e * 10)); A(12, 0.2); A(14, 0.3 + 0.1 * Math.sin(e * 10)); A(16, 0.5); });
+    b.exposed = false;
+  }
+
+  // Maul (the Bloodfang's): its head goes down and turns on its side, the jaws wide open from the first, ears
+  // flat, quite unlike a bite. It comes along the floor and they shut on you: you are held in them, shaken, and
+  // thrown. It cannot be met or turned aside: jump it, or dash through as it comes. Missing, it stumbles on with
+  // its jaws shut on nothing, and is open.
+  function* atkMaul() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* approach(300, 340, 0.9);
+    facePlayer();
+    const f = b.face, tele = 0.66 * T;
+    b.fast = false; b.pose = 'biteAim';
+    G.audio.play('mMaulTell');
+    yield* hold(tele - 0.18, (k, dt, e) => {
+      b.pose = k < 0.25 ? 'biteAim' : 'biteLowUp';
+      coil(Math.max(0, (k - 0.25) / 0.75), e, 1, 0);
+      A(14, 0.75 * outQ(Math.min(1, k * 2)) + Math.abs(Math.sin(e * 17)) * 0.08); A(12, 0.16 * k); A(16, 1); A(15, -0.4 * k);
+    });
+    G.fx.glint(b.x + f * 80, FLOOR - 30, 30, DANGER, 0.3); G.audio.play('glint');
+    yield* hold(0.18, (k, dt, e) => { coil(1, e, 1, 0); A(14, 0.8); A(12, 0.16); A(16, 1); A(15, -0.4); });
+    b.fast = true; b.pose = 'biteLow';
+    const xs = b.x, x1 = clampX(b.x + f * 250, 100);
+    let caught = false;
+    G.audio.play('mMaulGo');
+    yield* hold(0.2, (k) => {
+      b.x = G.lerp(xs, x1, E.outCubic(k)); A(13, 10 * Math.sin(Math.PI * Math.min(1, k * 1.4))); A(14, 0.8 * (1 - k)); A(15, 0.3 * Math.sin(Math.PI * k));
+      if (!caught && k > 0.25 && grabsW({ cx: b.x + f * 96, cy: FLOOR - 34, hw: 44, hh: 34 })) caught = true;
+    });
+    G.audio.play('mMaulHit'); G.fx.shake(6);
+    thump(b, 0.07, 1.4);
+    if (caught) {
+      G.fx.stop(0.08);
+      const g = P.grabbed = { x: P.x, y: P.y, src: 'maul' };
+      b.pose = 'toss';
+      yield* hold(0.75, (k, dt, e) => {
+        const s = Math.sin(e * 26);
+        A(12, s * 0.3 - 0.2); A(0, s * 3); A(16, 0.6); A(15, -s * 0.25);
+        const m = mouthAt(b); g.x = m.x; g.y = Math.min(FLOOR, m.y + 26);
+        if (Math.random() < dt * 20) G.fx.shake(2);
+      });
+      if (P.grabbed === g) {
+        P.grabbed = null; P.inv = 0; P.iframes = 0;
+        P.tryHit(1, b.x, b);
+        P.vx = f * 900; P.vy = -420; P.onGround = false; P.stun = Math.max(P.stun || 0, 0.25);
+      }
+      G.audio.play('mMaulGo');
+      yield* hold(0.5, (k) => { A(12, -0.4 * (1 - k)); });
+      b.pose = 'crouch';
+      return;
+    }
+    // shut on nothing: it stumbles on over its own forelegs
+    b.exposed = true; b.pose = 'skid';
+    G.fx.dust(b.x + f * 40, FLOOR, 4, { dir: f, speed: [80, 280], size: [7, 13], up: 26, a: 0.42 });
+    let v = 300, se = 0;
+    while (v > 25) { const dt = yield; se += dt; v = Math.max(0, v - 1300 * dt); b.x = clampX(b.x + f * v * dt, 90); A(0, -7); A(12, 0.3); A(3, 5); }
+    yield* hold(B.phase === 3 ? 0.7 : 0.95, (k, dt, e) => { A(12, 0.3 * (1 - k)); A(16, 0.5); A(1, 3 * Math.sin(e * 9)); });
+    b.tfRate = 3.2; facePlayer(); b.pose = 'crouch';
+    yield* hold(0.3, () => {});
+    b.tfRate = 9; b.exposed = false;
+  }
+
+  // Backstep Snap (the Bloodfang's): close to it, its hindquarters gather under it while its head stays up
+  // and its ears forward, watching you. It springs straight back, away, lands, and the bite is already
+  // coming, low, back across the ground it gave. Do not follow it: stand off, or jump as it lands. From the
+  // second phase it does it twice.
+  function* atkBacksnap() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mBacksnapTell', { dur: 0.34 * T });
+    yield* approach(210, 340, 0.8);
+    const n = B.phase >= 2 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      facePlayer();
+      const f = b.face;
+      b.fast = false; b.pose = 'crouch';
+      yield* hold((i ? 0.22 : 0.34) * T, (k, dt, e) => { A(3, 12 * inQ(k)); A(2, 8 * k); A(12, -0.22 * k); A(16, -0.2); A(15, 0.5 * k); if (k > 0.6) A(3, Math.sin(e * 50) * 1.4); });
+      const bx = clampX(b.x - f * 240, 100);
+      G.audio.play('mBacksnapGo');
+      G.fx.dust(b.x, FLOOR, 3, { dir: f, speed: [60, 240], size: [6, 11], up: 30 });
+      // (it goes backwards: still facing you all the way)
+      const x0 = b.x;
+      b.fast = true; b.pose = 'leap'; b.air = true;
+      yield* hold(0.3, (k) => { b.x = G.lerp(x0, bx, outQ(k)); b.y = FLOOR - 4 * 64 * k * (1 - k); b.rot = f * 0.16 * Math.sin(Math.PI * k); A(15, 0.4); });
+      b.y = FLOOR; b.rot = 0; b.x = bx; b.air = false; b.face = f;
+      thump(b, 0.1, -1.6);
+      G.fx.dust(b.x - f * 30, FLOOR, 3, { dir: -f, speed: [40, 200], size: [6, 11], up: 24 });
+      yield* bite(false, T * 0.62, i < n - 1);
+      if (i < n - 1) yield* wait(0.1);
+    }
+    b.exposed = true;
+    yield* hold(0.5, (k) => { A(12, 0.15 * (1 - k)); });
+    b.exposed = false;
+  }
+
+  // a crescent of fire off the tail: along the floor, or at the height of a jump
+  function fireCrescent(x, y, dir, speed) {
+    return H.add({
+      kind: y > FLOOR - 60 ? 'wave' : 'crescent', x, y, dir, speed, // (to the tools' scripted hero a low one is a thing to jump, a high one a thing to stay under)
+      update(dt) {
+        this.x += this.dir * this.speed * dt; this.srcX = this.x - this.dir * 30;
+        if (Math.random() < 0.7) G.fx.spawn({ x: this.x - this.dir * 10, y: this.y + G.rand(-18, 18), vx: -this.dir * G.rand(20, 90), vy: -G.rand(10, 60), life: G.rand(0.15, 0.4), size: G.rand(2, 5), color: G.pal().boss });
+        if (this.x < WL - 40 || this.x > WR + 40) this.dead = true;
+      },
+      hits(P) { return G.rectsOverlap(P.box(), { cx: this.x, cy: this.y, hw: 15, hh: 20 }); },
+      draw(ctx) {
+        const d = this.dir, x = this.x, y = this.y, pal = G.pal();
+        // (it grows off the tail over a tenth of a second, and thins out as it reaches a wall: motion-check)
+        const gk = Math.min(1, this.t / 0.1) * G.clamp(Math.min(x - WL, WR - x) / 60 + 0.6, 0, 1);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(G.fx.glow(pal.boss), x - 60 * gk, y - 60 * gk, 120 * gk, 120 * gk);
+        for (const [col, s0, a] of [[DANGER, 1, 0.85], [pal.hot, 0.55, 1]]) {
+          const s = s0 * gk;
+          ctx.fillStyle = G.rgba(col, a);
+          ctx.beginPath();
+          ctx.moveTo(x - d * 14, y - 30 * s); ctx.quadraticCurveTo(x + d * 30 * s, y, x - d * 14, y + 30 * s);
+          ctx.quadraticCurveTo(x + d * 6 * s, y, x - d * 14, y - 30 * s);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      },
+    });
+  }
+
+  // Tail Brand: it turns its back on you. Its head comes round to watch you over its shoulder, and its burning
+  // tail is cocked: either laid down low along the floor, or stood straight up. Low, and the fire it flicks off
+  // runs along the ground: jump it. High, and it flies at the height of a jump: stay on the floor. Three
+  // flicks, each told again. Its back is to you the whole time.
+  function* atkTailBrand() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mTailBrandTell', { dur: 0.56 * T });
+    facePlayer();
+    const toHero = b.face;
+    if (Math.abs(P.x - b.x) < 260) { const bx = clampX(b.x - toHero * 220, 110); yield* hopBack(bx, 0, 0.34, 60); }
+    b.tfRate = 5; b.face = -toHero; b.fast = false; b.pose = 'crouch';
+    yield* hold(0.3, (k) => { A(12, -0.2 * k); });
+    const n = (B.phase === 1 ? 3 : 4) + (K.hard() ? 1 : 0);
+    let last = null, run = 0;
+    for (let i = 0; i < n; i++) {
+      let high = G.rng() < 0.45;
+      if (high && last === true) high = false; // (v3.2n: never two high ones running: a high one asks nothing of a hero on the floor)
+      if (high === last && run >= 2) high = !high;
+      run = high === last ? run + 1 : 1; last = high;
+      const tele = (i ? 0.54 : 0.6) * T; // (v3.2q: the later flicks were 0.42; the balance bot was hit by this more than by any old move but one)
+      yield* hold(tele, (k, dt, e) => {
+        const q = outQ(Math.min(1, k * 1.8));
+        // the tail: up like a flag, or laid out low; the haunches turn with it; it watches over its shoulder
+        A(15, (high ? 1.25 : -0.75) * q + (k > 0.6 ? Math.sin(e * 44) * 0.07 : 0)); A(3, (high ? -6 : 8) * q); A(12, -0.35 * q); A(16, 0.4);
+      });
+      G.audio.play('mTailBrandGo');
+      const tx = b.x + toHero * 96, ty = high ? FLOOR - 104 : FLOOR - 22;
+      fireCrescent(tx, ty, toHero, K.gentle() ? 500 : 560);
+      G.fx.burst(tx, ty, { n: 8, color: G.pal().boss, speed: [80, 320], angle: toHero > 0 ? 0 : Math.PI, spread: 1.2, life: [0.2, 0.5], size: [2, 5] });
+      // the flick: the tail whips across, the hindquarters swing after it
+      yield* hold(0.2, (k) => { A(15, (high ? 1.25 : -0.75) * (1 - 2 * outQ(k))); A(2, -toHero * b.face * 10 * Math.sin(Math.PI * k)); A(12, -0.35); });
+    }
+    b.tfRate = 4; facePlayer(); b.pose = 'crouch';
+    b.exposed = true;
+    yield* hold(0.55, (k) => { A(12, 0.1 * (1 - k)); });
+    b.tfRate = 9; b.exposed = false;
+  }
+
+  // Ledgefire: its head goes up to a ledge and its haunches drop. It springs up onto that ledge, then the
+  // next, then the last, and under each one, a moment after it lands, fire pours off the ledge to the floor.
+  // Be on neither the ledge it is going to nor the ground beneath it: stand between the ledges. From the last
+  // it comes down on you as a long pounce does.
+  function* atkLedgefire() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mLedgefireTell', { dur: 0.6 * T });
+    const ps = G.arena.platforms.filter((p) => !p.gone && p.rise >= 1).slice().sort((p, q) => p.x - q.x);
+    if (ps.length < 2) { yield* pounce(true, false); return; }
+    if (b.x > 640) ps.reverse();
+    facePlayer();
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i], px = p.x + p.w / 2, top = p.top != null ? p.top : p.y;
+      b.face = px > b.x ? 1 : -1; b.fast = false; b.pose = i ? 'crouch' : 'haunch';
+      const tele = (i ? 0.38 : 0.6) * T; // (v3.2q: 0.3 between ledges, and the fire's warning 0.34: eased after the balance check)
+      yield* hold(tele, (k, dt, e) => { coil(k, e, i ? 0.7 : 1.2, 1); A(12, -0.34 * outQ(k)); });
+      G.audio.play('mLedgefireGo'); b.fast = true; b.air = true;
+      yield* arc(px, top, 0.4, Math.max(70, 140 - (FLOOR - b.y) * 0.4), null, {});
+      b.air = false; b.pose = 'land'; b.fast = false;
+      thump(b, 0.16, 2.2);
+      K.crush(px, top - 40, p.w / 2 + 16, 44, 1);
+      G.audio.play('mLedgefireTick'); G.fx.shake(7);
+      G.fx.burst(px, top - 6, { n: 12, color: G.pal().boss, speed: [100, 420], angle: -Math.PI / 2, spread: 2.6, life: [0.4, 0.9], size: [1.6, 3.4], grav: 300, wob: 60 });
+      // the fire pouring off it
+      H.zone({ x: p.x - 6, y: top + 6, w: p.w + 12, h: FLOOR - top - 6, tele: 0.46 * T, active: 0.5, style: 'column', onFire() { G.audio.play('mLedgefireHit'); blaze(px, 150); } });
+      yield* hold(0.26, (k, dt, e) => { landFollow(e, false); });
+    }
+    // and down
+    facePlayer();
+    b.fast = false; b.pose = 'haunch';
+    yield* hold(0.4 * T, (k, dt, e) => { coil(k, e, 1, 1); A(12, 0.2 * k); if (k > 0.5 && !b.gl) { b.gl = true; G.fx.glint(b.x + b.face * 70, b.y - 20, 28, G.pal().hot); G.audio.play('glint'); } });
+    b.gl = false;
+    const tx = clampX(P.x + P.vx * 0.14);
+    b.fast = true; b.air = true; b.trail = true; G.audio.play('mLedgefireGo');
+    yield* arc(tx, FLOOR, 0.58, 70, null, { tuck: false });
+    b.air = false; b.trail = false;
+    landing(tx, true);
+    thump(b, 0.24, 3.4);
+    b.pose = 'landDeep'; b.fast = false; b.exposed = true;
+    yield* hold(0.7, (k, dt, e) => { if (e > 0.16) b.pose = 'land'; A(3, 9 * (1 - outQ(k))); A(12, 0.18 * (1 - k)); landFollow(e, true); });
+    b.exposed = false;
+  }
+
+  // Flashover: every fire in the arena goes out, and goes to the Wolf. The ember bed is dark and safe to stand
+  // on; the Wolf stands quite still and brightens, and brightens. Then it gives it all back at once: a ring of
+  // fire bursts out of it that only a dash will pass, and then the whole ember bed brightens and flares. Dash
+  // through the ring, and be on scorched stone or a ledge when you land.
+  function* atkFlashover() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    const hurt0 = G.feats.hurts();
+    b.fast = false; b.pose = 'sit';
+    G.audio.play('mFlashoverTell');
+    for (const h of H.list) if (h.kind === 'blaze' && h.end) h.end();
+    B.gloomTo = 0.5;
+    const tele = 1.5 * T;
+    yield* hold(tele, (k, dt, e) => {
+      b.fireTo = 0.3 + 1.4 * k; b.throat = k;
+      A(1, -6 * k); A(12, -0.3 * k); A(14, 0.5 * k); A(16, 0.3);
+      if (k > 0.75) { A(1, Math.sin(e * 54) * 1.6); A(0, Math.sin(e * 47) * 1.2); }
+      // the fire of the floor running in to it
+      if (Math.random() < dt * 60) { const sx = G.rand(WL, WR), cx = b.x, cy = b.y - 70; G.fx.spawn({ x: sx, y: FLOOR - 4, vx: (cx - sx) / 0.5, vy: (cy - FLOOR) / 0.5, life: 0.5, size: G.rand(1.6, 3.2), color: G.pal().boss }); }
+    });
+    G.fx.glint(b.x, b.y - 80, 44, G.pal().hot, 0.3); G.audio.play('glint');
+    yield* hold(0.16, (k, dt, e) => { A(1, -6 + Math.sin(e * 54) * 2); A(12, -0.3); A(14, 0.5); });
+    B.gloomTo = 0;
+    b.fast = true; b.pose = 'snarl'; b.fireTo = 1; b.throat = 0;
+    H.ring({ x: b.x, y: b.y - 60, r: 50, speed: K.gentle() ? 470 : 560, thick: 28, maxR: 1100 });
+    G.audio.play('mFlashoverHit'); G.audio.play('mFlashoverRing'); G.fx.shake(14); G.fx.flash(G.pal().hot, 0.22, 0.25);
+    thump(b, 0.14, -2);
+    // (the ember bed takes it up: its own warning in full, and then the flare)
+    B.ft = FL_PERIOD() - FL_BURN - FL_WARN;
+    b.exposed = true;
+    yield* hold(1.5, (k, dt, e) => { if (k > 0.2) b.pose = 'crouch'; A(1, 4 * Math.sin(e * 10) * (k > 0.2 ? 1 : 0)); A(12, 0.2); A(14, 0.3); A(16, 0.5); });
+    yield* hold(1.0, () => {}); // (until the ember bed's flare is over)
+    G.feats.clean('flashover', hurt0);
+    b.exposed = false;
+  }
+
   B.ATTACKS = {
+    burrow: atkBurrow, backdraft: atkBackdraft, maul: atkMaul, backsnap: atkBacksnap, tailBrand: atkTailBrand, ledgefire: atkLedgefire, flashover: atkFlashover, // (v3.2j)
     breath: atkBreath,
     pounce: atkPounce, frenzy: atkFrenzy, bite: atkBite, sweep: atkSweep, howl: atkHowl, rake: atkRake,
     wallrun: atkWallrun, emberfall: atkEmberfall, prowl: atkProwl, shake: atkShake,

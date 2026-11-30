@@ -453,6 +453,18 @@
       const b = B.body;
       b.ctrl = true; b.hidden = false;
       while (G.finish.busy || G.player.ulting) yield; // the hero's finishing blow (or Dawnbreak) first
+      // (v3.2f) killed by the hero's own kill: it lies in pieces where it was left (kills.js), so it does not shake apart
+      if (G.finish.taken) {
+        if (B.dying0) B.dying0();
+        G.audio.play('bossDie');
+        yield* wait(0.5);
+        G.fx.flash(G.PAL[4].hot, 0.55, 1.6); G.arena.setPhase(4, 2.6);
+        B.dead = true; b.jit = 0;
+        G.audio.play('victory');
+        yield* wait(2.0);
+        G.onBossDead();
+        return;
+      }
       // a boss that does not die has its own ending (the Champion: champion.js)
       if (B.deathScene) {
         if (B.dying0) B.dying0();
@@ -522,7 +534,7 @@
       G.audio.play('charge', { dur: 1.4 });
       yield* B.enter();
       G.audio.play('roar'); G.audio.play('card');
-      G.ui.card('', B.name, B.event ? B.sub : G.run.trial > 1 ? G.T('Trial {0} · {1}', G.roman(G.run.trial), B.taunt) : B.sub);
+      G.ui.card('', B.name, B.event ? B.sub : G.aspects.sub(G.run.trial > 1 ? G.T('Trial {0} · {1}', G.roman(G.run.trial), B.taunt) : B.sub)); // (v3.2f: its aspect, and whether it is roused)
       G.fx.shake(12);
       G.fx.ring(b.x, b.y - B.h / 2, { r0: 40, r1: 700, life: 0.9, color: G.pal().boss, width: 12, alpha: 0.7 });
       for (const d of [-1, 1]) G.fx.dust(b.x + d * 30, FLOOR, 6, { dir: d, speed: [140, 520], size: [7, 14], life: [0.6, 1.1], up: 44 });
@@ -535,7 +547,7 @@
 
     // ---------------------------------------------------------------- attack selection
     function refillBag() {
-      const src = B.bags[B.phase].concat(G.corrupt.extra(B, B.phase)); // (a corrupted boss's own two, corrupt.js)
+      const src = G.aspects.bag(B, B.bags[B.phase]).concat(G.corrupt.extra(B, B.phase)); // (its aspect's swaps, aspects.js; a corrupted boss's own two, corrupt.js)
       for (let tries = 0; tries < 8; tries++) {
         B.bag = G.shuffle(src.slice());
         let ok = B.bag[B.bag.length - 1] !== B.lastAtk;
@@ -545,6 +557,8 @@
     }
     function nextAttack() {
       if (B.forceNext) { const f = B.forceNext; B.forceNext = ''; B.lastAtk = f; return f; }
+      const ao = G.aspects.opener(B); // (v3.2q) an aspect's own move, once, early (aspects.js)
+      if (ao) { B.lastAtk = ao; return ao; }
       if (B.choose) { const c = B.choose(); if (c) { B.lastAtk = c; return c; } }
       if (!B.bag.length) refillBag();
       B.lastAtk = B.bag.pop();

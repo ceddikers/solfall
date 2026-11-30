@@ -232,6 +232,7 @@
     beam: [0.26, -36, 28, 0, -26, 0, 46, -58, 44, -52, 0, 0],
     offer: [0.12, -24, 21, 0, -17, -1, 38, -50, 6, -40, 0.12, -0.15],         // a hilt held out, hilt first
     mend: [0.4, -22, 20, 0, -18, -1, 14, -48, 6, -46, 0.4, 1.45],
+    plungeD: [0.1, -50, 9, -26, -7, -32, 8, -38, 2, -50, 0.3, 1.57],          // (v3.2r) falling on the point, knees up
   };
   // (v2.5c) the second stage of a wind-up: from halfway through it he coils further, to a peak (see cut())
   Object.assign(POSES, {
@@ -391,7 +392,7 @@
     });
     B.cloak = [0, 1, 2].map(() => D.chain(7, b.x, b.y - 70));
     B.rackK = { sword: 0, maul: 0, bow: 0, blade: 0 }; B.rackT = { sword: 0, maul: 0, bow: 0, blade: 0 };
-    B.ghosts = []; B.bolts = []; B.boltT = 0; B.shades = [];
+    B.ghosts = []; B.bolts = []; B.boltT = 0; B.shades = []; B.lanceHz = null;
     B.darkK = 0; B.voidK = 0; B.crackK = 0; B.reveal = 0; B.loose = null; B.guardOn = false; B.guardHit = false;
     B.mending = false; B.mended = {}; B.strings = 0; B.feinted = false; B.feintT = 0; B.hits0 = 0; B.feintHit = false; B.cutLine = null; B.flashIn = null; b.dual = false; b.orb = 0; b.twang = 0; b.aim = 0; B.bd = null; B.vig = null; B.threads = []; B.trail = []; b.rot = 0;
     B.beaten = runBeaten();
@@ -399,9 +400,9 @@
     // the bags: the duel, then the duel and a move for each boss beaten this run
     const tro = B.beaten.filter((id) => TROPHY[id]).map((id) => 't_' + id);
     B.bags = {
-      1: ['string', 'string', 'string', 'maul', 'maul', 'bow', 'draw', 'guard'],
-      2: ['string', 'chain', 'chain', 'maul', 'bow', 'draw', 'guard'].concat(tro),
-      3: ['fourfold', 'chain', 'chain', 'string', 'maul', 'draw', 'bow', 'guard'].concat(tro),
+      1: ['string', 'string', 'string', 'maul', 'maul', 'bow', 'draw', 'guard', 'plunge'],
+      2: ['string', 'chain', 'chain', 'maul', 'bow', 'draw', 'guard', 'lance', 'starfall'].concat(tro),
+      3: ['fourfold', 'chain', 'chain', 'string', 'maul', 'draw', 'bow', 'guard', 'lance', 'starfall', 'plunge'].concat(tro), // (v3.2r: Plunge, Lance Flight, Starfall)
     };
     // phase II opens with the move of the boss beaten last
     B.first[2] = tro.length ? tro[tro.length - 1] : 'chain';
@@ -419,6 +420,8 @@
     if (P.grabbed) { P.grabbed = null; P.vy = -200; }
     B.bd = null; B.guardOn = false; B.mending = false; B.body.rot = 0; B.body.kx = 0;
     for (const s of B.shades) s.dead = true;
+    if (B.lanceHz) { B.lanceHz.dead = true; B.lanceHz = null; if (!B.body.wpn) B.body.wpn = 'sword'; } // (v3.2r)
+    for (const h of H.list) if (h.kind === 'mark') h.dead = true; // (a quiet mark of a move cut short)
     dark();
     G.fx.cine.to = 0;
   };
@@ -1206,7 +1209,224 @@
     yield* wait(0.4);
   }
 
+  // ------------------------------------------------------------------ (v3.2r) three more of the heroes' own
+  // Asked: "sol and champion get a few new moves but make sure they're good and balanced". Each is something a
+  // hero does, turned on you: the Star Lance thrown and flown to, the maul brought down out of a leap, the
+  // sword's point-down fall that bounces.
+
+  // Lance Flight: the sword lights and he draws it back over his shoulder like a spear. Standing, he throws
+  // it level along the floor into the far wall; leaping, he throws it from the top of the leap and it sticks
+  // high. A thread of light runs from it back to his hand, and then he flies along the thread to it: along
+  // the floor (jump the throw, then jump him or dash through), or overhead (stay down). From the high one
+  // he drops off the wall with a falling cut: do not wait under it.
+  function* atkLance() {
+    const b = B.body, P = G.player, T = K.T() * SP();
+    yield* take('sword');
+    facePlayer();
+    // (he wants the length of the arena in front of him)
+    if (Math.abs((b.face > 0 ? WR : WL) - b.x) < 420) { yield* hopBack(G.clamp((b.face > 0 ? b.x - WL : WR - b.x) - 90, 40, 260), 60); facePlayer(); }
+    const high = K.chance(0.5, 'high'), dir = b.face, wall = dir > 0 ? WR - 34 : WL + 34, up = high ? 132 : 0;
+    AU.play('mLanceFlightTell', { dur: 0.5 * T });
+    if (high) {
+      // (the leap is the tell: he does not leave the floor for the low throw)
+      b.pose = 'land'; yield* wait(0.1 * T);
+      b.pose = 'leap'; b.air = true; G.audio.play('jump');
+      G.fx.dust(b.x, FLOOR, 3, { speed: [40, 160], size: [5, 9], up: 30 });
+      let e = 0; const d = 0.26;
+      while (e < d) { const dt = yield; e += dt; b.y = FLOOR - up * E.outQuad(Math.min(1, e / d)); }
+    }
+    b.pose = 'throwC'; b.set = 1;
+    const tele = (high ? 0.3 : 0.5) * T;
+    const ly = b.y - 58, tint = tintOf('sword');
+    const lance = B.lanceHz = H.add({
+      kind: 'lance', layer: 'over', x: b.x + dir * 44, y: ly, dir, state: 'held', quiver: 0, k: 0, tint, soon: 9,
+      update(dt) {
+        this.soon -= dt;
+        if (this.state === 'held') { this.srcX = b.x; return; }
+        if (this.state === 'out') {
+          this.x += dir * 2300 * dt;
+          if (Math.random() < dt * 90) G.fx.spawn({ kind: 'spark', x: this.x - dir * 30, y: this.y + G.rand(-4, 4), vx: -dir * G.rand(60, 300), vy: G.rand(-40, 40), life: 0.25, size: 2, color: tint.hot, len: 0.05 });
+          if ((this.x - wall) * dir >= 0) {
+            this.x = wall; this.state = 'stuck'; this.quiver = 1;
+            AU.play('mLanceFlightTick'); G.fx.shake(6);
+            G.fx.burst(this.x, this.y, { n: 12, color: tint.hot, speed: [120, 480], angle: dir > 0 ? Math.PI : 0, spread: 2.2, life: [0.15, 0.4], kind: 'spark', size: [2, 4] });
+          }
+        } else { this.quiver = Math.max(0, this.quiver - dt * 2.5); this.k = Math.min(1, this.k + dt * 3); }
+        this.srcX = this.x - dir * 30;
+      },
+      hits(Pl) { return this.state === 'out' && G.rectsOverlap(Pl.box(), { cx: this.x, cy: this.y, hw: 40, hh: 9 }); },
+      // (for the balance bot: jump the low throw as it comes, and him as he follows it)
+      bot(Pl) {
+        if (high) return null;
+        const ahead = (Pl.x - b.x) * dir;
+        if (ahead < -30) return null;
+        if (this.state === 'held') return this.soon < 0.16 ? 'jump' : null;       // (the throw: on the glint)
+        if (this.state === 'out') return (Pl.x - this.x) * dir > -20 ? 'jump' : null;
+        const reach = Math.max(0, this.soon) + ahead / 1700;                         // (his flight: so as to be over him as he passes)
+        return this.soon < 0.5 && reach < 0.3 ? 'jump' : null;
+      },
+      draw(ctx) {
+        if (this.state === 'held') return; // (still in his hand)
+        // the thread back to his hand: faint as it flies, bright before he goes
+        const hx = b.x + b.face * 20, hy = b.y - 58, a = this.state === 'out' ? 0.25 : 0.3 + 0.6 * this.k;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = G.rgba(tint.boss, 0.5 * a); ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(this.x, this.y); ctx.stroke();
+        ctx.strokeStyle = G.rgba(tint.hot, a); ctx.lineWidth = 1.6 + (this.fly ? 1.5 : 0); ctx.stroke();
+        D.glow(ctx, tint.boss, this.x, this.y, 60, this.state === 'out' ? 0.6 : 0.35 + 0.3 * this.k);
+        ctx.restore();
+        ctx.save(); ctx.translate(this.x, this.y); ctx.rotate((dir > 0 ? 0 : Math.PI) + Math.sin(this.t * 60) * 0.07 * this.quiver);
+        drawWeapon(ctx, 'sword', -34, 0, 0, 1.6, {});
+        ctx.restore();
+      },
+    });
+    lance.soon = tele;
+    yield* wait(Math.max(0.05, tele - 0.2));
+    G.fx.glint(b.x - dir * 18, b.y - 70, 30, heroOf('sword').hot, 0.25); G.audio.play('glint');
+    yield* wait(0.2);
+    b.set = 0; b.pose = 'throwP'; b.fast = true; b.wpn = null;
+    AU.play('mLanceFlightGo'); G.fx.kick(-dir * 1.6, 0);
+    lance.x = b.x + dir * 44; lance.state = 'out'; lance.soon = 9;
+    while (lance.state === 'out' && !P.dead) yield;
+    b.fast = false; b.pose = 'reach';
+    const mk = high ? K.columnMark(wall - dir * 100, 150, true) : null; // (where he will drop off the wall: quiet)
+    // the thread brightens; a glint on the lance; then he goes
+    yield* wait(0.36 * T);
+    G.fx.glint(lance.x, lance.y, 34, tint.hot, 0.25); G.audio.play('glint');
+    lance.soon = 0.24;
+    yield* wait(0.24);
+    b.pose = 'thrust'; b.fast = true; b.hurt = true; lance.fly = true;
+    AU.play('mLanceFlightHit'); G.audio.play('dash');
+    const x0 = b.x, x1 = wall - dir * 46, dur = Math.max(0.08, Math.abs(x1 - x0) / 1700);
+    let e = 0, gt = 0;
+    while (e < dur) { const dt = yield; e += dt; gt -= dt; b.x = G.lerp(x0, x1, Math.min(1, e / dur)); if (gt <= 0) { gt = 0.03; afterimage(0.25); } }
+    b.hurt = false; lance.dead = true; b.wpn = 'sword'; G.audio.play('whoosh');
+    if (high) {
+      // off the wall and down, blade first
+      b.face = -dir; faceNow(); b.pose = 'upC';
+      yield* wait(0.22);
+      const dx = b.x - dir * 54, y0 = b.y;
+      b.pose = 'cutDown'; e = 0;
+      while (e < 0.16) { const dt = yield; e += dt; const k = Math.min(1, e / 0.16); b.x = G.lerp(x1, dx, k); b.y = G.lerp(y0, FLOOR, E.inQuad(k)); }
+      b.y = FLOOR; b.air = false;
+      K.crush(b.x, FLOOR - 50, 70, 54);
+      if (mk) mk.dead = true;
+      G.audio.play('slash3'); G.fx.shake(7);
+      G.fx.dust(b.x, FLOOR, 5, { speed: [40, 200], size: [5, 10], up: 30 });
+    } else {
+      G.fx.dust(b.x, FLOOR, 4, { dir: -dir, speed: [60, 240], size: [5, 10], up: 20 });
+      b.face = -dir; faceNow();
+    }
+    b.fast = false; b.pose = 'land'; b.exposed = true;
+    yield* wait(0.7 * PW());
+    b.exposed = false;
+  }
+
+  // Starfall: the maul lights and he leaps, high, the maul over his head, and hangs over you. He comes down
+  // where you stand and the blow shakes stars out of the sky. The maul's head dark as he hangs: the stars
+  // fall in a row marching away from him on the side he faces; close in on him, or get behind him. Its head alight, and he
+  // hangs longer: they fall on both sides of him, and the last one on him; stand between two stars.
+  function* atkStarfall() {
+    const b = B.body, P = G.player, T = K.T() * SP();
+    yield* take('maul');
+    facePlayer();
+    const both = K.chance(B.phase === 3 ? 0.5 : 0.4, 'charged'), tint = tintOf('maul');
+    AU.play('mStarfallTell', { dur: 0.7 * T });
+    b.pose = 'land'; yield* wait(0.14 * T);
+    b.pose = 'maulUp'; b.air = true; G.audio.play('jump'); G.audio.play('heave');
+    G.fx.dust(b.x, FLOOR, 4, { speed: [40, 180], size: [5, 10], up: 36 });
+    // up, and over the hero
+    let e = 0; const x0 = b.x, up = 250, rise = 0.36;
+    let tx = clampX(P.x);
+    while (e < rise) {
+      const dt = yield; e += dt; const k = Math.min(1, e / rise);
+      tx = clampX(P.x); b.x = G.lerp(x0, tx, E.inOutQuad(k)); b.y = FLOOR - up * E.outQuad(k);
+      if (Math.random() < dt * 30) afterimage(0.18);
+    }
+    // the hang: he follows a little, then holds still; the head fills with light if both sides are coming
+    const hang = (both ? 0.74 : 0.46) * T, lock = 0.32;
+    const mk = K.columnMark(b.x, 200, true);
+    e = 0; let gl = false;
+    while (e < hang) {
+      const dt = yield; e += dt;
+      if (e < hang - lock) b.x += (clampX(P.x) - b.x) * (1 - Math.exp(-6 * dt));
+      mk.x = b.x; b.y = FLOOR - up - 6 * Math.sin(e * 9);
+      if (both) { b.charge = Math.min(1, e / (hang * 0.7)); b.kx = Math.sin(G.t * 70) * 1.2 * b.charge; }
+      if (!gl && e >= hang - 0.2) { gl = true; G.fx.glint(b.x, b.y - 96, 34, tint.hot, 0.25); G.audio.play('glint'); }
+    }
+    b.kx = 0;
+    if (Math.abs(P.x - b.x) > 12) b.face = P.x > b.x ? 1 : -1;
+    faceNow();
+    const y0 = b.y;
+    b.pose = 'smash'; b.fast = true; b.hurt = true; e = 0;
+    while (e < 0.15) { const dt = yield; e += dt; b.y = G.lerp(y0, FLOOR, E.inQuad(Math.min(1, e / 0.15))); if (Math.random() < dt * 60) afterimage(0.2); }
+    b.y = FLOOR; b.air = false; b.hurt = false; b.charge = 0; mk.dead = true;
+    const x = b.x, f = b.face;
+    K.impact(x + f * 30, both, tint.boss);
+    K.crush(x + f * 14, FLOOR - 40, 84, 44);
+    AU.play('mStarfallHit');
+    // the stars
+    // (a star that would fall outside the walls does not fall: by a wall there is clear ground on that side)
+    const star = (sx, tele) => sx < WL + 30 || sx > WR - 30 ? null : H.zone({ x: sx - 40, y: -60, w: 80, h: FLOOR + 60, tele, active: 0.22, tint, layer: TL(), onFire() { AU.play('mStarfallTick'); G.fx.shake(4); G.fx.burst(sx, FLOOR - 6, { n: 8, color: tint.hot, speed: [80, 360], angle: -Math.PI / 2, spread: 1.6, life: [0.2, 0.45], kind: 'spark', size: [2, 3.5] }); } });
+    const n = B.phase === 3 ? 6 : 5;
+    if (both) {
+      // (60 px of clear ground between one star and the next; the last falls on him, so beside him is no shelter)
+      for (const d of [-1, 1]) for (let i = 0; i < 3; i++) star(x + d * (84 + i * 140), (0.62 + i * 0.13) * T);
+      star(x, 1.01 * T);
+    } else for (let i = 0; i < n; i++) star(x + f * (104 + i * 126), (0.5 + i * 0.13) * T);
+    yield* wait(0.12);
+    b.fast = false; b.exposed = true;
+    yield* wait((both ? 1.0 : 1.15) * PW() + 0.3);
+    b.exposed = false;
+  }
+
+  // Plunge: he leaps with the sword point down under him and comes down on you. The point strikes the floor
+  // and throws him up again, and again: three falls, each on the place you stood as he reached the top.
+  // Before the third he hangs a beat longer, and that one goes in to the hilt: he is stuck there a moment.
+  // Keep moving; do not dash early on the third.
+  function* atkPlunge() {
+    const b = B.body, P = G.player, T = K.T() * SP();
+    yield* take('sword');
+    facePlayer();
+    AU.play('mPlungeTell', { dur: 0.4 * T });
+    b.pose = 'land'; yield* wait(0.2 * T);
+    const up = 214, tint = tintOf('sword'), falls = 3;
+    for (let i = 0; i < falls; i++) {
+      const last = i === falls - 1, x0 = b.x, y0 = b.y, tx = clampX(P.x), rise = i ? 0.3 : 0.34;
+      b.pose = i ? 'tuck' : 'leap'; b.air = true; b.fast = true; AU.play(i ? 'mPlungeGo' : 'jump');
+      let e = 0;
+      while (e < rise) {
+        const dt = yield; e += dt; const k = Math.min(1, e / rise);
+        b.x = G.lerp(x0, tx, E.inOutQuad(k)); b.y = G.lerp(y0, FLOOR - up, E.outQuad(k));
+        if (i) b.rot = -G.TAU * b.face * E.inOutQuad(k); // (thrown up off the point, he goes over once)
+        if (Math.random() < dt * 30) afterimage(0.16);
+      }
+      b.rot = 0; b.pose = 'plungeD';
+      if (Math.abs(P.x - b.x) > 12) b.face = P.x > b.x ? 1 : -1;
+      // the hang: a short one, and before the last a long one, the blade taking light
+      const hang = last ? (0.2 + 0.34 * T) : 0.17;
+      const mk = K.columnMark(b.x, 90, true);
+      e = 0; let gl = false;
+      while (e < hang) {
+        const dt = yield; e += dt; b.y = FLOOR - up - 4 * Math.sin(e * 12);
+        if (last) { b.charge = Math.min(1, e / hang); if (!gl && e >= hang - 0.2) { gl = true; G.fx.glint(b.x, b.y + 6, 34, tint.hot, 0.25); G.audio.play('glint'); } }
+      }
+      b.charge = 0;
+      b.hurt = true; e = 0; const fall = 0.14, yy = b.y;
+      while (e < fall) { const dt = yield; e += dt; b.y = G.lerp(yy, FLOOR, E.inQuad(Math.min(1, e / fall))); if (Math.random() < dt * 70) afterimage(0.2); }
+      b.y = FLOOR; b.hurt = false; mk.dead = true;
+      K.crush(b.x, FLOOR - 34, last ? 62 : 44, 36);
+      AU.play(last ? 'mPlungeHit' : 'mPlungeTick'); G.fx.shake(last ? 10 : 5);
+      G.fx.burst(b.x, FLOOR - 4, { n: last ? 16 : 8, color: tint.hot, speed: [100, 460], angle: -Math.PI / 2, spread: 2.2, life: [0.15, 0.4], kind: 'spark', size: [2, 3.5] });
+      G.fx.dust(b.x, FLOOR, last ? 6 : 3, { speed: [40, 200], size: [5, 10], up: 30 });
+      if (P.dead) break;
+    }
+    b.air = false; b.fast = false; b.pose = 'plant'; b.exposed = true;
+    yield* wait(0.95 * PW());
+    b.exposed = false;
+  }
+
   B.ATTACKS = {
+    lance: atkLance, starfall: atkStarfall, plunge: atkPlunge,
     string: atkString, chain: atkChain, fourfold: atkFourfold, maul: atkMaul, bow: atkBow, draw: atkDraw,
     guard: atkGuard, mend: atkMend, rise: atkRise, lunge: atkLunge, blackdawn: atkBlackDawn,
   };

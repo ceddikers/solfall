@@ -325,6 +325,7 @@
       G.audio.play('uiSelect');
       if (st === 'corrupt') { G.audio.play('roar'); F.shake(8); }
       run.roused = st !== 'corrupt' && isRoused(s.boss);
+      run.aspect = st !== 'corrupt' ? aspectOf(s.boss) : null;
       G.enterPortal(s.boss, st === 'corrupt');
     } else if (s.id === 'seventh') {
       // (v2.9a) six trials won: it opens on Sol
@@ -500,6 +501,9 @@
       G.audio.play(won ? 'segment' : 'uiMove');
     }
   }
+  const aspectOf = (id) => { const f = R().fork; return (f && f.aspects && !R().corrupted.includes(id) && f.aspects[id]) || null; };
+  const aspectDef = (id) => G.aspects.def(id, aspectOf(id));
+  const portalCol = (id) => (aspectDef(id) ? aspectDef(id).col : bossCol(id)); // (a portal burns in its aspect's colour)
   const isRoused = (id) => { const f = R().fork; return !!f && f.roused === id && !R().corrupted.includes(id); };
   // one of the five plain ways: touched once
   function meet(s) {
@@ -532,6 +536,7 @@
     f.bosses = run.seeded('way', () => G.shuffle(run.left()).slice(0, 2)); // (only now are its bosses drawn)
     // (v3.2c) now and then one of the two is roused: it fights its own way (G.twist, as on Ascension +3) and pays more
     f.roused = run.seeded('rouse', () => (Math.random() < ROUSE_CHANCE ? f.bosses[Math.random() < 0.5 ? 0 : f.bosses.length - 1] : null));
+    f.aspects = {}; for (const id of f.bosses) f.aspects[id] = run.seeded('aspect', () => G.aspects.roll(id)); // (v3.2f) each boss shown may wear an aspect
     run.ways = run.ways || []; run.ways[run.trial] = kind;
     REST.ev = makeEvent(kind);
     G.audio.play('uiSelect'); G.audio.play('whoosh'); F.shake(3);
@@ -898,6 +903,13 @@
     }
   }
 
+  // where holding R takes the hero: just short of the fork while it is under mist, else of the first portal
+  const SKIP_HOLD = 0.5;
+  function skipTo() {
+    if (!offerTaken() || G.relics.pending()) return null;
+    const ps = portals(), x = fogged() ? FORK_X - WAY_GAP - 120 : ps.length ? ps[0].x - 120 : null;
+    return x != null && P().x < x - 240 ? x : null;
+  }
   // ------------------------------------------------------------------ update
   REST.update = function (dt) {
     const p = P(), I = G.input;
@@ -911,6 +923,18 @@
       const fk = R().fork, live = fk.pick < 0 || fk.pick === i;
       if (live && Math.random() < dt * 5) F.spawn({ x: FORK_X + (i ? WAY_GAP : -WAY_GAP) + rnd(-30, 30), y: FLOOR - rnd(60, 180), vx: rnd(-8, 20), vy: -rnd(14, 40), life: rnd(0.8, 1.6), size: rnd(1.2, 2.4), color: WAY_COL[fk.kinds[i]], wob: 30 });
     }
+    // (v3.2q) the first time a portal with an aspect is stood at, a line says what an aspect is (asked: "add new
+    // explanation about aspects"). Once ever.
+    if (REST.near && REST.near.id === 'portal' && !G.settings.aspectSeen && aspectDef(REST.near.boss) && portalState(REST.near.boss) !== 'corrupt') {
+      G.settings.aspectSeen = true; G.saveSettings();
+      say(G.T('An aspect: another colour, and some different moves')); REST.msgT = 5;
+    }
+    // (v3.2f) hold R once the offering is taken: on to the fork, or to the portals (asked: "sure hold to skip")
+    const st = skipTo();
+    if (st != null && I.down.retry && G.playerControl() && !G.ui.current) {
+      REST.skipT = (REST.skipT || 0) + dt;
+      if (REST.skipT >= SKIP_HOLD) { REST.skipT = 0; p.x = st; p.vx = 0; p.facing = 1; G.cam.x = REST.camTarget(); G.ui.fade(); G.audio.play('whoosh'); }
+    } else REST.skipT = 0;
     let best = null, bd = 1e9;
     for (const s of places()) {
       const d = Math.abs(p.x - s.x);
@@ -930,7 +954,7 @@
       const st = portalState(s.boss), cy = FLOOR - 140;
       if (st === 'open' && offerTaken() && Math.random() < dt * 5) {
         const a = rnd(0, TAU), r = rnd(60, 120);
-        F.spawn({ x: s.x + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: -Math.cos(a) * r * 1.6, vy: -Math.sin(a) * r * 1.6, life: 0.6, size: rnd(1.4, 2.6), color: bossCol(s.boss) });
+        F.spawn({ x: s.x + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: -Math.cos(a) * r * 1.6, vy: -Math.sin(a) * r * 1.6, life: 0.6, size: rnd(1.4, 2.6), color: portalCol(s.boss) });
       } else if (st === 'corrupt') {
         if (Math.random() < dt * 14) F.spawn({ x: s.x + rnd(-44, 44), y: cy + rnd(-90, 90), vx: rnd(-10, 10), vy: -rnd(30, 80), life: rnd(0.7, 1.4), size: rnd(4, 8), color: '16,3,10', wob: 40, rot: rnd(0, 6) });
         if (Math.random() < dt * 5) F.spawn({ kind: 'spark', x: s.x + rnd(-40, 40), y: cy + rnd(-80, 80), vx: rnd(-120, 120), vy: rnd(-120, 60), life: rnd(0.12, 0.3), size: rnd(1.2, 2.2), color: BLOOD, len: 0.06 });
@@ -965,7 +989,7 @@
     document.body.classList.toggle('pad', G.input.device === 'gamepad');
     el.querySelector('.ctag').textContent = b.relicReward ? G.T('A second relic') : b.duo ? G.ui.boonTag(b) : b.pair ? G.T('Pair · {0}', b.of.map((id) => G.boonDef(id).name).join(' + ')) : G.ui.boonTag(b);
     el.querySelector('.cname').textContent = b.name;
-    el.querySelector('.cdesc').innerHTML = G.ui.esc(b.desc) + (own && !mine ? G.T(' You hold {0}.', own) : '') + (mine || b.relicReward ? '' : G.ui.pairNote(b) + G.ui.setNote(b))
+    el.querySelector('.cdesc').innerHTML = G.ui.esc(b.desc) + (own && !mine ? G.T(' You hold {0}.', own) : '') + (mine || b.relicReward ? '' : G.ui.deltaNote(b) + G.ui.pairNote(b) + G.ui.setNote(b))
       + (b.cursed ? '<span class="bane">' + G.ui.esc(b.bane) + '</span>' : '');
     const pad = G.input.device === 'gamepad', canBan = !b.relicReward && G.run.banishes > 0;
     el.querySelector('.cuse').textContent = mine ? G.T('Yours for the run') : closed() ? G.T('You have taken one')
@@ -1280,7 +1304,7 @@
         text(ctx, nameOf(order[k]), x, y + 30, 10, c, 0.85, '600');
       } else if (k === won && f && f.pick >= 0) { // the two bosses the way showed
         f.bosses.forEach((id, i) => {
-          const yy = y + (i - (f.bosses.length - 1) / 2) * 24, c = bossCol(id), p = 0.75 + 0.2 * Math.sin(t * 3 + i * 2);
+          const yy = y + (i - (f.bosses.length - 1) / 2) * 24, c = portalCol(id), p = 0.75 + 0.2 * Math.sin(t * 3 + i * 2);
           glow(ctx, c, x, yy, 20, 0.3 * p);
           disc(x, yy, 10, c, p, 2);
           ctx.globalCompositeOperation = 'lighter'; diamond(ctx, x, yy, 4, 6, G.rgba(c, p)); ctx.globalCompositeOperation = 'source-over';
@@ -1514,7 +1538,7 @@
     const ready = offerTaken();
     for (const s of portals()) {
       if (!seen(s.x, 200)) continue;
-      const st = portalState(s.boss), x = s.x, c = st === 'corrupt' ? BLOOD : bossCol(s.boss), on = REST.near === s;
+      const st = portalState(s.boss), x = s.x, c = st === 'corrupt' ? BLOOD : portalCol(s.boss), on = REST.near === s;
       const cy = FLOOR - 140, hw = 52, top = FLOOR - 250;
       if (st === 'open') glow(ctx, c, x, cy, on ? 190 : 150, (ready ? 0.34 : 0.16) + (on ? 0.12 : 0));
       if (st === 'corrupt') {
@@ -1681,7 +1705,8 @@
       const B = G.bosses[s.boss], st = portalState(s.boss), ready = offerTaken();
       if (st === 'corrupt') return [G.T('Corrupted: {0}', B.name), G.T('Optional. Far stronger, and it does not count as a trial. Win it for a second relic and triple Sunshards.'), ready ? G.T('enter, if you dare') : G.T('take from the offering first')];
       if (st === 'sealed') return [B.name, run.beaten.includes(s.boss) ? (run.cleansed.includes(s.boss) ? G.T('Beaten, and its corruption cleansed') : G.T('Beaten this run')) : G.T('Sealed'), ''];
-      return [B.name, G.T('Trial {0} of {1}', next, of) + (isRoused(s.boss) ? '  ·  ' + G.T('Roused: {0} It pays {1} more Motes.', G.ui.TWIST[s.boss] || '', G.motes.ROUSED) : ''), !ready ? G.T('take from the offering first') : G.relics.pending() ? G.T('awaken your relic at the fire first') : G.T('enter')];
+      const asp = aspectDef(s.boss);
+      return [B.name + (asp ? '  ·  ' + asp.name : ''), G.T('Trial {0} of {1}', next, of) + (asp ? '  ·  ' + asp.desc : '') + (isRoused(s.boss) ? '  ·  ' + G.T('Roused: {0} It pays {1} more Motes.', G.ui.TWIST[s.boss] || '', G.motes.ROUSED) : ''), !ready ? G.T('take from the offering first') : G.relics.pending() ? G.T('awaken your relic at the fire first') : G.T('enter')];
     }
     return ['', '', ''];
   }
@@ -1690,7 +1715,7 @@
     if (s.id === 'card') return s.i === 1 ? G.T('The Fortune-Teller') : '';
     if (s.id === 'way') return wayName(R().fork.kinds[s.i]);
     if (s.id === 'meet') return wayName(REST.ev.kind);
-    if (s.id === 'portal') { const B = G.bosses[s.boss]; return B ? (portalState(s.boss) === 'corrupt' ? G.Tx('portal', 'Corrupted') : B.short + (isRoused(s.boss) ? '  ·  ' + G.T('Roused') : '')) : ''; }
+    if (s.id === 'portal') { const B = G.bosses[s.boss]; return B ? (portalState(s.boss) === 'corrupt' ? G.Tx('portal', 'Corrupted') : B.short + (aspectDef(s.boss) ? '  ·  ' + aspectDef(s.boss).name : '') + (isRoused(s.boss) ? '  ·  ' + G.T('Roused') : '')) : ''; }
     return { fire: G.T('The Fire'), merchant: G.T('The Merchant'), stone: G.T('Second Thoughts'), seventh: G.T('The Last Portal'), home: G.T('The Way Home'), fountain: G.T('The Fountain'), smith: G.T('The Smith'), pledge: G.T('The Omen Altar'), duel: G.T('The Shade'), door: G.T('The Doorway') }[s.id];
   }
 
@@ -1735,6 +1760,13 @@
         : firstRoad() ? G.T('The road begins  ·  take from the offering, then the portal')
         : G.relics.pending() ? G.T('Trial {0} won  ·  your relic stirs at the fire', G.roman(run.trial)) : (run.offerKind === 'relic' ? G.T('The corruption is cleansed  ·  take a relic, then choose a portal') : fogged() ? G.T('Trial {0} of {1} won  ·  take from the offering, then choose a way', G.roman(run.trial), RF) : G.T('Trial {0} of {1} won  ·  take from the offering, then choose a portal', G.roman(run.trial), RF));
       text(ctx, sub, cam + W / 2, 66, 12, '236,233,244', 0.45, '500');
+      // (v3.2f) the opening road names the first boss before the boon is chosen (asked: "show first boss before boon yeah")
+      if (firstRoad() && run.fork && G.bosses[run.fork.bosses[0]]) text(ctx, G.T('FIRST TRIAL  ·  {0}', G.bosses[run.fork.bosses[0]].name.toUpperCase()), cam + W / 2, 86, 13, bossCol(run.fork.bosses[0]), 0.9, '700');
+      if (skipTo() != null) {
+        const k = Math.min(1, (REST.skipT || 0) / SKIP_HOLD);
+        text(ctx, G.T('HOLD {0}  ·  SKIP AHEAD', G.input.device === 'gamepad' ? 'D-PAD ↓' : G.input.label('retry')), cam + W - 110, 58, 10, k > 0 ? paint.GOLD : '236,233,244', 0.45 + 0.5 * k, '600');
+        if (k > 0) { ctx.fillStyle = G.rgba(paint.GOLD, 0.9); ctx.fillRect(cam + W - 170, 68, 120 * k, 2); }
+      }
       if (fogged() ? FORK_X > cam + W + 40 : (firstRoad() ? FORK_X : PORTAL_X) > cam + W + 40 && offerTaken() && portals().length) text(ctx, fogged() ? G.T('THE FORK  ›') : firstRoad() ? G.T('THE PORTAL  ›') : G.T('THE PORTALS  ›'), cam + W - 96, 40, 12, paint.GOLD, 0.5 + 0.2 * Math.sin(REST.t * 3));
       if (!cardFor) drawMap(ctx, cam);
     }

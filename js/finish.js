@@ -16,7 +16,7 @@
   const left = () => (G.bounds ? G.bounds.l : G.WALL_L + 13) + 18;
   const right = () => (G.bounds ? G.bounds.r : G.WALL_R - 13) - 18;
 
-  FN.reset = function () { FN.script = null; FN.busy = false; FN.played = false; FN.pk = 0; FN.inK = 0; P.finishing = false; };
+  FN.reset = function () { FN.skipped = false; FN.script = null; FN.busy = false; FN.played = false; FN.pk = 0; FN.inK = 0; P.finishing = false; if (FN.clearKill) FN.clearKill(); };
 
   // A toppled boss waits. Press the heal button (E) within reach of it and the hero finishes it;
   // a key cap over it shows the button, bright when you are close enough.
@@ -26,6 +26,7 @@
     return !!c && Math.abs(P.x - c.x) < FN.REACH && Math.abs(P.y - 30 - c.y) < 340;
   };
   FN.update = function (dt) {
+    if (FN.taken) FN.kit.update(dt); // (the pieces of a boss killed fall and settle: kills.js)
     const B = G.boss, open = G.state === 'fight' && B.toppled && B.down && !P.dead && !P.ulting && !P.finishing;
     const near = open && FN.near();
     if (near && G.input.pressed.heal) { B.finishOff(true); return; }
@@ -63,7 +64,7 @@
     FN.played = false;
     const B = G.boss;
     if (G.state !== 'fight' || P.ulting || P.dead || P.hidden || !B.core) return false;
-    P.finishing = true; FN.busy = true; FN.played = true;
+    P.finishing = true; FN.busy = true; FN.played = true; FN.skipped = false;
     P.atk = null; P.cast = null; P.recov = null; P.dashT = 0; P.plunge = false; P.healT = 0; P.flT = 0;
     P.vx = 0; P.vy = 0; P.stun = 0; P.hold = null; P.focus = 0; P.drawT = 0; P.edge = 0; P.hush = 0;
     P.iframes = 9; P.plat = null;
@@ -71,17 +72,30 @@
     P.facing = G.sign(c.x - P.x) || P.facing;
     F.stop(0.2); F.punch(0.035);
     G.ui.letterbox(true);
-    FN.script = ({ aster: anvil, lune: lastArrow, eos: stillWater }[H.id] || lastStar)(H, c);
+    // (v3.2f) this hero's own kill for this boss (kills.js); the plain finishing blows below are for anyone without one
+    const plain = () => ({ aster: anvil, lune: lastArrow, eos: stillWater }[H.id] || lastStar)(H, c);
+    FN.script = (FN.killFor && FN.killFor(H, c, plain)) || plain();
     return true;
   };
 
   // Called in place of the hero's own update while it plays.
   FN.step = function (dt) {
-    if (FN.script && !FN.script.next(dt).done) return;
+    // (v3.2f) holding Dash runs it four times as fast. (v3.2q, asked: "add skip button") Jump skips a kill: the
+    // rest of it is played through at once, unseen, so everything ends where it would have (the pieces as they
+    // were cut and thrown, the hero where they finished), and the pieces are still settling as the view returns.
+    if (FN.taken && G.input.pressed.jump && !FN.skipped) { FN.skipped = true; G.audio.play('whoosh'); }
+    const n = FN.skipped ? 900 : G.input.down.dash ? 4 : 1, sdt = FN.skipped ? 1 / 60 : dt;
+    for (let i = 0; i < n; i++) {
+      if (!FN.script || FN.script.next(sdt).done) { FN.script = null; break; }
+      if (FN.skipped) FN.kit.update(sdt);
+    }
+    if (FN.script) return;
     FN.script = null; FN.busy = false; P.finishing = false;
     P.atk = null; P.cast = null; P.recov = null; P.vanish = false; P.hold = null; P.focus = 0;
     P.vx = 0; P.vy = 0; P.y = Math.min(P.y, FLOOR); P.onGround = P.y >= FLOOR - 0.5;
     G.ui.letterbox(false);
+    F.cine.to = 0; // (a kill may have pushed the camera in)
+    if (FN.taken) FN.ended = true;
   };
 
   // the arena's warnings and anything still in flight are cut down with the last blow

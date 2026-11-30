@@ -26,9 +26,9 @@
     antiAir: 'skyhook', // (bosskit: a hero who keeps riding over its head)
     gaps: [0, 0.7, 0.55, 0.4], // (v2.9g: phase III 0.44; v2.4d: 0.8, 0.62, 0.5)
     bags: {
-      1: ['lunge', 'flurry', 'knives', 'ambush', 'backstab', 'echo', 'stance', 'crescent', 'snare', 'dance', 'moonfall'],
-      2: ['pincer', 'flurry', 'knives', 'ambush', 'backstab', 'mirror', 'rain', 'cross', 'echo', 'stance', 'crescent', 'snare', 'dance', 'moonfall'],
-      3: ['pincer', 'flurry', 'ambush', 'backstab', 'mirror', 'rain', 'cross', 'cuts', 'mark', 'echo', 'hunt', 'stance', 'crescent', 'snare', 'dance', 'moonfall'],
+      1: ['lunge', 'flurry', 'knives', 'ambush', 'backstab', 'echo', 'stance', 'crescent', 'snare', 'dance', 'moonfall', 'wallDive'],
+      2: ['pincer', 'flurry', 'knives', 'ambush', 'backstab', 'mirror', 'rain', 'cross', 'echo', 'stance', 'crescent', 'snare', 'dance', 'moonfall', 'sheathedCross'],
+      3: ['pincer', 'flurry', 'ambush', 'backstab', 'mirror', 'rain', 'cross', 'cuts', 'mark', 'echo', 'hunt', 'stance', 'crescent', 'snare', 'dance', 'moonfall', 'fiveSteps'],
     },
     cards: { 2: [G.T('SHADOWS'), G.T('It no longer hunts alone')], 3: [G.T('EXECUTION'), G.T('No more warnings than these')] },
     first: { 1: 'lunge', 2: 'mirror', 3: 'cuts' },
@@ -2703,7 +2703,356 @@
     yield* wait(0.1);
   };
 
+  // ------------------------------------------------------------------ seven more (v3.2h)
+  // Two for each aspect (aspects.js: only met in that aspect) and one for each phase.
+  POSES.ricoSet = [-0.12, -38, 0, 14, 0, -13, 0, 6, -86, -2.7, -15, -48, 2.7]; // (a knife held reversed up by its ear)
+  POSES.cling = [0.55, -26, 0, 10, -8, -12, 4, 20, -40, 0.4, -14, -52, -2.2];  // (on a wall: knees up, one blade out toward the hero)
+
+  // a thrown knife that turns once, off a wall or off the dark overhead, and comes down at where the hero stood
+  // when it was thrown: the line it will take is drawn first, both parts of it
+  function ricoKnife(ox, oy, viaTop, tele, speed) {
+    const P = G.player, wallX = ox < P.x ? WR - 6 : WL + 6;
+    const bx = viaTop ? (ox + P.x) / 2 : wallX, by = viaTop ? 34 : FLOOR - 340;
+    const tx = P.x, ty = (P.plat && P.onGround ? P.plat.y : FLOOR) - 20;
+    const a1 = Math.atan2(by - oy, bx - ox), a2 = Math.atan2(ty - by, tx - bx), d1 = Math.hypot(bx - ox, by - oy);
+    H.add({
+      kind: 'aim', t: 0,
+      update() {
+        if (this.t < tele) return;
+        this.dead = true;
+        G.audio.play('mRicochetGo');
+        let turned = false, gone = 0;
+        H.orb(ox, oy, Math.cos(a1) * speed, Math.sin(a1) * speed, {
+          r: 8, blade: true, life: 3,
+          steer(o, dt) {
+            if (turned) return;
+            gone += speed * dt;
+            if (gone < d1) return;
+            turned = true; o.x = bx; o.y = by; o.vx = Math.cos(a2) * speed; o.vy = Math.sin(a2) * speed;
+            G.audio.play('mRicochetTick'); G.fx.glint(bx, by, 22, G.pal().hot, 0.16);
+            G.fx.burst(bx, by, { n: 6, color: G.pal().hot, speed: [80, 300], life: [0.15, 0.35], kind: 'spark', size: [1.5, 3] });
+          },
+        });
+      },
+      draw(ctx) {
+        const k = this.t / tele;
+        ctx.strokeStyle = G.rgba(DANGER, 0.25 + 0.5 * k); ctx.lineWidth = 1.5 + k;
+        ctx.setLineDash([10, 8]); ctx.lineDashOffset = -this.t * 90;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(bx, by); ctx.lineTo(bx + Math.cos(a2) * 1400, by + Math.sin(a2) * 1400); ctx.stroke();
+        ctx.setLineDash([]);
+      },
+    });
+  }
+
+  // Ricochet (the Thousand Knives'): it turns away from you and looks at the wall, a knife held reversed up by
+  // its ear. That knife is thrown high at the wall and comes off it down at where you stand. From the second
+  // phase another follows, thrown straight up into the dark, and comes down the same way. The line each will
+  // take is drawn: step off the place it ends.
+  function* atkRicochet() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mRicochetTell', { dur: 0.7 * T });
+    const n = (B.phase >= 2 ? 2 : 1) + (K.hard() ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const viaTop = i % 2 === 1, toHero = P.x > b.x ? 1 : -1;
+      // (the glance: it leans back from the throw, further when the knife is going straight up)
+      b.face = toHero;
+      const tele = (i ? 0.5 : 0.7) * T, ox = b.x + toHero * 14, oy = b.y - 74;
+      ricoKnife(ox, oy, viaTop, tele, 900);
+      yield* keys(b, tele, [[0, null], [0.4, 'ricoSet', E.outQuad], [1, 'ricoSet']], { fx: (p, k, e2) => { p[0] -= (viaTop ? 0.3 : 0.16) * k; if (k > 0.7) tremble(p, 0.5, e2); } });
+      b.pose = 'throw';
+      yield* keys(b, 0.26, [[0, 'throw'], [0.3, 'throw'], [1, 'throwFol', E.outQuad]], { rate: 24 });
+    }
+    b.pose = 'skid'; b.exposed = true;
+    yield* wait(0.6);
+    b.exposed = false;
+    yield* wait(0.2);
+  }
+
+  // Recall (the Thousand Knives'): a fan of knives is lobbed over you and sticks in the floor behind you. Then
+  // its empty hand opens, the fingers hook, and each knife in turn tears free and flies back to that hand, low,
+  // through wherever you are standing. Watch the hand: jump when it closes. It is open while it gathers them in.
+  function* atkRecall() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mRecallTell', { dur: 0.5 * T });
+    b.face = P.x > b.x ? 1 : -1;
+    const dir = b.face, n = (B.phase === 1 ? 4 : 5) + (K.hard() ? 1 : 0), stuck = [];
+    const tele = 0.5 * T;
+    yield* keys(b, tele, [[0, null], [0.3, 'crouch', E.outQuad], [0.68, 'fanHigh', E.inOutQuad], [1, 'fanHigh']], { fx: (p, k, e2) => { if (k > 0.68) { p[0] -= 0.06 * (k - 0.68) / 0.32; tremble(p, 0.5, e2); } } });
+    b.pose = 'throw'; G.audio.play('mRecallGo');
+    const ox = b.x + dir * 22, oy = b.y - 64, g = 1500, ft = 0.52;
+    for (let i = 0; i < n; i++) {
+      const tx = G.clamp(P.x + dir * (120 + i * 60), WL + 30, WR - 30); // (well over the hero's head on the way)
+      H.orb(ox, oy, (tx - ox) / ft, (FLOOR - 10 - oy) / ft - 0.5 * g * ft, {
+        r: 8, blade: true, grav: g, life: 2,
+        onPop(o) {
+          const s = { x: o.x, live: true };
+          stuck.push(s);
+          s.mark = H.add({ kind: 'mark', layer: 'under', update() { if (!s.live) this.dead = true; }, draw(ctx) {
+            ctx.save(); ctx.translate(s.x, FLOOR - 2); ctx.rotate(-0.25 * dir);
+            ctx.fillStyle = G.rgba(G.pal().hot, 0.95); ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(3.2, -4); ctx.lineTo(-3.2, -4); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = G.rgba(G.pal().boss, 0.9); ctx.fillRect(-4.5, -5, 9, 2.2);
+            ctx.restore();
+          } });
+        },
+      });
+    }
+    yield* keys(b, 0.3, [[0, 'throw'], [0.3, 'throw'], [1, 'throwFol', E.outQuad]], { rate: 24 });
+    yield* wait(0.34);
+    // the hand opens (the snare's wind, underhand), and the knives answer it one by one
+    const pullT = 0.55 * T;
+    b.exposed = true;
+    yield* keys(b, pullT, [[0, null], [0.5, 'windUnder', E.outQuad], [1, 'windUnder']], { fx: (p, k, e2) => {
+      if (k > 0.6) tremble(p, 0.6, e2);
+    } });
+    for (const s of stuck) G.fx.glint(s.x, FLOOR - 16, 18, G.pal().hot, 0.2);
+    G.audio.play('glint');
+    yield* wait(0.2);
+    b.pose = 'pull'; G.audio.play('mRecallGo');
+    stuck.sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x));
+    for (const s of stuck) {
+      s.live = false;
+      const hx = b.x + dir * 10, hy = b.y - 48, sy = FLOOR - 14, a = Math.atan2(hy - sy, hx - s.x), d = Math.hypot(hx - s.x, hy - sy);
+      H.orb(s.x, sy, Math.cos(a) * 940, Math.sin(a) * 940, { r: 8, blade: true, life: Math.max(0.05, (d - 26) / 940) });
+      G.fx.dust(s.x, FLOOR, 1, { speed: [20, 90], size: [3, 6], up: 20, a: 0.3 });
+      G.audio.play('mRecallTick');
+      yield* wait(0.085);
+    }
+    yield* wait(0.5);
+    b.pose = 'catch';
+    yield* wait(0.45);
+    b.exposed = false;
+  }
+
+  // Three Drops (the Many Faces'): it is gone, and three figures hang in the air over you, side by side. They
+  // come down one after another. Stand in a gap between two of them. Only one is the Veil: the one whose blade
+  // catches the light before it falls. That one sticks in the floor and can be struck; the others are smoke.
+  function* atkThreeDrops() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* vanish();
+    yield* wait(0.3);
+    const gap = 168, real = Math.floor(G.rng() * 3);
+    let cx = G.clamp(P.x, WL + 60 + gap, WR - 60 - gap);
+    const marks = [-1, 0, 1].map((i) => K.columnMark(cx + i * gap, 104));
+    G.audio.play('mThreeDropsTell', { dur: 0.8 * T });
+    const figs = [];
+    const tt = 0.5 * T;
+    let e = 0;
+    while (e < tt) {
+      const dt = yield;
+      e += dt;
+      cx = G.damp(cx, G.clamp(P.x + P.vx * 0.1, WL + 60 + gap, WR - 60 - gap), 7, dt);
+      marks.forEach((m, i) => { m.x = cx + (i - 1) * gap; m.k = e / tt * 0.6; });
+    }
+    for (const m of marks) m.locked = true;
+    for (let i = 0; i < 3; i++) {
+      const x = cx + (i - 1) * gap;
+      if (i === real) { appear(x, -70, 'dive'); figs.push(b); } else figs.push(clone(x, -70, P.x > x ? 1 : -1, 'dive'));
+    }
+    // they hang there; the real one's blade catches the light
+    yield* wait(0.2 * T);
+    G.fx.glint(b.x + b.face * 6, b.y - 14, 26, G.pal().hot, 0.24); G.audio.play('glint');
+    yield* wait(0.24 * T);
+    const order = G.shuffle([0, 1, 2]);
+    for (const i of order) {
+      const a = figs[i], m = marks[i];
+      if (a.gone) { m.dead = true; continue; }
+      m.k = 1;
+      a.hurt = true; G.audio.play('mThreeDropsGo');
+      yield* tween(a, { y: FLOOR }, 0.13, E.inQuad);
+      m.dead = true; a.hurt = false;
+      K.crush(a.x, FLOOR - 24, 42, 24, 1);
+      if (a === b) { K.impact(b.x, false); b.pose = 'stuckDeep'; b.sq = 0.2; b.exposed = true; }
+      else { G.fx.shake(3); G.audio.play('mThreeDropsHit'); a.gone = true; smoke(a.x, a.y - 40); }
+      yield* wait(K.hard() ? 0.16 : 0.22);
+    }
+    yield* wait(B.phase === 3 ? 0.95 : 1.2);
+    b.exposed = false;
+  }
+
+  // Swap (the Many Faces'): an echo fades in behind you and takes a stance; a beat later the Veil takes the same
+  // one in front of you. It lunges, stops short, and is gone: it is the echo now, at your back, and it cuts.
+  // Go out sideways (jump, or dash through one of them), or strike the echo down first: then the lunge has
+  // nowhere to go, and it skids to a stop, open.
+  function* atkSwap() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mSwapTell', { dur: 0.66 * T });
+    const dir = P.x > b.x ? 1 : -1;
+    b.face = dir;
+    const gy = FLOOR, ex = G.clamp(P.x + dir * 150, WL + 40, WR - 40);
+    const c = clone(ex, gy, -dir, 'crouch');
+    const tele = 0.66 * T;
+    const SET = [[0, null], [0.22, 'lungeDip', E.outQuad], [0.72, 'lungeSet', E.inOutQuad], [1, 'lungeSet']];
+    yield* par(
+      keys(c, tele, SET, { fx: (p, k, e2) => { if (k > 0.75) tremble(p, 0.4, e2); } }),
+      (function* () { yield* wait(0.16); yield* keys(b, tele - 0.16, SET, { fx: (p, k, e2) => { if (k > 0.75) tremble(p, 0.4, e2); } }); })()
+    );
+    G.fx.glint(b.x + dir * 20, b.y - 44, 26, G.pal().hot); G.audio.play('glint');
+    yield* wait(0.14);
+    // the lunge that stops short
+    const stop = G.clamp(P.x - dir * 120, WL + 40, WR - 40);
+    if ((stop - b.x) * dir > 20) {
+      b.pose = 'dash'; G.audio.play('mSwapGo');
+      const x0 = b.x, dur = Math.max(0.08, Math.abs(stop - x0) / 1900);
+      let e = 0;
+      while (e < dur) {
+        e += yield;
+        b.x = G.lerp(x0, stop, E.outQuad(Math.min(1, e / dur)));
+        G.fx.spawn({ x: b.x - dir * 20, y: b.y - G.rand(10, 60), vx: -dir * G.rand(40, 200), vy: G.rand(-30, 30), life: 0.25, size: G.rand(4, 9), color: G.pal().boss });
+      }
+    }
+    if (c.gone) {
+      // the echo was struck down: nowhere to go
+      G.feats.bump('echo');
+      b.pose = 'skidOver'; b.exposed = true;
+      G.fx.dust(b.x, FLOOR, 5, { dir, speed: [60, 260], size: [6, 12], up: 24 });
+      yield* wait(1.3);
+      b.exposed = false;
+      return;
+    }
+    // it is the echo now
+    const sx = c.x;
+    smoke(b.x, b.y - 40); c.gone = true; G.audio.play('mSwapGo');
+    appear(sx, gy, 'crouch'); b.face = -dir; b.tqf = b.face;
+    const ct = 0.34 * T;
+    swing(b, { r: 112, a0: -2.1, a1: 0.95, tele: ct, pose: 'slashA' });
+    yield* keys(b, ct, [[0, null], [0.4, 'stabSet', E.outQuad], [1, 'stabSet']], { fx: (p, k, e2) => { if (k > 0.7) tremble(p, 0.5, e2); } });
+    if (b.pose === 'live') b.pose = 'slashA';
+    yield* tween(b, { x: G.clamp(b.x + b.face * 50, WL + 40, WR - 40) }, 0.1, E.outCubic);
+    if (B.phase >= 2) {
+      const ct2 = 0.3 * T;
+      if (Math.abs(P.x - b.x) > 16) b.face = P.x > b.x ? 1 : -1;
+      swing(b, { r: 110, a0: 1.0, a1: -2.0, tele: ct2, pose: 'slashB' });
+      yield* keys(b, ct2, [[0, null], [0.45, 'cutLowB', E.outQuad], [1, 'cutLowB']]);
+      if (b.pose === 'live') b.pose = 'slashB';
+      yield* wait(0.1);
+    }
+    b.pose = 'skid'; b.exposed = true;
+    yield* wait(0.7);
+    b.exposed = false;
+  }
+
+  // Wall Dive: it springs up onto a wall and clings there, knees up, one blade out, its head turned to you. Its
+  // blade catches the light, and it comes off the wall in a straight line at where you are standing then. Walk
+  // out from under the line. It sticks in the floor where it lands. From the second phase it goes straight to
+  // the other wall and does it again.
+  function* atkWallDive() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mWallDiveTell', { dur: 0.9 * T });
+    const dives = B.phase >= 2 || K.hard() ? 2 : 1;
+    let side = b.x < 640 ? -1 : 1;
+    for (let i = 0; i < dives; i++) {
+      const wx = side < 0 ? WL + 22 : WR - 22, wy = FLOOR - 236, x0 = b.x, y0 = b.y;
+      b.face = side; b.pose = 'air'; b.exposed = false;
+      G.fx.dust(b.x, FLOOR, 3, { dir: -side, speed: [30, 140], size: [5, 9], up: 20 });
+      G.audio.play('mWallDiveGo');
+      const upT = 0.3 + Math.abs(wx - x0) / 3600;
+      let e = 0, from = null;
+      while (e < upT) {
+        e += yield; const k = Math.min(1, e / upT);
+        b.x = G.lerp(x0, wx, k); b.y = G.lerp(y0, wy, E.outQuad(k)) - 60 * Math.sin(Math.PI * k);
+        if (!from) from = b.p.slice();
+        poseAt(b, SPRING, k, from); b.liveRate = 30; b.liveBox = 'air';
+      }
+      b.x = wx; b.y = wy; b.face = -side; b.pose = 'cling'; b.sq = 0.1;
+      G.audio.play('mWallDiveHit'); G.fx.dust(wx, wy, 2, { dir: -side, speed: [20, 90], size: [4, 7], up: 10, a: 0.4 });
+      const tele = (i ? 0.42 : 0.6) * T;
+      yield* keys(b, Math.max(0.05, tele - 0.2), [[0, null], [0.4, 'cling', E.outQuad], [1, 'cling']], { fx: (p, k) => { p[1] += 3 * k; } });
+      G.fx.glint(b.x - side * 22, b.y - 40, 26, G.pal().hot); G.audio.play('glint');
+      // (it has chosen: the place the hero stands as the light runs down the blade)
+      const tx = G.clamp(P.x, WL + 70, WR - 70), ty = P.plat && P.onGround ? P.plat.y : FLOOR;
+      yield* keys(b, 0.2, [[0, null], [1, 'cling']], { rate: 40, fx: (p, k, e2) => { p[1] += 3; tremble(p, k, e2); } });
+      b.pose = 'dive'; b.hurt = true; G.audio.play('mWallDiveGo');
+      const dx = tx - b.x, dy = ty - b.y, dur = Math.max(0.12, Math.hypot(dx, dy) / 1650), sx0 = b.x, sy0 = b.y;
+      e = 0;
+      while (e < dur) {
+        e += yield; const k = Math.min(1, e / dur);
+        b.x = sx0 + dx * k; b.y = sy0 + dy * k;
+        G.fx.spawn({ x: b.x + side * 14, y: b.y - G.rand(10, 60), vx: side * G.rand(40, 200), vy: -G.rand(20, 120), life: 0.25, size: G.rand(4, 9), color: G.pal().boss });
+      }
+      b.x = tx; b.y = ty; b.hurt = false;
+      K.crush(b.x, b.y - 24, 42, 24, 1);
+      K.impact(b.x, false);
+      b.pose = 'stuckDeep'; b.sq = 0.2; b.exposed = true;
+      if (i < dives - 1) { yield* wait(0.5); if (b.y < FLOOR) { b.pose = 'air'; yield* tween(b, { y: FLOOR }, 0.12, E.inQuad); } side = -side; }
+    }
+    yield* wait(B.phase === 3 ? 0.9 : 1.15);
+    b.exposed = false;
+    if (b.y < FLOOR) { b.pose = 'air'; yield* tween(b, { y: FLOOR }, 0.2, E.inQuad); b.pose = 'skid'; }
+  }
+
+  // Sheathed Cross: both blades go home and it bows over them, quite still. The first cut is drawn flat the
+  // whole length of the arena, and its stance says where. Sunk low and wide, hand at the hip: along the floor,
+  // jump it. Standing taller on a lifted heel, hand up by the cheek: at the height of a jump, stay down. The
+  // second does not come when you expect it. It waits, and is drawn through wherever you are by then.
+  function* atkSheathedCross() {
+    const b = B.body, P = G.player, T = K.T();
+    b.face = P.x > b.x ? 1 : -1;
+    const dir = b.face;
+    G.audio.play('mSheathedCrossTell');
+    yield* keys(b, 0.34, [[0, null], [1, 'sheathe', E.inOutQuad]]);
+    const tele = 0.62 * T;
+    const gy = FLOOR;
+    // (v3.2n) the first cut comes low or high, and the stance says which, as it does for the Stance
+    const high = K.chance(0.45, 'high'), ST = high ? 'stanceHi' : 'stanceLo';
+    cutLine(dir > 0 ? b.x : WL, high ? gy - 122 : gy - 26, 0, dir > 0 ? WR - b.x : b.x - WL, tele + 0.02);
+    yield* keys(b, tele - 0.2, [[0, null], [0.5, ST, E.inOutQuad], [1, ST]], { fx: (p, k) => { p[1] += 2 * k; } });
+    G.fx.glint(b.x + dir * 8, b.y - (high ? 70 : 30), 26, G.pal().hot); G.audio.play('glint');
+    yield* keys(b, 0.2, [[0, null], [1, ST]], { rate: 40, fx: (p, k, e2) => { p[1] += 2; tremble(p, k, e2); } });
+    b.pose = 'slashA'; G.fx.shake(4);
+    // the wait: it holds the first cut's ending, and then the blade comes back up
+    const hold = (K.hard() ? 0.42 : 0.55) + G.rrand(0, 0.2);
+    yield* keys(b, hold, [[0, 'slashA'], [0.3, 'slashA'], [1, 'slashHold', E.inOutQuad]], { rate: 20 });
+    const n = B.phase === 3 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const px = P.x, py = P.y - 24, ang = Math.atan2(py - (b.y - 40), px - b.x), t2 = 0.4 * T;
+      b.face = px > b.x ? 1 : -1;
+      // through the hero, from the Veil, and on past them
+      cutLine(b.x, b.y - 40, ang, 1100, t2);
+      yield* keys(b, t2, [[0, null], [0.5, 'slashHold', E.outQuad], [1, 'slashHold']], { fx: (p, k, e2) => { if (k > 0.6) tremble(p, 0.5, e2); } });
+      b.pose = 'slashB';
+      yield* wait(0.22);
+    }
+    b.pose = 'skid'; b.exposed = true;
+    yield* wait(0.85);
+    b.exposed = false;
+  }
+
+  // Five Steps: it is gone, and comes back five times round you, a blink each, and each time leaves a line
+  // through where you stand. Nothing is cut yet. Then the lines go off in the order they were laid, the first
+  // four quickly; there is a breath before the fifth. Keep walking the same way and do not turn back.
+  function* atkFiveSteps() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mFiveStepsTell', { dur: 0.4 });
+    yield* vanish();
+    yield* wait(0.28);
+    const n = 5, lay = 0.2, fire = K.hard() ? 0.24 : 0.3, base = 0.5 * T + n * lay;
+    let lastA = 0, ex = 640;
+    for (let i = 0; i < n; i++) {
+      const gy = P.plat && P.onGround ? P.plat.y : FLOOR, px = P.x, py = gy - 24;
+      // (never two alike in a row: upright, leaning one way, leaning the other, flat on the fifth)
+      const kinds = [Math.PI / 2, 0.82, Math.PI - 0.82, 1.2, Math.PI - 1.2].filter((a) => Math.abs(a - lastA) > 0.2);
+      const a = i === n - 1 ? 0 : G.rpick(kinds);
+      lastA = a;
+      const at = base - i * lay + i * fire + (i === n - 1 ? 0.4 : 0);
+      if (a === 0) cutLine(WL, py - 2, 0, WR - WL, at);
+      else cutLine(px - Math.cos(a) * 520, py - Math.sin(a) * 520, a, 1040, at);
+      // it is seen for a blink at the head of each line, blade out
+      const hx = G.clamp(a === 0 ? px - 200 : px - Math.cos(a) * 150, WL + 40, WR - 40), hy = a === 0 ? gy : Math.min(gy, py - Math.sin(a) * 150 + 24);
+      appear(hx, hy, i % 2 ? 'slashB' : 'slashA'); b.face = px > hx ? 1 : -1; b.tqf = b.face;
+      G.audio.play('mFiveStepsGo');
+      ex = hx;
+      yield* wait(lay - 0.07);
+      yield* vanish();
+    }
+    yield* wait(base - n * lay + (n - 1) * fire + 0.4 + 0.25);
+    appear(G.clamp(ex, WL + 50, WR - 50), FLOOR, 'skidOver');
+    b.exposed = true;
+    yield* wait(1.2);
+    b.exposed = false;
+  }
+
   B.ATTACKS = {
+    ricochet: atkRicochet, recall: atkRecall, threeDrops: atkThreeDrops, swap: atkSwap, wallDive: atkWallDive, sheathedCross: atkSheathedCross, fiveSteps: atkFiveSteps, // (v3.2h)
     hunt: atkHunt,
     echo: atkEcho,
     stance: atkStance, crescent: atkCrescent,

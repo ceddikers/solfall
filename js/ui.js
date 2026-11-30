@@ -174,7 +174,7 @@
     else if (name === 'rest') G.toRest();
     else if (name === 'reroll') G.rerollBoons();
     else if (name === 'shrine') U.showShrine();
-    else if (/^shrine\d$/.test(name)) buy(Number(name.slice(6)));
+    else if (/^shrine\d+$/.test(name)) buy(Number(name.slice(6)));
     else if (/^cleanse\d$/.test(name)) cleanse(Number(name.slice(7)));
     else if (/^temper\d$/.test(name)) temper(Number(name.slice(6)));
     else if (/^merch\d$/.test(name)) merchBuy(Number(name.slice(5)));
@@ -268,11 +268,14 @@
     const M = G.meta;
     el.shrineLead.innerHTML = G.T('You hold <b style="color:var(--gold)">{0}</b> Sunshards. Every fight earns some, win or lose; what you buy here lasts.', M.shards);
     Array.from(el.shrineList.children).forEach((row, i) => {
-      const u = G.SHRINE[i], n = G.up(u.id), max = u.costs.length, cost = M.cost(u);
+      const u = G.SHRINE[i];
+      row.style.display = u ? '' : 'none';
+      if (!u) return;
+      const n = G.up(u.id), max = u.costs.length, cost = M.cost(u);
       row.querySelector('.uname').textContent = u.name;
       row.querySelector('.upips').innerHTML = u.costs.map((c, k) => '<i' + (k < n ? ' class="on"' : '') + '></i>').join('');
       row.querySelector('.udesc').textContent = n >= max ? u.text(n) : (n ? u.text(n) + '  \u2192  ' : '') + u.text(n + 1);
-      row.querySelector('.ucost').textContent = cost == null ? G.T('Complete') : cost + ' \u25c6';
+      row.querySelector('.ucost').textContent = cost == null ? (u.repeat ? G.T('Held') : G.T('Complete')) : cost + ' \u25c6';
       row.classList.toggle('max', cost == null);
       row.classList.toggle('poor', cost != null && M.shards < cost);
     });
@@ -537,6 +540,7 @@
       [G.T('Mend'), G.T('hold {0}', k('heal')), G.T('Stand still and hold: one Starlight becomes one health.')],
       [G.T('Dawnbreak'), G.T('{0} or middle click', k('ult')), h.how.ult + G.T(' Fills as you deal damage. Nothing can hurt you while it plays.')],
       ...(G.run.crownSet() ? [[G.T('Crown'), k('crown'), G.T('{0}: {1}', G.SETS[G.run.crownSet()].crown, G.SETS[G.run.crownSet()].crownDesc)]] : []),
+      ...(G.FORMS[G.run.hero] && G.formOpen(G.run.hero) ? [[G.T('Swap weapon'), k('swap'), G.T('Change to your other weapon where you stand. You keep your health, Starlight and Dawnbreak.')]] : []),
       [G.T('Flourish'), k('taunt'), G.T('A short salute that raises Flow and Dawnbreak, three times as much during a boss attack. Getting hit ends it.')],
       [G.T('Items'), k('item1') + ' ' + k('item2'), G.T('Use what you hold. Bought from the road merchant with Motes.')],
     ];
@@ -553,7 +557,7 @@
     U.show('practice', true);
   };
   // ---- Settings, Controls: choose a row, then press the key it should use
-  const ACTIONS = { left: G.T('Move left'), right: G.T('Move right'), up: G.T('Aim up'), down: G.T('Aim down, drop'), jump: G.T('Jump'), attack: G.T('Attack'), dash: G.T('Dash'), flare: G.T('Special'), heal: G.T('Mend, use'), ult: G.T('Dawnbreak'), crown: G.T('Crown'), taunt: G.T('Flourish'), item1: G.T('Item 1'), item2: G.T('Item 2'), item3: G.T('Item 3') };
+  const ACTIONS = { left: G.T('Move left'), right: G.T('Move right'), up: G.T('Aim up'), down: G.T('Aim down, drop'), jump: G.T('Jump'), attack: G.T('Attack'), dash: G.T('Dash'), flare: G.T('Special'), heal: G.T('Mend, use'), ult: G.T('Dawnbreak'), crown: G.T('Crown'), swap: G.T('Swap weapon'), taunt: G.T('Flourish'), moves: G.T('Moves list'), retry: G.T('Skip the road, try again'), item1: G.T('Item 1'), item2: G.T('Item 2'), item3: G.T('Item 3') };
   U.fillKeys = function () {
     Array.from(el.keyList.children).forEach((row) => {
       const a = (row.dataset.act || '').slice(4);
@@ -632,7 +636,8 @@
     const held = G.run.held(), relic = G.relicDef(G.run.relic);
     el.resetItem.textContent = G.T('Reset progress');
     const omens = G.run.omens.map((id) => '<p><b>' + G.T('Omen: {0}', G.omenDef(id).name) + '</b> ' + G.omenDef(id).desc + '</p>').join('')
-      + (G.twist() && G.state === 'fight' && TWIST[G.boss.id] ? '<p><b>' + (G.ascLevel() >= 3 ? G.T('Ascension: its own way') : G.T('Roused')) + '</b> ' + TWIST[G.boss.id] + '</p>' : ''); // (v3.0c)
+      + (G.twist() && G.state === 'fight' && TWIST[G.boss.id] ? '<p><b>' + (G.ascLevel() >= 3 ? G.T('Ascension: its own way') : G.T('Roused')) + '</b> ' + TWIST[G.boss.id] + '</p>' : '') // (v3.0c)
+      + (G.state === 'fight' && G.aspects.current() ? '<p><b>' + esc(G.aspects.current().name) + '</b> ' + esc(G.aspects.current().desc) + '</p>' : ''); // (v3.2f)
     el.pauseBoons.innerHTML = (held.length || relic || omens)
       ? '<h3>' + G.T('{0}’s run · {1}', G.hero().name, G.diff().name) + '</h3>' + omens
         + (relic ? '<p><b>' + esc(G.relics.title(relic.id)) + '</b> ' + G.relics.html(relic.id, { next: true }) + '</p>' : '')
@@ -1022,6 +1027,8 @@
     }
     return '';
   };
+  // (v3.2f) the number a boon changes, now and after
+  U.deltaNote = function (b) { const d = G.boonDelta(b); return d ? '<span class="setcrown delta">' + esc(d) + '</span>' : ''; };
   U.pairNote = function (b) {
     if (b.pair) return '';
     const notes = [];
@@ -1170,7 +1177,7 @@
       c.className = 'item card t-' + b.tag.toLowerCase();
       c.querySelector('.ctag').textContent = b.pair ? G.T('Pair · {0}', b.of.map((id) => G.boonDef(id).name).join(' + ')) : U.boonTag(b);
       c.querySelector('.cname').textContent = b.name;
-      c.querySelector('.cdesc').innerHTML = esc(b.desc) + (own ? G.T(' You hold {0}.', own) : '') + U.pairNote(b) + U.setNote(b);
+      c.querySelector('.cdesc').innerHTML = esc(b.desc) + (own ? G.T(' You hold {0}.', own) : '') + U.deltaNote(b) + U.pairNote(b) + U.setNote(b);
     });
     el.rerollItem.style.display = G.run.rerolls > 0 && offer.length ? '' : 'none';
     el.rerollItem.textContent = G.T('Redraw boons ({0} left)', G.run.rerolls);

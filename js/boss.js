@@ -404,6 +404,8 @@
     const c = B.core;
     c.ctrl = false; c.charge = 0; c.pulse = 0; c.spinHint = 0; c.hurt = false; c.embedded = false; c.jit = 0; c.swellT = 0; c.hurtDmg = 0;
     for (const h of B.hands) { h.ctrl = false; h.hurt = false; h.stuck = false; h.hot = 0; }
+    c.gaze = null; if (c.lid) { c.lid = false; if (!B.dying) c.open = 1; } // (v3.2g: a move cut short that had turned or shut the eye)
+    if (G.player.grabbed && G.player.grabbed.src === 'seize') G.player.grabbed = null; // (the Seize's hold)
     B.shardsOut = false; B.shardSpin = 0.9; B.haloR = 0; B.haloHurt = false;
     G.wind = 0; G.bounds = null;
     // the corrupted attacks' pieces: a chain still showing is let go and fades (see drawChain);
@@ -650,6 +652,17 @@
     c.ctrl = true; c.open = 0.1;
     B.shardsOut = true;
     while (G.finish.busy || G.player.ulting) yield; // the hero's finishing blow (or Dawnbreak) first
+    // (v3.2f) killed by the hero's own kill: it lies in pieces where it was left (kills.js)
+    if (G.finish.taken) {
+      G.audio.play('bossDie');
+      yield* wait(0.5);
+      G.fx.flash(G.PAL[4].hot, 0.55, 1.6); G.arena.setPhase(4, 2.6);
+      B.dead = true; B.rays.length = 0; B.hasShards = false; c.jit = 0;
+      G.audio.play('victory');
+      yield* wait(2.0);
+      G.onBossDead();
+      return;
+    }
     G.fx.slow(0.12, 1.3); G.fx.shake(22);
     if (!G.finish.played) { G.fx.flash(G.COL.white, 0.8, 0.7); G.fx.stop(0.2); G.fx.impact(c.x, c.y, 0.1); }
     G.audio.play('bossDie');
@@ -695,7 +708,7 @@
       tween(R, { y: HOME_Y[1] + 128 }, 2.0, E.outBack)
     );
     G.audio.play('roar'); G.audio.play('card');
-    G.ui.card('', G.T('THE ECLIPSED WARDEN'), G.run.trial > 1 ? G.T('Trial {0} \u00b7 it remembers you', G.roman(G.run.trial)) : G.T('Keeper of the dimmed sun'));
+    G.ui.card('', G.T('THE ECLIPSED WARDEN'), G.aspects.sub(G.run.trial > 1 ? G.T('Trial {0} \u00b7 it remembers you', G.roman(G.run.trial)) : G.T('Keeper of the dimmed sun')));
     G.fx.shake(12);
     G.fx.ring(c.x, c.y, { r0: c.r, r1: 700, life: 0.9, color: G.pal().boss, width: 12, alpha: 0.7 });
     c.charge = 1;
@@ -709,9 +722,9 @@
     // the Flare and the Sunspot (v2.0a) are the core's alone, so they are there in every phase
     // and the Spears, the Charge and the Orbit (v2.1a), the core's alone too. (The Corona is not in a bag:
     // it is the answer to a hero riding over its head, see think)
-    1: ['slam', 'sweep', 'clap', 'lance', 'rain', 'flick', 'crossfire', 'sunburst', 'flare', 'sunspot', 'spears', 'charge', 'orbit'],
-    2: ['slam2', 'sweep2', 'clap', 'lance3', 'rain', 'pulse', 'comb', 'rocket', 'tide', 'fan', 'cage', 'duet', 'crossfire', 'flick', 'sunburst', 'flare', 'sunspot', 'spears', 'charge', 'orbit'],
-    3: ['dive', 'storm', 'wheel', 'singularity', 'rain', 'pulse', 'fan', 'halo', 'dive', 'flare', 'sunspot', 'spears', 'charge', 'orbit'],
+    1: ['slam', 'sweep', 'clap', 'lance', 'rain', 'flick', 'crossfire', 'sunburst', 'flare', 'sunspot', 'spears', 'charge', 'orbit', 'knock'],
+    2: ['slam2', 'sweep2', 'clap', 'lance3', 'rain', 'pulse', 'comb', 'rocket', 'tide', 'fan', 'cage', 'duet', 'crossfire', 'flick', 'sunburst', 'flare', 'sunspot', 'spears', 'charge', 'orbit', 'vice'],
+    3: ['dive', 'storm', 'wheel', 'singularity', 'rain', 'pulse', 'fan', 'halo', 'dive', 'flare', 'sunspot', 'spears', 'charge', 'orbit', 'lidfall'],
   };
   B.bags = BAGS; // (read by tools/motion-check.js)
   // How many whole hands an attack needs. Attacks that need more than are left are skipped.
@@ -720,13 +733,14 @@
     flick: 1, crossfire: 2, cage: 2, swat: 1, duet: 1, duetSlam: 1, duetSweep: 1,
     // the corrupted two need none: with no hand left (phase III, or both broken) the shards do the hands' part
     afterhands: 0, pendulum: 0,
+    boomerang: 1, seize: 1, knock: 1, vice: 2, // (v3.2g)
   };
   // A corrupted Warden's own two (corrupt.js): the Afterhands in every phase, the Pendulum from phase II.
   B.corruptBags = { 1: ['afterhands'], 2: ['afterhands', 'pendulum'], 3: ['afterhands', 'pendulum'] };
   const canUse = (name) => (NEEDS[name] || 0) <= usableHands().length;
 
   function refillBag() {
-    const src = BAGS[B.phase].concat(G.corrupt.extra(B, B.phase)); // (a corrupted Warden's own two, corrupt.js)
+    const src = G.aspects.bag(B, BAGS[B.phase]).concat(G.corrupt.extra(B, B.phase)); // (its aspect's swaps, aspects.js; a corrupted Warden's own two, corrupt.js)
     for (let tries = 0; tries < 8; tries++) {
       B.bag = G.shuffle(src.slice());
       let ok = B.bag[B.bag.length - 1] !== B.lastAtk;
@@ -740,6 +754,8 @@
       B.forceNext = '';
       if (canUse(f)) { B.lastAtk = f; return f; }
     }
+    const ao = G.aspects.opener(B, canUse); // (v3.2q) an aspect's own move, once, early (aspects.js)
+    if (ao) { B.lastAtk = ao; return ao; }
     // resting on a platform for too long gets it knocked down
     if (B.phase === 2 && B.campT > 2.4 && B.lastAtk !== 'swat' && canUse('swat') && G.arena.platforms.length && G.arena.platforms.every((p) => p.rise >= 1)) {
       B.campT = 0; B.lastAtk = 'swat';
@@ -3273,6 +3289,355 @@
     yield* coreHome(0.6);
   }
 
+  // ------------------------------------------------------------------ seven more (v3.2g)
+  // Two for each aspect (aspects.js: they are only met in that aspect) and one for each phase. Asked: "research
+  // boss moves from games like hollow knight, metroid, dark souls ... with, of course, tells so players can learn".
+  const grabs = (box) => { const P = G.player; return !P.dead && !P.hidden && !P.ulting && P.inv <= 0 && !(P.iframes > 0) && G.canHurt() && !P.finishing && G.rectsOverlap(P.box(), box); };
+
+  // Stormcell (the Storm Eye's): the eye squeezes nearly shut, tightening round its slit, and lets out a slow
+  // cell of light that drifts after you. It swells and sends out a ring on each beat, three in the first phase
+  // and four after. Dash through each ring, or cut the cell down and it ends there.
+  function* atkStormcell() {
+    const c = B.core, T = G.diff().tele, P = G.player;
+    c.ctrl = true; c.lid = true;
+    G.audio.play('mStormcellTell', { dur: 0.8 * T });
+    yield* during(0.8 * T, (k) => {
+      c.open = G.lerp(1, 0.14, E.outCubic(Math.min(1, k / 0.5))); c.blinkT = 2;
+      c.pt.g = -0.09 * E.inOutQuad(k); c.pt.sh = k > 0.6 ? 2 * (k - 0.6) / 0.4 : 0;
+    });
+    const a = Math.atan2(P.y - 22 - c.y, P.x - c.x);
+    c.open = 1; c.pv.g += 2.4; c.pv.x -= Math.cos(a) * 260; c.pv.y -= Math.sin(a) * 260;
+    for (const h of usableHands()) if (!h.ctrl) { h.pv.x += h.side * 240; h.pv.c -= 4; }
+    G.audio.play('mStormcellGo'); G.fx.shake(6);
+    const rings = B.phase === 1 ? 3 : 4, beat = gentle() ? 1.1 : 0.95;
+    let next = 0.75, sent = 0;
+    H.orb(c.x + Math.cos(a) * c.r, c.y + Math.sin(a) * c.r, Math.cos(a) * 170, Math.sin(a) * 170, {
+      r: 24, life: 0.75 + (rings - 1) * beat + 0.35,
+      steer(o, dt) {
+        const ta = Math.atan2(P.y - 70 - o.y, P.x - o.x), sp = 115;
+        o.vx = G.damp(o.vx, Math.cos(ta) * sp, 1.8, dt); o.vy = G.damp(o.vy, Math.sin(ta) * sp, 1.8, dt);
+        if (o.y > FLOOR - 80) { o.y = FLOOR - 80; o.vy = Math.min(0, o.vy); } // (it hangs over the floor: it never lands)
+        // it swells before each ring: that is the beat to dash on
+        const lead = next - o.t;
+        o.r = 24 + (sent < rings && lead < 0.32 ? 9 * (1 - Math.max(0, lead) / 0.32) : 0);
+        if (sent < rings && o.t >= next) {
+          sent++; next += beat;
+          H.ring({ x: o.x, y: o.y, r: o.r, speed: gentle() ? 380 : 440, thick: 22, maxR: 560 });
+          G.audio.play('mStormcellRing'); G.fx.shake(4);
+          G.fx.ring(o.x, o.y, { r0: 10, r1: 70, life: 0.22, color: G.pal().hot, width: 4 });
+        }
+      },
+    });
+    yield* wait(0.75 + beat * 0.6);
+  }
+
+  // Skyfall (the Storm Eye's): the eye lifts and rolls up to the sky, its lid fluttering, and bolts come down in
+  // a row that walks the whole floor from the far wall toward you. There is no outrunning it. One bolt in the
+  // row is missing, a different one each time: its mark never shows, and you can stand there. Or dash back
+  // through the row, onto ground a bolt has already struck. The last bolt comes late.
+  function* atkSkyfall() {
+    const c = B.core, T = G.diff().tele, P = G.player;
+    c.ctrl = true; c.lid = true;
+    G.audio.play('mSkyfallTell', { dur: 0.7 * T });
+    const dir = P.x < 640 ? -1 : 1, w = 112, step = 124, x0 = dir < 0 ? WR - 70 : WL + 70;
+    const n = Math.ceil((WR - WL - 100) / step), gap = (hard() ? 0.14 : 0.17), first = 0.72 * T;
+    // one bolt in the row never comes: its mark is missing, and that is a place to stand. Where it is changes
+    // every time; never one of the first two or the last two.
+    const skip = 2 + Math.floor(G.rng() * Math.max(1, n - 4));
+    // (a quiet tell, v3.2p: rolled up to the sky, the eye is not looking straight up. It is turned a little
+    // toward the place the missing bolt will be.)
+    c.gaze = [G.clamp((x0 + dir * skip * step - c.x) / 420, -1, 1) * 0.9, -1.5];
+    yield* during(0.7 * T, (k, dt, e) => {
+      c.pt.y = -24 * E.outCubic(k); c.pt.s = 0.06 * E.outCubic(k);
+      c.open = 0.62 + 0.38 * Math.cos(e * 30); c.blinkT = 2;
+    });
+    c.open = 1;
+    // (each bolt's mark shows a little before it: the marks walk the floor ahead of the bolts)
+    const lead = 0.6 * T, at = (i) => first + i * gap + (i === n - 1 ? 0.42 : 0);
+    let made = 0;
+    yield* during(at(n - 1) + 0.2, (k, dt, e) => {
+      c.pt.y = -24; c.pt.s = 0.05; c.pt.sh = 0.8;
+      while (made < n && e >= at(made) - lead) {
+        if (made === skip) { made++; continue; }
+        H.zone({ x: x0 + dir * made * step - w / 2, y: -80, w, h: FLOOR + 80, tele: at(made) - e, active: 0.15, fade: 0.18, style: 'column', onFire() { G.audio.play('mSkyfallGo'); G.fx.shake(4); c.pv.y += 90; c.pv.g += 0.5; } });
+        made++;
+      }
+    });
+    c.gaze = null;
+    yield* wait(0.45);
+  }
+
+  // Boomerang (the Iron Hands'): a hand lies flat as a blade by its wall, draws back and turns edge-on, and is
+  // thrown skimming along the floor. Jump it. Watch it at the far wall. If it climbs the wall in a turn it
+  // comes home high, over your head: stay low, and do not double jump. If it slaps down flat at the foot of
+  // the wall and skids, it comes home along the floor: jump it again. It lies spent where it lands.
+  function* atkBoomerang() {
+    const T = G.diff().tele, h = G.rpick(usableHands());
+    if (!h) return;
+    h.ctrl = true; h.stuck = false;
+    const fromX = h.side > 0 ? WR - 84 : WL + 84, toX = h.side > 0 ? WL + 96 : WR - 96, dir = G.sign(toX - fromX);
+    const yLow = FLOOR - 50, yHigh = FLOOR - 252, flat = -h.side * Math.PI / 2; // (home high: over a hero on the floor, on a ledge, or in a single jump)
+    yield* tween(h, { x: fromX, y: yLow, curl: 0.02, rot: flat }, 0.5);
+    G.audio.play('mBoomerangTell', { dur: 0.78 * T }); h.hot = 1;
+    // (a quiet tell, v3.2p: how it will come home is settled before it is thrown, and the wind-up shows it. Going
+    // to climb the far wall, it is cocked with its leading edge tipped up; going to skid and come back along the
+    // floor, its edge is tipped down and its fingers are curled under. The wall says the same thing later, loudly.)
+    const lowBack = chance(0.5, 'low');
+    yield* during(0.78 * T, (k) => {
+      const q = E.inOutQuad(Math.min(1, k / 0.6));
+      h.x = fromX - dir * 34 * q; h.y = yLow - 16 * q;
+      h.pt.c = (lowBack ? 0.12 : -0.28) * q; h.pt.r = (lowBack ? dir * 0.34 : -dir * 0.5) * q; h.pt.s = 0.07 * q; h.pt.sh = k > 0.62 ? 2.6 * (k - 0.62) / 0.38 : 0;
+    });
+    G.audio.play('mBoomerangGo'); h.hurtDmg = 1; h.pv.r += dir * 9;
+    const trail = () => {
+      G.fx.shake(1.6);
+      G.fx.burst(h.x - dir * 40, h.y + G.rand(-30, 30), { n: 1, color: G.pal().boss, speed: [40, 220], angle: dir > 0 ? Math.PI : 0, spread: 0.7, life: [0.2, 0.45], size: [3, 6] });
+    };
+    const x0 = h.x, outT = hard() ? 0.62 : gentle() ? 0.82 : 0.72;
+    yield* during(outT, (k, dt, e) => {
+      h.hurt = e > 0.2; // (a longer beat of grace than the Sweep's: it starts slower too)
+      h.x = G.lerp(x0, toX, E.inQuad(k) * 0.25 + k * 0.75); h.y = G.lerp(yLow - 16, yLow, Math.min(1, k * 5));
+      h.pt.c = -0.3; h.pt.r = Math.sin(e * 34) * 0.32; h.pt.s = 0.06;
+      trail();
+    });
+    // the far wall. It does one of two things there (v3.2n: it always came home high, so the floor was always
+    // safe): it climbs the wall in a turn and comes home high; or it slaps flat against the foot of the wall,
+    // skids, and comes home along the floor again.
+    G.fx.dust(h.x + dir * 40, FLOOR, lowBack ? 6 : 3, { dir: -dir, speed: [40, 200], size: [6, 10], up: lowBack ? 20 : 60 });
+    G.audio.play(lowBack ? 'boom' : 'whoosh');
+    if (lowBack) {
+      G.fx.shake(5); h.pv.s -= 2;
+      yield* during(0.36, (k, dt, q) => {
+        h.hurt = false;
+        h.x = toX + dir * 26 * Math.sin(Math.PI * Math.min(1, k * 1.4)); h.y = yLow - 12 * Math.sin(Math.PI * k);
+        h.pt.c = 0.3 * Math.sin(Math.PI * k); h.pt.s = -0.07 * Math.sin(Math.PI * k); h.kx = Math.sin(q * 40) * 2 * k;
+      });
+    } else {
+      yield* during(0.3, (k) => {
+        h.hurt = false;
+        h.x = toX + dir * 18 * Math.sin(Math.PI * k); h.y = G.lerp(yLow, yHigh, E.inOutQuad(k));
+        h.rot = flat + dir * Math.PI * E.inOutQuad(k) * 2; h.pt.c = -0.3;
+      });
+    }
+    h.rot = flat; G.audio.play('mBoomerangGo');
+    const backT = (hard() ? 0.56 : 0.64) * (lowBack ? 1.12 : 1), yBack = lowBack ? yLow : yHigh;
+    yield* during(backT, (k, dt, e) => {
+      h.hurt = e > (lowBack ? 0.2 : 0.07);
+      h.x = G.lerp(toX, fromX, k); h.y = yBack + (lowBack ? 0 : 10 * Math.sin(Math.PI * k));
+      h.pt.c = -0.3; h.pt.r = Math.sin(e * 34) * 0.32; h.pt.s = 0.06;
+      trail();
+    });
+    h.hurt = false; h.hot = 0;
+    // home: it drops out of the air, spent, and lies there
+    yield* tween(h, { y: FLOOR - 58, curl: 0.25 }, 0.16, E.inQuad);
+    h.pv.s -= 2.2; h.pv.c -= 2; G.audio.play('mBoomerangHit'); G.fx.shake(7);
+    G.fx.dust(h.x, FLOOR, 5, { speed: [40, 220], size: [6, 11], up: 40 });
+    h.stuck = true;
+    yield* during(1.15, (k, dt, q) => { h.pt.s = -0.04 * Math.sin(Math.PI * k); h.kx = Math.sin(q * 27) * 1.2 * k; });
+    h.stuck = false;
+  }
+
+  // Seize (the Iron Hands'): a hand comes over you wide open, every finger spread and shaking; then it goes
+  // still, and snatches. Do not stand under the stillness: walk out from under it, or dash as it closes. Caught,
+  // you are lifted, squeezed and thrown. A hand that closes on nothing is stuck shut in the floor for a long while.
+  function* atkSeize() {
+    const T = G.diff().tele, P = G.player, h = nearHand();
+    if (!h) return;
+    h.ctrl = true; h.stuck = false;
+    G.audio.play('mSeizeTell', { dur: 1.0 * T });
+    const um = H.add({ kind: 'mark', x: h.x, w: 110, update() { this.x = h.x; if (!h.ctrl || h.stuck || this.t > 1.5 * T) this.dead = true; } }); // (not drawn: for the tools' scripted hero)
+    const trackT = 0.72 * T;
+    let e = 0;
+    // (open, palm down: the one hand it has with every finger splayed back past flat)
+    while (e < trackT) {
+      const dt = yield;
+      e += dt;
+      const k = e / trackT, g = E.outCubic(Math.min(1, k / 0.4));
+      h.x = G.damp(h.x, G.clamp(P.x + P.vx * 0.1, WL + 80, WR - 80), 6.5, dt); h.y = G.damp(h.y, FLOOR - 250, 7, dt);
+      h.curl = G.damp(h.curl, 0, 12, dt); h.rot = G.damp(h.rot, Math.PI, 9, dt); // (turned over: fingers down, a claw)
+      h.pt.c = -0.3 * g; h.pt.g = 0.06 * g; h.pt.sh = 2.4 * g; h.pt.y = 6 * Math.sin(e * 9);
+    }
+    // the stillness: it stops shaking, lifts a hand's breadth, and waits
+    h.hot = 1;
+    const y0 = h.y;
+    yield* during(0.36 * T, (k) => { h.y = y0 - 22 * E.outCubic(k); h.pt.c = -0.3; h.pt.g = 0.07; h.pt.s = 0.05 * k; });
+    // the snatch
+    G.audio.play('mSeizeGo');
+    yield* par(tween(h, { y: FLOOR - 70, curl: 1 }, 0.1, E.inQuad), during(0.1, () => { h.pt.s = 0.08; }));
+    const caught = grabs({ cx: h.x, cy: FLOOR - 52, hw: 48, hh: 58 });
+    h.hot = 0;
+    if (caught) {
+      G.audio.play('mSeizeHit'); G.fx.stop(0.08); G.fx.shake(9);
+      const g = P.grabbed = { x: h.x, y: h.y + 26, src: 'seize' };
+      yield* during(0.4, (k) => { h.y = G.lerp(FLOOR - 70, FLOOR - 240, E.outCubic(k)); g.y = h.y + 26; g.x = h.x; });
+      for (let i = 0; i < 2; i++) {
+        h.pv.g -= 1.8; h.pv.c += 3; G.audio.play('mSeizeHit'); G.fx.shake(6);
+        yield* during(0.24, (k) => { h.pt.g = -0.06 * Math.sin(Math.PI * k); h.pt.sh = 2; g.y = h.y + 26; });
+      }
+      // thrown at the farther wall
+      const dir = h.x - WL > WR - h.x ? -1 : 1;
+      yield* during(0.14, (k) => { h.pt.r = -dir * 0.5 * k; g.x = h.x - dir * 18 * k; });
+      if (P.grabbed === g) {
+        P.grabbed = null; P.inv = 0; P.iframes = 0;
+        P.tryHit(1, h.x - dir * 40, h);
+        P.vx = dir * 980; P.vy = -260; P.onGround = false; P.stun = Math.max(P.stun || 0, 0.25);
+      }
+      h.pv.r += dir * 8; h.curl = 0.1; G.audio.play('mSeizeGo'); G.fx.shake(10);
+      yield* wait(0.4);
+      yield* tween(h, { rot: 0 }, 0.3, E.inOutQuad);
+      return;
+    }
+    // closed on nothing: knuckles in the floor
+    h.pv.s -= 2.4; h.pv.c += 2;
+    G.audio.play('mSeizeHit'); G.fx.shake(12);
+    G.fx.thud(h.x, FLOOR, 1.2, { col: G.pal().boss });
+    G.fx.dust(h.x, FLOOR, 6, { speed: [60, 300], size: [6, 12], up: 50 });
+    h.stuck = true;
+    const sy = h.y;
+    yield* during(hard() ? 1.5 : 1.85, (k, dt, q) => {
+      h.kx = Math.sin(q * 31) * (0.6 + 2.2 * k * k); h.rot = Math.PI + Math.sin(q * 6.5) * 0.05 * k;
+      if (k < 0.85) h.pt.s = -0.05 * E.inQuad(k / 0.85);
+      else { h.y = G.lerp(sy, sy - 22, E.outQuad((k - 0.85) / 0.15)); h.pt.s = 0.05; }
+    });
+    h.stuck = false;
+    yield* tween(h, { rot: 0, y: sy - 90, curl: 0.2 }, 0.34, E.inOutQuad);
+  }
+
+  // Knock: a fist hangs over you, low, and raps the floor twice, quickly; a low ripple runs out both ways each
+  // time. Then it draws up high and holds there, far longer than the first two took, before the third. Step out
+  // from under it and jump each ripple; the third lands for two, its wave is taller, and the hand is stuck after.
+  function* atkKnock() {
+    const T = G.diff().tele, P = G.player, h = nearHand();
+    if (!h) return;
+    h.ctrl = true; h.stuck = false;
+    H.add({ kind: 'mark', x: h.x, w: 124, update() { this.x = h.x; if (!h.ctrl || h.stuck) this.dead = true; } }); // (not drawn: for the tools' scripted hero)
+    G.audio.play('mKnockTell', { dur: 0.62 * T });
+    const trackT = 0.62 * T, yHang = FLOOR - 176;
+    let e = 0;
+    while (e < trackT) {
+      const dt = yield;
+      e += dt;
+      const k = e / trackT;
+      h.x = G.damp(h.x, G.clamp(P.x + P.vx * 0.12, WL + 80, WR - 80), 7.5, dt); h.y = G.damp(h.y, yHang, 8, dt);
+      h.curl = G.damp(h.curl, 1, 12, dt); h.rot = G.damp(h.rot, 0, 12, dt);
+      // (knuckles turned down and forward, the wrist cocked: a hand about to knock on a door)
+      h.pt.r = h.side * 0.26 * E.outCubic(Math.min(1, k / 0.4)); h.pt.sh = k > 0.6 ? 1.6 : 0;
+    }
+    h.hot = 1;
+    const rap = function* (big, first) {
+      const lift = big ? 150 : 34, upT = (big ? 0.34 : first ? 0.3 : 0.15) * T, y0 = h.y; // (the first rap gives a walking hero the time a Slam does)
+      yield* during(upT, (k) => { h.y = y0 - lift * E.outCubic(k); h.pt.r = h.side * (0.26 + (big ? 0.2 : 0.1) * k); h.pt.s = 0.04 * k; });
+      if (big) {
+        // the long hold: it hangs, opens once and closes again, one finger after another
+        yield* during(0.56 * T, (k) => { h.y = y0 - lift - 8 * Math.sin(Math.PI * k); h.curl = 1 - 0.34 * Math.sin(Math.PI * Math.min(1, k * 1.5)); h.pt.r = h.side * 0.46 * (1 - k * k); h.pt.g = 0.07 * k; h.pt.sh = 1.5 + 2 * k; });
+        h.curl = 1;
+      }
+      h.hurt = true; h.hurtDmg = big ? 2 : 1;
+      yield* par(tween(h, { y: FLOOR - 64 }, big ? 0.085 : 0.07, E.inQuad), during(big ? 0.085 : 0.07, () => { h.pt.s = 0.07; }));
+      h.pv.s -= big ? 2.6 : 1.6; h.pv.y -= big ? 70 : 150; h.pv.c -= 1.2;
+      if (big) impactFx(h.x, true);
+      else {
+        G.audio.play('mKnockHit'); G.fx.shake(8);
+        G.fx.thud(h.x, FLOOR, 0.8, { col: G.pal().boss });
+        G.fx.dust(h.x, FLOOR, 3, { speed: [40, 200], size: [5, 9], up: 30 });
+      }
+      for (const d of [-1, 1]) H.shockwave(h.x + d * 56, d, big ? 520 : 400, big ? 54 : 32);
+      yield* wait(0.06);
+      h.hurt = false;
+    };
+    yield* rap(false, true);
+    yield* tween(h, { y: yHang + 6 }, 0.13, E.outQuad);
+    yield* rap(false);
+    yield* tween(h, { y: yHang }, 0.14, E.outQuad);
+    yield* rap(true);
+    h.hot = 0; h.stuck = true;
+    yield* during(1.3, (k, dt, q) => { h.kx = Math.sin(q * 31) * (0.5 + 2 * k * k); if (k < 0.85) h.pt.s = -0.05 * E.inQuad(k / 0.85); });
+    h.stuck = false;
+  }
+
+  // Vice: both hands lie down against the walls and come in along the floor together, slower than a Sweep, to
+  // shut on the place you stood; the eye hangs over that place, narrowing, and fires straight down as they meet.
+  // Jump over either hand to be outside them before then. They are stuck together for a while after.
+  function* atkVice() {
+    const [L, R] = B.hands, c = B.core, T = G.diff().tele, P = G.player;
+    const hurt0 = G.feats.hurts();
+    L.ctrl = R.ctrl = c.ctrl = true; c.lid = true;
+    yield* par(
+      tween(L, { x: WL + 70, y: FLOOR - 58, curl: 0.3, rot: Math.PI / 2 }, 0.5),
+      tween(R, { x: WR - 70, y: FLOOR - 58, curl: 0.3, rot: -Math.PI / 2 }, 0.5)
+    );
+    for (const h of [L, R]) { h.pv.s -= 1.6; G.fx.dust(h.x, FLOOR, 3, { speed: [20, 120], size: [6, 10], up: 30 }); }
+    const cx = G.clamp(P.x, WL + 330, WR - 330), half = 172;
+    G.audio.play('mViceTell', { dur: 0.8 * T });
+    L.hot = R.hot = 1; c.charge = 1;
+    const cx0 = c.x, cy0 = c.y;
+    yield* during(0.8 * T, (k) => {
+      const q = E.inOutQuad(Math.min(1, k / 0.55));
+      for (const h of [L, R]) { h.pt.c = 0.38 * q; h.pt.r = h.side * 0.22 * q; h.pt.s = -0.06 * q; h.pt.sh = k > 0.65 ? 2.6 * (k - 0.65) / 0.35 : 0; }
+      c.x = G.lerp(cx0, cx, E.inOutCubic(k)); c.y = G.lerp(cy0, 190, E.inOutCubic(k));
+      c.open = G.lerp(1, 0.5, q); c.blinkT = 2;
+    });
+    const closeT = hard() ? 1.05 : gentle() ? 1.4 : 1.22;
+    H.zone({ x: cx - 96, y: 190, w: 192, h: FLOOR - 190, tele: closeT, active: 0.3, fade: 0.2, style: 'column', onFire() { G.audio.play('mViceHit'); G.fx.shake(10); c.pv.y -= 260; c.pv.g += 1.6; } });
+    G.audio.play('mViceGo');
+    const lx = L.x, rx = R.x;
+    yield* during(closeT, (k, dt, e) => {
+      const q = E.inQuad(k) * 0.55 + k * 0.45;
+      L.x = G.lerp(lx, cx - half, q); R.x = G.lerp(rx, cx + half, q);
+      for (const h of [L, R]) {
+        h.hurt = e > 0.22; h.hurtDmg = 1; h.pt.c = -0.2;
+        if (Math.random() < dt * 40) G.fx.burst(h.x + h.side * 50, FLOOR - 4, { n: 1, color: '190,190,210', speed: [40, 200], angle: -Math.PI / 2, spread: 2, life: [0.3, 0.6], size: [4, 8] });
+      }
+      c.open = 0.5 - 0.3 * k; c.pt.g = -0.06 * k; c.pt.sh = k > 0.7 ? 1.6 : 0; c.blinkT = 2;
+      G.fx.shake(1.8);
+    });
+    for (const h of [L, R]) { h.hurt = false; h.hot = 0; h.pv.x += h.side * 300; h.pv.s += 1.6; h.stuck = true; }
+    if (Math.abs(P.x - cx) > half) G.feats.clean('vice', hurt0); // (the feat: outside it as it shut, and not touched)
+    c.open = 1; c.charge = 0;
+    G.audio.play('mViceHit'); G.fx.shake(12);
+    yield* wait(0.5);
+    yield* par(tween(c, { y: HOME_Y[B.phase] }, 0.7, E.outCubic), wait(hard() ? 0.9 : 1.2));
+    L.stuck = R.stuck = false;
+  }
+
+  // Lidfall: the eye shuts, and the light goes with it. Blind, it rises and comes down three times, each on
+  // where you stood when it rose, not where you are, and each rise shorter than the last. Never stop under it.
+  // On the third it opens where it lies and a ring bursts out of it: dash through, then strike while it is stuck.
+  function* atkLidfall() {
+    const c = B.core, T = G.diff().tele, P = G.player;
+    c.ctrl = true; c.lid = true;
+    G.audio.play('mLidfallTell', { dur: 0.5 * T });
+    const dark = () => { c.open = Math.min(c.open, 0.05); c.blinkT = 2; if (G.fx.dimA < 0.34) { G.fx.dimA = 0.34; G.fx.dimDecay = 0.5; } };
+    yield* during(0.5 * T, (k) => { c.open = G.lerp(1, 0.04, E.inQuad(k)); c.pt.g = -0.05 * k; c.blinkT = 2; if (k > 0.5) dark(); });
+    const tele = [0.64, 0.47, 0.35], up = [0.42, 0.3, 0.24];
+    for (let i = 0; i < 3; i++) {
+      yield* par(tween(c, { y: -190 }, up[i], E.inBack), during(up[i], dark));
+      c.x = G.clamp(P.x, 150, 1130);
+      const m = columnMark(c.x, 236), tt = tele[i] * T;
+      yield* during(tt, (k) => { dark(); m.k = k; if (k > 0.6) m.locked = true; });
+      c.hurt = true;
+      yield* par(tween(c, { y: FLOOR - c.r + 16 }, 0.15, E.inQuad), during(0.15, () => { c.pt.s = 0.07; dark(); }));
+      m.dead = true;
+      c.pv.s -= 3; c.pv.g += 0.6;
+      impactFx(c.x, i === 2);
+      crushCore(2);
+      for (const d of [-1, 1]) H.shockwave(c.x + d * 90, d, i === 2 ? 600 : 470, i === 2 ? 54 : 40);
+      yield* during(0.09, dark);
+      c.hurt = false;
+      if (i < 2) yield* during(0.1, dark);
+    }
+    // it opens where it lies
+    c.embedded = true;
+    yield* during(0.3, (k) => { c.open = G.lerp(0.04, 1, E.outCubic(k)); c.pt.g = 0.08 * Math.sin(Math.PI * k); c.blinkT = 2; });
+    c.open = 1; c.pv.g += 2.4;
+    H.ring({ x: c.x, y: c.y, r: c.r, speed: gentle() ? 440 : 530, thick: 26, maxR: 1000 });
+    G.audio.play('mLidfallRing'); G.fx.shake(10); G.fx.flash(G.pal().hot, 0.18, 0.2);
+    yield* during(hard() ? 1.25 : 1.6, (k) => { c.open = 0.3; c.pt.s = -0.05 * E.inQuad(k); c.pt.sh = k > 0.75 ? 1.6 : 0; c.blinkT = 2; });
+    c.embedded = false; c.open = 1;
+    c.pv.s += 1.6;
+    yield* tween(c, { y: HOME_Y[3] }, 0.7, E.outCubic);
+  }
+
   const ATTACKS = B.ATTACKS = {
     reckoning, sunburst: atkSunburst,
     slam: atkSlam, sweep: atkSweep, clap: atkClap, lance: atkLance, rain: atkRain,
@@ -3285,6 +3650,7 @@
     afterhands: atkAfterhands, pendulum: atkPendulum,
     flare: atkFlare, sunspot: atkSunspot,
     corona: atkCorona, spears: atkSpears, charge: atkCharge, orbit: atkOrbit,
+    stormcell: atkStormcell, skyfall: atkSkyfall, boomerang: atkBoomerang, seize: atkSeize, knock: atkKnock, vice: atkVice, lidfall: atkLidfall,
   };
 
   // ------------------------------------------------------------------ update
@@ -3370,7 +3736,7 @@
 
     // the eye follows the player
     const dx = P.x - c.x, dy = P.y - 22 - c.y, d = Math.hypot(dx, dy) || 1;
-    c.lx = G.damp(c.lx, dx / d, 8, dt); c.ly = G.damp(c.ly, dy / d, 8, dt);
+    c.lx = G.damp(c.lx, c.gaze ? c.gaze[0] : dx / d, 8, dt); c.ly = G.damp(c.ly, c.gaze ? c.gaze[1] : dy / d, 8, dt); // (c.gaze: a move turns the eye somewhere of its own, v3.2g)
 
     // how long the player has been resting on a platform (see the swat attack)
     B.airT = G.clamp(B.airT + (!P.onGround && P.y < FLOOR - 110 && !P.dead ? dt : -dt * 0.7), 0, 4);

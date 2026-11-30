@@ -27,9 +27,9 @@
     answer: 'sever',
     gaps: [0, 1.0, 0.8, 0.6],
     bags: {
-      1: ['cleave', 'overhead', 'charge', 'grip', 'graves', 'hurl', 'sever', 'heel', 'thrust', 'march', 'souls', 'tolling'],
-      2: ['cleave2', 'overhead', 'charge', 'grip', 'graves', 'wraiths', 'desecrate', 'whirl', 'rend', 'hurl', 'sever', 'heel', 'thrust', 'march', 'souls', 'tolling'],
-      3: ['reap', 'overhead', 'charge', 'grip', 'wraiths', 'desecrate', 'whirl', 'rend', 'leap', 'hurl', 'sever', 'heel', 'thrust', 'march', 'souls', 'tolling'],
+      1: ['cleave', 'overhead', 'charge', 'grip', 'graves', 'hurl', 'sever', 'heel', 'thrust', 'march', 'souls', 'tolling', 'pommel'],
+      2: ['cleave2', 'overhead', 'charge', 'grip', 'graves', 'wraiths', 'desecrate', 'whirl', 'rend', 'hurl', 'sever', 'heel', 'thrust', 'march', 'souls', 'tolling', 'graveCross'],
+      3: ['reap', 'overhead', 'charge', 'grip', 'wraiths', 'desecrate', 'whirl', 'rend', 'leap', 'hurl', 'sever', 'heel', 'thrust', 'march', 'souls', 'tolling', 'bladefall'],
     },
     cards: { 2: [G.T('THE HOST'), G.T('The dead answer the call')], 3: [G.T('BLOOD OATH'), G.T('It will not fall alone')] },
     first: { 1: 'cleave', 2: 'wraiths', 3: 'leap' },
@@ -265,7 +265,7 @@
     WL = G.WALL_L; WR = G.WALL_R; B.ring = false; B.swords = []; B.lost = null;
   };
   B.bounds = () => (B.ring ? { l: WL + 13, r: WR - 13 } : null);
-  B.onHit = function () { if (B.body.unarmed) G.feats.bump('unarmed'); }; // for the feat
+  B.onHit = function () { if (B.body.unarmed) G.feats.bump('unarmed'); if (B.riposte) B.riposted = true; }; // for the feat; and the Riposte's answer (v3.2i)
   // the Requiem's silence ends however the attack does (finished, staggered, or cut short by a phase)
   function unhush() {
     const b = B.body;
@@ -274,7 +274,7 @@
   }
   B.onRelease = function () { const b = B.body; b.hurt = false; b.pose = 'idle'; b.stiff = 0; b.spinning = false; b.fast = false; b.unarmed = false; b.blaze = 0; b.voidOn = false; b.lookT = 0; b.gazeT = 0; b.burn = 0; b.jit = 0; unhush(); };
   B.onStagger = function () { B.body.pose = 'kneel'; B.body.stiff = 0; };
-  B.onInterrupt = function () { B.lost = null; unhush(); };
+  B.onInterrupt = function () { B.lost = null; unhush(); B.riposte = false; if (G.player.grabbed && G.player.grabbed.src === 'dead') G.player.grabbed = null; };
   B.staggerWord = G.T('DISARMED');
   B.staggerIn = function* () {
     const b = B.body;
@@ -2402,7 +2402,409 @@
     yield* wait(0.1);
   };
 
+  // ------------------------------------------------------------------ seven more (v3.2i)
+  // Two for each aspect (aspects.js: only met in that aspect) and one for each phase.
+  const grabsK = (box) => { const P = G.player; return !P.dead && !P.hidden && !P.ulting && P.inv <= 0 && !(P.iframes > 0) && G.canHurt() && !P.finishing && G.rectsOverlap(P.box(), box); };
+  // dead hands coming up out of the floor at x (drawn only; g.k: how far up they are, 0 to 1)
+  function deadHands(x) {
+    const tint = tintNow(), g = { x, k: 0, bulge: 0, grip: 0, dead: false };
+    H.add({
+      kind: 'mark', layer: 'over', g, x, w: 84,
+      update(dt) { this.x = g.x; if (g.dead) { g.k -= dt * 3; if (g.k <= 0) this.dead = true; } },
+      draw(ctx) {
+        const k = Math.max(0, g.k), t = this.t;
+        ctx.save();
+        // the ground swelling: a low mound, cracked, lit from under
+        if (g.bulge > 0.01) {
+          ctx.globalCompositeOperation = 'lighter';
+          D.glow(ctx, tint.boss, g.x, FLOOR - 4, 60 + 30 * g.bulge, 0.35 * g.bulge);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = 'rgba(18,16,24,0.95)';
+          ctx.beginPath(); ctx.ellipse(g.x, FLOOR + 1, 46 + 8 * g.bulge, 4 + 9 * g.bulge * (1 + 0.12 * Math.sin(t * 24)), 0, Math.PI, 0); ctx.fill();
+          ctx.strokeStyle = G.rgba(tint.hot, 0.5 * g.bulge); ctx.lineWidth = 1.6;
+          for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(g.x + s * 16, FLOOR); ctx.lineTo(g.x + s * 22 + 4, FLOOR - 6 - 5 * g.bulge); ctx.stroke(); }
+        }
+        if (k > 0.01) {
+          ctx.globalCompositeOperation = 'lighter';
+          D.glow(ctx, tint.boss, g.x, FLOOR - 50 * k, 110 * k, 0.4 * k);
+          ctx.globalCompositeOperation = 'source-over';
+          for (const [ox, len, lean, ph] of [[-34, 96, -0.24, 0], [0, 122, 0.05, 1.3], [32, 90, 0.28, 2.6], [-12, 70, 0.42, 3.7], [16, 58, -0.4, 5]]) {
+            const L = len * k, a = -Math.PI / 2 + lean + 0.12 * Math.sin(t * 7 + ph) - g.grip * lean * 1.4;
+            const ex = g.x + ox + Math.cos(a) * L, ey = FLOOR + Math.sin(a) * L;
+            const mx = g.x + ox + Math.cos(a - 0.3) * L * 0.5, my = FLOOR + Math.sin(a - 0.3) * L * 0.5;
+            ctx.strokeStyle = 'rgba(14,12,20,1)'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.moveTo(g.x + ox, FLOOR + 2); ctx.lineTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.strokeStyle = G.rgba(tint.boss, 0.95); ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(g.x + ox, FLOOR + 2); ctx.lineTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke();
+            // fingers: spread, or closed
+            for (let f = -1; f <= 1; f++) {
+              const fa = a + f * (0.5 - 0.42 * g.grip);
+              ctx.strokeStyle = 'rgba(14,12,20,1)'; ctx.lineWidth = 5;
+              ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(fa) * 20, ey + Math.sin(fa) * 20); ctx.stroke();
+              ctx.strokeStyle = G.rgba(tint.hot, 1); ctx.lineWidth = 1.8;
+              ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(fa) * 20, ey + Math.sin(fa) * 20); ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+      },
+    });
+    return g;
+  }
+
+  // Grasping Dead (the Gravecaller's): it goes down on one knee and lays its hand on the floor. The ground
+  // swells under your feet and follows you; when it stops following, hands come up out of it. Keep moving
+  // and be off the place when it stops, or dash. Held, you cannot move while the Knight walks over and cuts.
+  // If the hands close on nothing the Knight is still kneeling, open.
+  function* atkGraspingDead() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    b.fast = false; b.pose = 'wraithKneel';
+    G.audio.play('mGraspingDeadTell', { dur: 0.9 * T });
+    const g = deadHands(P.x);
+    const trackT = 0.62 * T, lockT = 0.3 * T;
+    let e = 0;
+    while (e < trackT) {
+      const dt = yield;
+      e += dt;
+      const k = e / trackT;
+      b.pose = building('wraithKneel', 'wraithDeep', k / 0.8);
+      g.x = G.damp(g.x, G.clamp(P.x + P.vx * 0.12, WL + 60, WR - 60), 8, dt); g.bulge = E.outCubic(k) * 0.7;
+      if (Math.random() < dt * 14) G.fx.dust(g.x + G.rand(-40, 40), FLOOR, 1, { speed: [10, 60], size: [4, 8], up: 30, a: 0.35 });
+    }
+    // it stops: the ground heaves once
+    G.audio.play('mGraspingDeadHit'); G.fx.shake(4);
+    e = 0;
+    while (e < lockT) { e += yield; g.bulge = 0.7 + 0.3 * Math.sin(Math.PI * 0.5 * e / lockT); b.jit = 0.6; }
+    b.jit = 0;
+    G.audio.play('mGraspingDeadGo');
+    G.fx.burst(g.x, FLOOR - 6, { n: 10, color: '22,18,32', speed: [120, 420], angle: -Math.PI / 2, spread: 1.4, life: [0.4, 0.8], size: [3, 7], kind: 'chunk', grav: 1400 });
+    e = 0;
+    while (e < 0.09) { e += yield; g.k = e / 0.09; }
+    g.k = 1; g.bulge = 0.4;
+    const caught = grabsK({ cx: g.x, cy: FLOOR - 34, hw: 40, hh: 36 });
+    if (caught) {
+      g.grip = 1; G.audio.play('mGraspingDeadTick'); G.fx.stop(0.06); G.fx.shake(6);
+      const hold = P.grabbed = { x: P.x, y: FLOOR, src: 'dead' };
+      b.fast = true; b.pose = 'wraithRise';
+      yield* wait(0.2);
+      yield* approach(150, 330, 0.9);
+      // the cut is already on its way when the hands let go
+      const ct = 0.5 * T;
+      b.fast = false;
+      swing({ a0: -2.5, a1: 0.78, tele: ct, pose: 'cleave' });
+      e = 0;
+      while (e < ct) {
+        e += yield;
+        b.pose = staged(e / ct, 'raiseSet', 'raise', 'raiseDeep', 0.24, 0.86);
+        if (e > ct - 0.05 && P.grabbed === hold) { P.grabbed = null; P.inv = 0; g.dead = true; }
+      }
+      if (P.grabbed === hold) P.grabbed = null;
+      g.dead = true;
+      b.fast = true; b.pose = 'cleave';
+      yield* wait(0.14);
+      b.pose = 'cleaveThrough';
+      yield* drag();
+      return;
+    }
+    // closed on nothing
+    g.grip = 1;
+    yield* wait(0.3);
+    g.dead = true;
+    b.exposed = true;
+    yield* wait(B.phase === 3 ? 0.8 : 1.05);
+    b.exposed = false;
+    b.fast = true; b.pose = 'wraithRise';
+    yield* wait(0.3);
+  }
+
+  // a spike of bone out of the floor: a crack glows where it will come, then it is there, and is gone again
+  function boneSpike(x, tele, hgt, dir) {
+    const tint = tintNow();
+    return H.add({
+      kind: 'spike', layer: 'over', x, tele, active: 0.22, fired: false, srcX: x - dir * 30,
+      danger() { return this.t < tele + this.active ? [x, 30, tele - this.t] : null; },
+      update() {
+        if (this.t >= tele && !this.fired) {
+          this.fired = true; G.audio.play('mBoneFurrowTick'); G.fx.shake(2.5);
+          G.fx.burst(x, FLOOR - 4, { n: 3, color: '22,18,32', speed: [80, 300], angle: -Math.PI / 2, spread: 1.2, life: [0.3, 0.6], size: [2.5, 5], kind: 'chunk', grav: 1400 });
+        }
+        if (this.t > tele + this.active + 0.2) this.dead = true;
+      },
+      hits(P) { return this.t >= tele && this.t < tele + this.active && G.rectsOverlap(P.box(), { cx: x, cy: FLOOR - hgt / 2, hw: 15, hh: hgt / 2 }); },
+      draw(ctx) {
+        const t = this.t;
+        if (t < tele) {
+          const k = t / tele;
+          ctx.globalCompositeOperation = 'lighter';
+          D.glow(ctx, tint.boss, x, FLOOR - 2, 22 + 18 * k, 0.25 + 0.5 * k);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = G.rgba(tint.hot, 0.4 + 0.6 * k); ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(x - 16, FLOOR - 1); ctx.lineTo(x - 4, FLOOR - 4 - 3 * k); ctx.lineTo(x + 5, FLOOR - 1); ctx.lineTo(x + 16, FLOOR - 3); ctx.stroke();
+          return;
+        }
+        const u = t - tele, up = u < 0.05 ? u / 0.05 : u > this.active ? Math.max(0, 1 - (u - this.active) / 0.2) : 1, h = hgt * up;
+        ctx.fillStyle = 'rgba(16,14,22,1)';
+        ctx.beginPath(); ctx.moveTo(x - 14, FLOOR + 1); ctx.lineTo(x + dir * 7, FLOOR - h); ctx.lineTo(x + 14, FLOOR + 1); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = G.rgba(tint.hot, 0.95); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 14, FLOOR + 1); ctx.lineTo(x + dir * 7, FLOOR - h); ctx.lineTo(x + 14, FLOOR + 1); ctx.stroke();
+        ctx.fillStyle = G.rgba(tint.boss, 0.5);
+        ctx.beginPath(); ctx.moveTo(x - 5, FLOOR + 1); ctx.lineTo(x + dir * 7, FLOOR - h); ctx.lineTo(x + 3, FLOOR + 1); ctx.closePath(); ctx.fill();
+      },
+    });
+  }
+
+  // Bone Furrow (the Gravecaller's): it lets the sword's point down and walks at you dragging it, cutting a
+  // furrow in the floor. Then it wrenches the blade up out of the ground, and bone comes up along the furrow
+  // and runs on ahead of it to the wall, one spike after another. Cracks glow where each will come. Jump the
+  // row as it reaches you, or find the place where no crack glows: two spikes are always missing.
+  function* atkBoneFurrow() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    const dir = b.face;
+    b.fast = false; b.pose = 'low';
+    G.audio.play('mBoneFurrowTell', { dur: 0.9 * T });
+    yield* wait(0.22 * T);
+    const x0 = b.x, walk = Math.min(230, Math.max(0, Math.abs(P.x - b.x) - 150)), wt = 0.5 * T + walk / 420;
+    let e = 0, st = 0;
+    const U = POSES.low;
+    while (e < wt) {
+      const dt = yield;
+      e += dt;
+      const k = e / wt, px = b.x;
+      b.x = G.clamp(x0 + dir * walk * E.inOutQuad(k), WL + 50, WR - 50);
+      st += Math.abs(b.x - px) * 0.06;
+      const s = Math.sin(st);
+      b.pose = varied('low', { 2: U[2] + s * 12, 4: U[4] - s * 12, 1: U[1] + Math.abs(s) * 2, 0: U[0] + 0.06 });
+      const L = bladeLine(b);
+      if (Math.random() < dt * 40) G.fx.spawn({ kind: 'spark', x: L.px, y: FLOOR - 2, vx: -dir * G.rand(30, 160), vy: -G.rand(40, 200), life: G.rand(0.1, 0.3), size: G.rand(1.2, 2.4), color: G.pal().hot, drag: 2, grav: 900 });
+      if (Math.random() < dt * 10) G.fx.dust(L.px, FLOOR, 1, { dir: -dir, speed: [20, 90], size: [4, 7], up: 14, a: 0.3 });
+    }
+    // the wrench: both hands, the blade torn up out of the floor
+    b.pose = 'lowDeep'; b.jit = 0.8;
+    yield* wait(0.24 * T);
+    b.jit = 0; b.fast = true; b.pose = 'rise';
+    G.audio.play('mBoneFurrowHit'); G.fx.shake(8); K.impact(b.x + dir * 70, false);
+    const start = x0 + dir * 40, step = 62, gap = K.hard() ? 0.07 : 0.085, hgt = 84;
+    const n = Math.floor(((dir > 0 ? WR - 30 : WL + 30) - start) * dir / step);
+    // (v3.2n) two spikes together are missing from the row, somewhere different each time: no crack glows
+    // there, and it is a place to stand
+    const hole = n >= 8 ? 3 + Math.floor(G.rng() * (n - 6)) : -9;
+    for (let i = 0; i <= n; i++) if (i !== hole && i !== hole + 1) boneSpike(start + dir * i * step, 0.3 * T + i * gap, hgt, dir);
+    if (B.phase >= 2) {
+      // (the Host: a second, shorter row a moment behind the first, back along the furrow the other way)
+      const m = Math.floor((start - (dir > 0 ? WL + 30 : WR - 30)) * dir / step);
+      for (let i = 1; i <= Math.min(m, 6); i++) boneSpike(start - dir * i * step, 0.3 * T + 0.2 + i * gap, hgt, -dir);
+    }
+    yield* wait(0.3);
+    b.pose = 'riseThrough';
+    yield* wait(0.3 * T + Math.min(n, 9) * gap);
+    yield* drag();
+  }
+
+  // Riposte (the Oathblade's): it sets the sword upright before it in both hands and stands quite still, and
+  // light runs up the edge. Strike it now and it answers at once, faster than you can leave. Wait: when the
+  // light dies the blade comes down, its point drags, and it is open.
+  function* atkRiposte() {
+    const b = B.body, P = G.player, T = K.T();
+    if (Math.abs(P.x - b.x) > 260) yield* approach(240, 300, 0.7);
+    facePlayer();
+    b.fast = false; b.stiff = 30; b.pose = 'heft';
+    G.audio.play('mRiposteTell');
+    yield* wait(0.3 * T);
+    B.riposte = true; B.riposted = false;
+    const hold = (B.phase === 3 ? 0.95 : 1.2) * (K.hard() ? 0.85 : 1);
+    let e = 0, gl = 0;
+    while (e < hold && !B.riposted) {
+      const dt = yield;
+      e += dt; gl -= dt;
+      if (e < hold * 0.5 && (P.x - b.x) * b.face < -20) facePlayer();
+      // the light running up the edge, again and again, slower as it dies
+      if (gl <= 0) {
+        gl = 0.16 + 0.2 * (e / hold);
+        const L = bladeLine(b), q = (e * 3.2) % 1;
+        G.fx.glint(G.lerp(b.x + b.face * 18, L.px, q), G.lerp(b.y - 98, L.py, q), 20 * (1 - 0.6 * e / hold), G.pal().hot, 0.16);
+      }
+    }
+    B.riposte = false; b.stiff = 0;
+    if (B.riposted) {
+      B.riposted = false;
+      // the answer
+      facePlayer();
+      G.audio.play('mRiposteHit'); G.fx.stop(0.07); G.fx.shake(8);
+      G.fx.ring(b.x + b.face * 20, b.y - 90, { r0: 10, r1: 110, life: 0.25, color: G.pal().hot, width: 5 });
+      const ct = 0.24 * T;
+      swing({ a0: -2.5, a1: 0.78, tele: ct, pose: 'cleave', r: 205 });
+      b.fast = true; b.pose = 'raise';
+      yield* wait(ct);
+      b.pose = 'cleave';
+      yield* tween(b, { x: G.clamp(b.x + b.face * 34, WL + 50, WR - 50) }, 0.14, E.outCubic);
+      b.pose = 'cleaveThrough';
+      yield* wait(0.12);
+      if (B.phase >= 2) { yield* stamp(); yield* cut(false, 0.46 * T); }
+      yield* wait(0.5);
+      return;
+    }
+    G.feats.bump('patience'); // (the feat: it was let pass)
+    yield* drag();
+    yield* wait(0.2);
+  }
+
+  // Three Leaps (the Oathblade's): it squats, leaps, and comes down blade first on where you stood when it left
+  // the ground; and again; and a third time, but on the third it hangs at the top with the sword over its
+  // helm, far longer, before it falls. That one lands for two. Keep walking, and jump each ripple.
+  function* atkThreeLeaps() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mThreeLeapsTell', { dur: 0.32 * T });
+    for (let i = 0; i < 3; i++) {
+      const last = i === 2;
+      facePlayer();
+      b.fast = false; b.stiff = 24; b.pose = 'leapCrouch';
+      yield* wait((i ? 0.2 : 0.32) * T);
+      b.stiff = 0; b.fast = true; b.pose = 'air';
+      if (b.pv) b.pv[1] -= 40;
+      G.audio.play('mThreeLeapsGo');
+      G.fx.dust(b.x, FLOOR, 4, { speed: [40, 200], size: [6, 11], up: 40 });
+      const x0 = b.x, tx = G.clamp(P.x + P.vx * 0.1, WL + 70, WR - 70), up = 0.3, lm = K.columnMark(G.clamp(P.x + P.vx * 0.1, WL + 70, WR - 70), 150, true), // (lm: where it will land, not drawn)
+        hang = last ? 0.5 * T : 0.06, peak = last ? 250 : 190;
+      let e = 0;
+      while (e < up) { e += yield; const k = Math.min(1, e / up); b.x = G.lerp(x0, tx, E.outQuad(k)); b.y = FLOOR - peak * E.outQuad(k); if (k > 0.4) { b.fast = false; b.pose = 'airHold'; } }
+      e = 0;
+      while (e < hang) { e += yield; if (last) { b.pose = building('airHold', 'airHoldDeep', e / hang); b.jit = 0.5 + 0.8 * e / hang; b.y = FLOOR - peak - 8 * Math.sin(Math.PI * e / hang); } }
+      b.jit = 0;
+      if (last) { G.fx.glint(b.x, b.y - 150, 34, DANGER, 0.3); G.audio.play('glint'); yield* wait(0.1); }
+      b.face = P.x >= b.x ? 1 : -1;
+      b.fast = true; b.pose = 'slam';
+      yield* tween(b, { y: FLOOR }, last ? 0.1 : 0.12, E.inQuad);
+      lm.dead = true;
+      K.impact(b.x, last);
+      K.crush(b.x + b.face * 20, FLOOR - 40, 62, 44, last ? 2 : 1);
+      for (const d of [-1, 1]) H.shockwave(b.x + d * 60, d, last ? 470 : 380, last ? 46 : 34);
+      if (b.pv) b.pv[1] += 40;
+      yield* wait(0.1);
+      b.fast = false; b.pose = 'leapLand';
+      if (!last) yield* wait(0.16);
+    }
+    b.exposed = true;
+    yield* wait(B.phase === 3 ? 1.05 : 1.3);
+    b.exposed = false;
+  }
+
+  // Pommel and Backhand: no blade in the first of it. It comes in close with its shoulder down, and jabs the
+  // pommel short and straight; then the whole sword follows, backhand, up off the floor and wide. Step back
+  // out of the jab's reach, or go through to its back, where neither reaches. Its point drags after.
+  function* atkPommel() {
+    const b = B.body, P = G.player, T = K.T();
+    G.audio.play('mPommelTell', { dur: 0.5 * T });
+    yield* approach(112, 330, 0.8);
+    facePlayer();
+    b.fast = false; b.pose = 'chargeSet';
+    const jt = 0.4 * T;
+    H.arc({
+      x: b.x + b.face * 10, y: b.y - 60, r: 96, a0: b.face > 0 ? -0.55 : Math.PI + 0.55, a1: b.face > 0 ? 0.55 : Math.PI - 0.55, tele: jt, active: 0.1, dmg: 1, owner: b,
+      follow(h) { if (!h.fired) { h.x = b.x + b.face * 10; h.y = b.y - 60; } },
+      onFire() { G.audio.play('mPommelHit'); b.fast = true; b.pose = 'charge'; G.fx.shake(5); },
+    });
+    let e = 0;
+    while (e < jt) { e += yield; const k = e / jt; if (k > 0.2) b.pose = building('chargeSet', 'grip', (k - 0.2) / 0.7); b.jit = k > 0.7 ? 0.5 : 0; }
+    b.jit = 0; b.fast = true; b.pose = 'charge';
+    yield* tween(b, { x: G.clamp(b.x + b.face * 26, WL + 50, WR - 50) }, 0.09, E.outCubic);
+    yield* wait(0.1);
+    yield* cut(false, 0.44 * T);
+    if (B.phase >= 2 && K.chance(0.5, 'follow')) { yield* stamp(); yield* cut(true, 0.5 * T); }
+    yield* drag();
+  }
+
+  // Grave Cross: it lifts the sword point down in both hands, high, and drives it into the floor. The shock
+  // runs out both ways along the ground (jump it) and comes up out of the ground in columns: one where the
+  // Knight stands, then a pair further out, then a pair further still. Jump the ripple between the columns,
+  // not into one. Standing over the Knight is the worst place to be.
+  function* atkGraveCross() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    b.fast = false; b.pose = 'stabRaise';
+    G.audio.play('mGraveCrossTell', { dur: 0.7 * T });
+    // (a quiet tell, v3.2p: how far apart the columns will come up on each side is settled now, and the raised
+    // sword is not held straight: it leans toward the side where they will stand closer together)
+    const spL = G.rrand(185, 300), spR = G.rrand(185, 300), SR = POSES.stabRaise;
+    const tipTo = G.clamp((spL - spR) / 115, -1, 1) * b.face; // (above 0: closer on the side it faces)
+    let e = 0;
+    const tt = 0.7 * T;
+    while (e < tt) {
+      e += yield; b.jit = e > tt * 0.7 ? 0.7 : 0; if (b.pv && e < 0.1) b.pv[1] -= 6;
+      b.pose = varied('stabRaise', { 0: SR[0] + 0.16 * tipTo * Math.min(1, e / (tt * 0.5)), 6: SR[6] + 12 * tipTo * Math.min(1, e / (tt * 0.5)) });
+    }
+    b.jit = 0; b.fast = true; b.pose = 'bury';
+    yield* wait(0.07);
+    if (b.pv) b.pv[1] += 40;
+    const cx = b.x + b.face * 40;
+    K.impact(cx, true); G.audio.play('mGraveCrossRing');
+    K.crush(cx, FLOOR - 30, 54, 34, 1);
+    for (const d of [-1, 1]) H.shockwave(cx + d * 50, d, 430, 46);
+    const col = (x, at) => { if (x > WL + 30 && x < WR - 30) H.zone({ x: x - 44, y: -80, w: 88, h: FLOOR + 80, tele: at, active: 0.26, style: 'column', onFire() { G.audio.play('mGraveCrossHit'); G.fx.shake(4); } }); };
+    col(b.x, 0.34 * T);
+    const rings = B.phase === 3 || K.hard() ? 3 : 2;
+    // (v3.2n) how far apart they come up changes every time, and is not the same on each side
+    for (const d of [-1, 1]) { const sp = d < 0 ? spL : spR; for (let i = 1; i <= rings; i++) col(b.x + d * i * sp, 0.34 * T + i * 0.4); }
+    b.exposed = true;
+    yield* wait(0.34 * T + rings * 0.4 + 0.3);
+    b.exposed = false;
+    b.fast = false; b.pose = 'wrench';
+    yield* wait(0.35);
+  }
+
+  // Bladefall: it hurls the sword straight up into the dark and stands empty-handed, arms wide, looking up.
+  // Swords of light fall one after another, each where you are heading; step off each mark. The Knight has
+  // no weapon the whole time and every blow on it counts for more. The last one down is its own sword, and
+  // it lands at its feet.
+  function* atkBladefall() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    b.fast = false; b.pose = 'hoistSet';
+    G.audio.play('mBladefallTell', { dur: 0.6 * T });
+    let e = 0;
+    while (e < 0.6 * T) { e += yield; b.pose = building('hoistSet', 'hoist', e / (0.6 * T) / 0.85); }
+    b.fast = true; b.pose = 'hurlThrow'; b.unarmed = true;
+    G.audio.play('mBladefallGo'); G.fx.shake(6);
+    G.fx.cut(b.x, b.y - 400, -Math.PI / 2, 700, 5, G.pal().boss, G.pal().hot, 0.4);
+    yield* wait(0.3);
+    b.fast = false; b.pose = 'graveCall'; b.exposed = true;
+    const tint = tintNow();
+    const fall = (x, at) => {
+      H.zone({ x: x - 38, y: -80, w: 76, h: FLOOR + 80, tele: at, active: 0.18, style: 'column', onFire() { G.audio.play('mBladefallHit'); G.fx.shake(5); } });
+      // the sword it leaves standing in the floor for a moment
+      H.add({ kind: 'mark', layer: 'under', update() { if (this.t > at + 1.1) this.dead = true; }, draw(ctx) {
+        if (this.t < at - 0.3) return;
+        // (it is seen coming: a sword of light out of the top of the sky, point first, faster and faster)
+        const fall = this.t < at ? Math.pow((this.t - (at - 0.3)) / 0.3, 2) : 1;
+        const a = Math.max(0, 1 - (this.t - at - 0.5) / 0.6) * Math.min(1, (this.t - (at - 0.3)) / 0.08); // (it comes out of the sky, not all at once: motion-check)
+        ctx.save(); ctx.translate(x, G.lerp(-60, FLOOR, fall)); ctx.globalAlpha = a;
+        ctx.globalCompositeOperation = 'lighter'; D.glow(ctx, tint.boss, 0, -90, 80, 0.5 * a); ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = G.rgba(tint.hot, 0.9); ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(7, -20); ctx.lineTo(5, -150); ctx.lineTo(-5, -150); ctx.lineTo(-7, -20); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = G.rgba(tint.boss, 0.9); ctx.fillRect(-22, -158, 44, 8); ctx.fillRect(-4, -190, 8, 34);
+        ctx.restore();
+      } });
+    };
+    const n = (B.phase === 3 ? 6 : 5) + (K.hard() ? 1 : 0), gap = K.hard() ? 0.36 : 0.42;
+    for (let i = 0; i < n; i++) {
+      const x = i % 3 === 2 ? G.rrand(WL + 80, WR - 80) : G.clamp(P.x + P.vx * 0.3 + G.rrand(-14, 14), WL + 50, WR - 50);
+      fall(x, 0.66 * T);
+      yield* wait(gap);
+    }
+    yield* wait(0.5);
+    // its own, at its feet
+    const sx = G.clamp(b.x + b.face * 70, WL + 50, WR - 50);
+    fall(sx, 0.5 * T);
+    yield* wait(0.5 * T + 0.1);
+    b.exposed = false;
+    b.fast = true; b.pose = 'wrench';
+    yield* wait(0.3);
+    b.unarmed = false; b.pose = 'raise';
+    yield* wait(0.35);
+  }
+
   B.ATTACKS = {
+    graspingDead: atkGraspingDead, boneFurrow: atkBoneFurrow, riposte: atkRiposte, threeLeaps: atkThreeLeaps, pommel: atkPommel, graveCross: atkGraveCross, bladefall: atkBladefall, // (v3.2i)
     sever: atkSever,
     hurl: atkHurl,
     cleave: atkCleave, cleave2: atkCleave2, overhead: atkOverhead, charge: atkCharge, grip: atkGrip, graves: atkGraves,

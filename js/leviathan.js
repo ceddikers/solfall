@@ -249,9 +249,9 @@
     antiAir: 'breach', // (the kit: a hero riding over its head is answered by this)
     gaps: [0, 0.7, 0.57, 0.46], // (v3.1f: 0.76, 0.62, 0.5, the bot won 71% on Merciless; v2.9g: 0.84, 0.7, 0.57; v2.4d: 0.95, 0.8, 0.65)
     bags: {
-      1: ['lunge', 'snap', 'slam', 'spouts', 'snap', 'volley', 'breaker', 'jet', 'barnacles', 'thrash', 'gyre'],
-      2: ['lunge', 'snap', 'slam', 'spouts', 'sweep', 'volley', 'snap', 'breaker', 'jet', 'barnacles', 'thrash', 'gyre'],
-      3: ['lunge', 'snap', 'slam', 'spouts', 'sweep', 'maw', 'volley', 'maw', 'breaker', 'jet', 'barnacles', 'thrash', 'gyre'],
+      1: ['lunge', 'snap', 'slam', 'spouts', 'snap', 'volley', 'breaker', 'jet', 'barnacles', 'thrash', 'gyre', 'deepsong'],
+      2: ['lunge', 'snap', 'slam', 'spouts', 'sweep', 'volley', 'snap', 'breaker', 'jet', 'barnacles', 'thrash', 'gyre', 'waterspout'],
+      3: ['lunge', 'snap', 'slam', 'spouts', 'sweep', 'maw', 'volley', 'maw', 'breaker', 'jet', 'barnacles', 'thrash', 'gyre', 'pincerCoils'],
     },
     cards: { 2: [G.T('HIGH WATER'), G.T('The sea comes in')], 3: [G.T('MAELSTROM'), G.T('All of it goes down')] },
     first: { 1: 'lunge', 2: 'sweep', 3: 'maw' },
@@ -437,6 +437,7 @@
     letGoVoid();
   };
   B.onInterrupt = function () {
+    G.wind = 0; if (G.player.grabbed && G.player.grabbed.src === 'swallow') G.player.grabbed = null; // (v3.2k: the Whirlpool's pull, the Swallow's hold)
     B.finCircle = null; B.tail.pose = 'under'; B.tail.rate = 3; B.ebb.hold = false;
     if (B.gyre) B.gyre.to = 0;
     poseReset();
@@ -2296,10 +2297,11 @@
   const gyreGap = (th) => 640 + GYRE_A * Math.cos(th);
   function* atkGyre() {
     const b = B.body, P = G.player, T = K.T();
-    const steps = B.phase + 4, dth = [0, 0.38, 0.4, 0.46][B.phase];
+    const steps = B.phase + 2, dth = [0, 0.38, 0.4, 0.46][B.phase]; // (v3.2n: two fewer turns, since each now takes longer)
     const th0 = [0, 0.8, 0.55, 0.42][B.phase], s = P.x >= 640 ? 1 : -1; // (the gap starts on the hero's side)
     const thAt = (u) => { const th = th0 + u * dth; return s > 0 ? th : Math.PI - th; };
-    const tele = 0.56 * T, iv = Math.max(tele + 0.3, B.phase === 3 ? 0.78 : 0.86);
+    // (v3.2n, asked: the spouts "could take maybe .75s longer to spout out": the floor boils that much longer first)
+    const tele = 0.56 * T + 0.75, iv = Math.max(tele + 0.3, B.phase === 3 ? 0.78 : 0.86);
     yield* sinkAway(0.4);
     B.pullK = B.phase === 3 ? 0.35 : 1;
     const gy = B.gyre = { k: 0, to: 1, th: thAt(0), spin: 0, look: 0 };
@@ -2646,7 +2648,375 @@
     yield* wait(0.12);
   };
 
+  // ------------------------------------------------------------------ seven more (v3.2k)
+  // Two for each aspect (aspects.js: only met in that aspect) and one for each phase.
+  const grabsL = (box) => { const P = G.player; return !P.dead && !P.hidden && !P.ulting && P.inv <= 0 && !(P.iframes > 0) && G.canHurt() && !P.finishing && G.rectsOverlap(P.box(), box); };
+  // water turning on the floor (drawn only; v.k: how strong, 0 to 1)
+  function eddy(x, r) {
+    const v = { x, r, k: 0, dead: false };
+    H.add({
+      kind: 'mark', layer: 'under', v,
+      update(dt) { if (v.dead) { v.k -= dt * 2.5; if (v.k <= 0) this.dead = true; } },
+      draw(ctx) {
+        const P = palNow(), k = Math.max(0, v.k), y = level(0) - 2;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 4; i++) {
+          const ph = this.t * (2.2 + i * 0.5) + i * 1.7, rr = v.r * (1 - i * 0.2) * (0.9 + 0.1 * Math.sin(ph));
+          ctx.strokeStyle = G.rgba(i % 2 ? P.hot : P.boss, (0.22 + 0.12 * i) * k); ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.ellipse(v.x, y, rr, 7 + 5 * (1 - i * 0.2), 0, ph, ph + 4.4); ctx.stroke();
+        }
+        ctx.restore();
+        if (Math.random() < 0.5 * k) { const a = G.rand(0, G.TAU); G.fx.spawn({ kind: 'spark', x: v.x + Math.cos(a) * v.r, y: y - 2, vx: -Math.cos(a) * v.r * 1.6, vy: -G.rand(20, 80), life: 0.5, size: G.rand(1.2, 2.4), color: P.hot }); }
+      },
+    });
+    return v;
+  }
+
+  // Whirlpool (the Deep Tide's): it goes under, and the water on the shore begins to turn round the place you
+  // stand. It turns faster, and it pulls: anyone near is drawn to the middle of it, harder the longer it turns.
+  // Then the sea comes up through the middle. Get out of the turning water early, walking or with a dash; it
+  // does not follow. The Leviathan comes up beside it, beached and open.
+  function* atkWhirlpool() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* sinkAway(0.4);
+    const x = G.clamp(P.x, WL + 170, WR - 170), R = 250, tele = (B.phase === 3 ? 1.35 : 1.6) * T;
+    const v = eddy(x, R);
+    G.audio.play('mWhirlpoolTell');
+    spout(x, 150, tele);
+    const pull = K.gentle() ? 300 : 370;
+    yield* hold(tele, (e, k) => {
+      v.k = Math.min(1, k * 2.5);
+      const dx = x - P.x, near = Math.abs(dx) < R && P.y > FLOOR - 170;
+      G.wind = near && Math.abs(dx) > 14 ? G.sign(dx) * pull * (0.35 + 0.65 * k) : 0;
+    });
+    G.wind = 0; v.dead = true;
+    if (B.phase >= 2) { for (const d of [-1, 1]) spout(G.clamp(x + d * 210, WL + 80, WR - 80), 110, 0.5 * T); }
+    yield* wait(0.3);
+    const f = P.x >= x ? 1 : -1;
+    yield* breach(G.clamp(x - f * 120, WL + 150, WR - 150), f);
+    b.exposed = true;
+    yield* hold(B.phase === 3 ? 0.95 : 1.2, (e) => pose('beached', { lift: 10 * Math.sin(e * 7), up: 2 * Math.sin(e * 7 + 0.8) }));
+    b.exposed = false; b.jawT = 0;
+  }
+
+  // Brine Ring (the Deep Tide's): it rears, its throat fills in one long swell, and it spits a ring of bubbles
+  // that hangs in an arch over you, from the floor on one side to the floor on the other. The arch closes in.
+  // Cut a bubble and walk out through the gap, or dash through the arch; do not wait under it.
+  function* atkBrineRing() {
+    const b = B.body, P = G.player, T = K.T();
+    const f = facePlayer();
+    pose('volleyGulp');
+    yield* glide(G.clamp(P.x - f * 380, WL + 120, WR - 120), FLOOR - 205, 0, aim(f, -0.25), 0.8);
+    b.throatT = 1; G.audio.play('mBrineRingTell');
+    yield* hold(0.7 * T, (e, k) => { if (k > 0.3) pose('volleyDraw', { back: 6 * (k - 0.3), lift: 6 * Math.sin(e * 5) }); });
+    releasePose(0.08);
+    yield* wait(0.08);
+    const mo = mouth(b), cx = G.clamp(P.x, WL + 60, WR - 60), cy = FLOOR - 24;
+    b.jawT = 0.9; b.throatT = 0; b.throat = 0;
+    G.fx.kick(-f * 4, 0); G.audio.play('mBrineRingGo');
+    pose('volleyThrow'); poseKick({ back: -300, tip: 1.8, lift: -120 });
+    const n = (B.phase === 1 ? 8 : 10) + (K.hard() ? 1 : 0), R0 = 196, shut = K.gentle() ? 3.2 : 2.7;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI + (i / (n - 1)) * Math.PI; // (the upper half: from the floor, over, to the floor)
+      const ob = H.orb(mo.x, mo.y, 0, 0, {
+        r: 15, life: shut + 0.9,
+        steer(o, dt) {
+          // out to its place on the arch, quickly; then in toward the middle, slowly, then faster
+          const k = Math.min(1, o.t / 0.45), rr = R0 * (1 - Math.pow(Math.max(0, (o.t - 0.6) / shut), 1.6));
+          const tx = cx + Math.cos(a) * Math.max(0, rr), ty = Math.min(FLOOR - 16, cy + Math.sin(a) * Math.max(0, rr));
+          const px = G.lerp(mo.x, tx, E.outCubic(k)), py = G.lerp(mo.y, ty, E.outCubic(k));
+          o.vx = (px - o.x) / Math.max(dt, 1e-3); o.vy = (py - o.y) / Math.max(dt, 1e-3);
+          if (rr <= 26) o.pop();
+        },
+      });
+      ob.draw = drawBubble;
+      const slash0 = ob.slash;
+      ob.slash = function () { G.feats.bump('bubble'); slash0.call(this); }; // (the feat)
+      const hit0 = ob.hits;
+      ob.hits = function (Pl) { return this.t > 0.55 && hit0.call(this, Pl); }; // (harmless on their way out to the arch)
+    }
+    yield* wait(0.3);
+    b.jawT = 0;
+    pose('rest', { tip: 0.08, lift: -10 });
+    yield* wait(0.9);
+  }
+
+  // Swallow (the Great Maw's): it glides in low, lays its head on the sand, and its jaw unhinges: wider than
+  // any bite, and held open. It cannot be met or turned aside. Jump it, or dash through as it comes. Taken,
+  // you are lifted, chewed and spat out for two. If the jaws shut on nothing they drive into the sand and it
+  // lies there, open.
+  function* atkSwallow() {
+    const b = B.body, P = G.player, T = K.T();
+    let f = facePlayer();
+    pose('skim');
+    yield* glide(G.clamp(P.x - f * 290, WL + 110, WR - 110), FLOOR - 16, 0, aim(f, 0.1), 0.8, true);
+    f = facePlayer();
+    b.fast = false;
+    target(G.clamp(b.x - f * 30, WL + 100, WR - 100), FLOOR - 30, 0, aim(f, 0.2));
+    b.jawT = 1.25; G.audio.play('mSwallowTell');
+    const tele = 0.74 * T;
+    pose('snapRecoil');
+    let gl = false;
+    yield* hold(tele, (e, k) => {
+      pose(k < 0.3 ? 'snapRecoil' : 'snapCock', { tip: 0.06 * Math.sin(e * 30) * k, up: -6 * k });
+      b.jawT = 1.25 + 0.1 * Math.sin(e * 12); b.gill = Math.max(b.gill, 0.5 + 0.4 * Math.sin(e * 12));
+      if (!gl && e > tele - 0.2) { gl = true; const mo = mouth(b); G.fx.glint(mo.x, mo.y, 34, G.COL.danger, 0.3); G.audio.play('glint'); }
+    });
+    b.direct = true;
+    pose('snapOver'); releasePose(0.08);
+    const x0 = b.x, x1 = G.clamp(b.x + f * 250, WL + 90, WR - 90);
+    let caught = false, e = 0;
+    G.audio.play('mSwallowGo');
+    while (e < 0.16) {
+      e += yield;
+      const k = Math.min(1, e / 0.16);
+      b.x = G.lerp(x0, x1, E.outQuad(k)); b.y = G.lerp(FLOOR - 30, FLOOR - 8, k);
+      if (!caught && k > 0.2 && grabsL({ cx: b.x + f * 90, cy: FLOOR - 40, hw: 50, hh: 40 })) caught = true;
+    }
+    b.jawT = 0; b.jaw = 0; G.audio.play('mSwallowHit');
+    const mo = mouth(b);
+    G.fx.lines(mo.x, mo.y, 10, G.pal().hot, { r0: 18 });
+    splash(mo.x, level(0) - 4, 0.6);
+    if (caught) {
+      G.fx.stop(0.08); G.fx.shake(8);
+      const g = P.grabbed = { x: mo.x, y: Math.min(FLOOR, mo.y + 20), src: 'swallow' };
+      // up, the head thrown back
+      pose('breachRise');
+      const y0 = b.y;
+      yield* hold(0.4, (e2, k) => { b.y = G.lerp(y0, FLOOR - 210, E.outCubic(k)); b.ta = aim(f, -0.9 * k); const m2 = mouth(b); g.x = m2.x - f * 30; g.y = m2.y + 24; });
+      for (let i = 0; i < 2; i++) {
+        b.jawT = 0.45; yield* hold(0.14, () => { const m2 = mouth(b); g.x = m2.x - f * 30; g.y = m2.y + 24; });
+        b.jawT = 0; G.audio.play('mSwallowHit'); G.fx.shake(6); poseKick({ up: 120, tip: 1.2 });
+        yield* hold(0.16, () => { const m2 = mouth(b); g.x = m2.x - f * 30; g.y = m2.y + 24; });
+      }
+      // spat out, at the wall it faces
+      b.jawT = 0.9; b.ta = aim(f, -0.15); poseKick({ back: -300, tip: 2 });
+      if (P.grabbed === g) {
+        P.grabbed = null; P.inv = 0; P.iframes = 0;
+        const m2 = mouth(b);
+        P.x = G.clamp(m2.x + f * 20, WL + 30, WR - 30); P.y = Math.min(FLOOR - 30, m2.y + 20);
+        P.tryHit(2, b.x, b);
+        P.vx = f * 900; P.vy = -200; P.onGround = false; P.stun = Math.max(P.stun || 0, 0.25);
+      }
+      G.audio.play('mSwallowGo'); G.fx.kick(-f * 4, 0);
+      yield* wait(0.3);
+      b.jawT = 0;
+      pose('rest');
+      target(b.x, FLOOR - 120, 0, aim(f, 0.1));
+      yield* wait(0.5);
+      return;
+    }
+    // shut on nothing: the snout driven into the sand
+    pose('snapOver'); poseKick({ tip: 2.4, lift: -160 });
+    G.fx.shake(6);
+    b.exposed = true;
+    yield* hold(B.phase === 3 ? 1.0 : 1.3, (e2) => { if (e2 > 0.1) pose('lungeLie', { lift: 12 * Math.sin(e2 * 7), up: 2 * Math.sin(e2 * 7 + 0.8) }); b.gill = Math.max(b.gill, 0.4 + 0.4 * Math.sin(e2 * 7)); });
+    b.exposed = false; b.jawT = 0;
+    target(b.x, FLOOR - 12, 0, aim(f, 0.1));
+  }
+
+  // a light on a stalk, up out of the sand: what the jaws come up round
+  function lureLight(x0) {
+    const P = G.player;
+    return H.add({
+      kind: 'lure', layer: 'over', x: x0, k: 0, on: true, bright: 0,
+      danger() { return [this.x, 100, 0.4]; },
+      update(dt) {
+        this.k = this.on ? Math.min(1, this.k + dt * 2.2) : this.k - dt * 5;
+        if (!this.on && this.k <= 0) { this.dead = true; return; }
+        if (this.on && this.t > 0.5) { const d = P.x - this.x; this.x += G.sign(d) * Math.min(Math.abs(d), (K.gentle() ? 120 : 150) * dt); }
+      },
+      draw(ctx) {
+        const Pp = palNow(), k = Math.max(0, this.k), sway = Math.sin(this.t * 3.1) * 14, h = 104 * k;
+        const bx = this.x + sway * k, by = FLOOR - h - 6 * Math.sin(this.t * 4.3);
+        // what is under it: the dark of the jaws under the sand, wider as it flares
+        ctx.fillStyle = 'rgba(4,8,14,' + (0.35 + 0.35 * this.bright) * k + ')';
+        ctx.beginPath(); ctx.ellipse(this.x, FLOOR - 1, (70 + 40 * this.bright) * k, 9 + 4 * this.bright, 0, 0, G.TAU); ctx.fill();
+        // the stalk: thick at the root, barbed, swaying
+        ctx.strokeStyle = 'rgba(8,16,24,1)'; ctx.lineCap = 'round';
+        const qx = this.x - sway * 0.7, qy = FLOOR - h * 0.55;
+        ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(this.x, FLOOR + 2); ctx.quadraticCurveTo(qx, qy, bx, by + 6); ctx.stroke();
+        ctx.strokeStyle = G.rgba(Pp.boss, 0.8 * k); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(this.x, FLOOR + 2); ctx.quadraticCurveTo(qx, qy, bx, by + 6); ctx.stroke();
+        for (let i = 1; i <= 3; i++) {
+          const u = i / 4, sx = (1 - u) * (1 - u) * this.x + 2 * (1 - u) * u * qx + u * u * bx, sy = (1 - u) * (1 - u) * FLOOR + 2 * (1 - u) * u * qy + u * u * by;
+          ctx.strokeStyle = 'rgba(8,16,24,1)'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + (i % 2 ? 12 : -12) * k, sy - 9 * k); ctx.stroke();
+        }
+        // the bulb: a pale lantern with a darker core, its light spilling on the sand
+        ctx.globalCompositeOperation = 'lighter';
+        const r = (34 + 30 * this.bright) * (0.85 + 0.15 * Math.sin(this.t * 9)) * k;
+        ctx.drawImage(G.fx.glow(Pp.boss), bx - r * 2.4, by - r * 2.4, r * 4.8, r * 4.8);
+        ctx.drawImage(G.fx.glow(Pp.hot), bx - r, by - r, r * 2, r * 2);
+        ctx.drawImage(G.fx.glow(Pp.boss), this.x - 90 * k, FLOOR - 22, 180 * k, 40);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = G.rgba(Pp.hot, 0.95 * k); ctx.beginPath(); ctx.ellipse(bx, by, 9 + 4 * this.bright, 12 + 5 * this.bright, sway * 0.02, 0, G.TAU); ctx.fill();
+        ctx.fillStyle = G.rgba(Pp.boss, 0.9 * k); ctx.beginPath(); ctx.ellipse(bx, by + 2, 4, 6, 0, 0, G.TAU); ctx.fill();
+      },
+    });
+  }
+
+  // Lure (the Great Maw's): it goes under, and a small light comes up out of the sand on a stalk and sways,
+  // and drifts toward you. It is the Leviathan's. When it is close to you, or has waited long enough, it
+  // flares bright and stops, and the sea comes up round it with the jaws in it. Keep away from the light,
+  // and be well clear when it flares. The Leviathan lands beside it, open.
+  function* atkLure() {
+    const b = B.body, P = G.player, T = K.T();
+    yield* sinkAway(0.4);
+    yield* wait(0.25);
+    // (it comes up on the side of the nearer wall, so it drives the hero out into the open, not into a corner)
+    const lx = P.x < 640 ? (P.x - 300 >= WL + 110 ? P.x - 300 : P.x + 300) : (P.x + 300 <= WR - 110 ? P.x + 300 : P.x - 300);
+    const L = lureLight(lx);
+    G.audio.play('glint');
+    const maxT = K.hard() ? 1.9 : 2.4;
+    let e = 0;
+    while (e < maxT && !(e > 0.7 && Math.abs(P.x - L.x) < 46)) e += yield;
+    // it flares, and stops
+    L.on = true; L.bright = 1; const x = L.x;
+    L.update = function (dt) { this.bright = 1; };
+    G.audio.play('mLureTell'); G.fx.glint(x, FLOOR - 86, 40, G.pal().hot, 0.3);
+    const tele = 0.48 * T;
+    spout(x, 190, tele);
+    yield* wait(tele - 0.12);
+    L.dead = true;
+    const f = P.x >= x ? 1 : -1;
+    yield* breach(G.clamp(x + f * 30, WL + 150, WR - 150), f);
+    b.exposed = true;
+    yield* hold(B.phase === 3 ? 0.95 : 1.2, (e2) => pose('beached', { lift: 10 * Math.sin(e2 * 7), up: 2 * Math.sin(e2 * 7 + 0.8) }));
+    b.exposed = false; b.jawT = 0;
+  }
+
+  // Deepsong: it rears up tall by a wall, its gills flare, and it sings. Each note is a ring that swells out
+  // from its head across the whole shore: dash through each. They come evenly, but it holds its breath long
+  // before the last. (One more note in each later phase.) Its head hangs low after, open.
+  function* atkDeepsong() {
+    const b = B.body, P = G.player, T = K.T();
+    const s = P.x < 640 ? 1 : -1, hx = s > 0 ? WR - 170 : WL + 170, f = -s;
+    pose('volleyFan');
+    yield* glide(hx, FLOOR - 210, 0, aim(f, -0.3), 0.9);
+    G.audio.play('mDeepsongTell');
+    yield* hold(0.55 * T, (e, k) => { pose('volleyDraw', { back: 5 * k, lift: 6 * Math.sin(e * 5) }); b.gill = Math.max(b.gill, k); b.throatT = k; });
+    const notes = 2 + B.phase;
+    for (let i = 0; i < notes; i++) {
+      // the breath before the note: the throat fills, the jaw drops
+      const pre = (i === notes - 1 ? 0.8 : 0.32) * T; // (the last breath is the long one)
+      b.throatT = 1; b.jawT = 0.3;
+      yield* hold(pre, (e, k) => { pose('volleyDraw', { back: 5 + 3 * k, lift: 5 * Math.sin(e * 16) * k }); b.gill = 1; });
+      const mo = mouth(b);
+      b.jawT = 1; b.throatT = 0; b.throat = 0;
+      pose('volleyThrow'); poseKick({ back: -160, tip: 1 });
+      H.ring({ x: mo.x, y: mo.y, r: 26, speed: K.gentle() ? 430 : 500, thick: 24, maxR: 1300 });
+      G.audio.play('mDeepsongRing'); G.fx.shake(5);
+      G.fx.ripple(mo.x, mo.y, 300, 0.4, 0.8);
+      yield* wait(K.hard() ? 0.48 : 0.58); // (v3.2q: 0.42 and 0.5; a dash was barely back between two notes)
+    }
+    b.jawT = 0.3;
+    target(hx, FLOOR - 60, 0, aim(f, 0.25));
+    b.exposed = true;
+    yield* hold(0.9, (e) => pose('snapOpen', { lift: 8 * Math.sin(e * 6), up: 2 * Math.sin(e * 6 + 1) }));
+    b.exposed = false; b.jawT = 0;
+  }
+
+  // a waterspout that walks the shore: from the floor to the top of the sky, nothing gets over it
+  function waterspout(x0, dir, speed) {
+    return H.add({
+      kind: 'waterspout', layer: 'over', x: x0, dir, speed, k: 0,
+      update(dt) {
+        // (it stands up over 0.7 s, and sinks back into the sea over its last hundred pixels at the far wall: motion-check)
+        const left = this.dir > 0 ? WR + 60 - this.x : this.x - (WL - 60);
+        this.k = Math.min(1, this.t / 0.7) * G.clamp(left / 110, 0, 1);
+        if (this.t > 0.7) this.x += this.dir * this.speed * dt;
+        this.srcX = this.x - this.dir * 20;
+        if (Math.random() < dt * 30 * this.k) splash(this.x + G.rand(-30, 30), level(0) - 4, 0.3);
+        if ((this.dir > 0 && this.x > WR + 60) || (this.dir < 0 && this.x < WL - 60)) this.dead = true;
+      },
+      hits(P) { return this.t > 0.7 && this.k > 0.5 && Math.abs(P.x - this.x) < 30; },
+      danger(P) { return [this.x + this.dir * 40, 70, 0.3]; },
+      draw(ctx) {
+        const Pp = palNow(), k = this.k, top = -40, lv = level(0);
+        ctx.save();
+        // the body of it: a column of water, narrow at the sea and wide at the sky, leaning back from the way it walks
+        const edge = (u, sgn) => this.x + sgn * (26 + 64 * u * u) * k + this.dir * -44 * u * u + Math.sin(this.t * 6 + u * 9) * 7 * k;
+        const gr = ctx.createLinearGradient(0, lv, 0, top);
+        gr.addColorStop(0, G.rgba(Pp.boss, 0.55 * k)); gr.addColorStop(0.5, G.rgba(Pp.boss, 0.32 * k)); gr.addColorStop(1, G.rgba(Pp.boss, 0.12 * k));
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        for (let s = 0; s <= 14; s++) { const u = s / 14, y = G.lerp(lv, top, u); if (s) ctx.lineTo(edge(u, -1), y); else ctx.moveTo(edge(u, -1), y); }
+        for (let s = 14; s >= 0; s--) { const u = s / 14; ctx.lineTo(edge(u, 1), G.lerp(lv, top, u)); }
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(6,14,22,' + 0.35 * k + ')'; ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        // its two edges, bright; and bands of foam turning round it
+        ctx.strokeStyle = G.rgba(Pp.hot, 0.55 * k); ctx.lineWidth = 3;
+        for (const sgn of [-1, 1]) { ctx.beginPath(); for (let s = 0; s <= 14; s++) { const u = s / 14, y = G.lerp(lv, top, u); if (s) ctx.lineTo(edge(u, sgn), y); else ctx.moveTo(edge(u, sgn), y); } ctx.stroke(); }
+        for (let i = 0; i < 9; i++) {
+          const u = ((i / 9 + this.t * 0.55) % 1), y = G.lerp(lv, top, u), l = edge(u, -1), r = edge(u, 1);
+          ctx.strokeStyle = G.rgba(Pp.hot, 0.5 * k * (1 - u * 0.6)); ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(l, y + 10); ctx.quadraticCurveTo((l + r) / 2, y - 14, r, y - 6); ctx.stroke();
+        }
+        // the foot of it: a skirt of spray
+        ctx.fillStyle = G.rgba(Pp.hot, 0.3 * k);
+        ctx.beginPath(); ctx.ellipse(this.x, lv - 4, 70 * k, 16 * k, 0, 0, G.TAU); ctx.fill();
+        ctx.drawImage(G.fx.glow(Pp.boss), this.x - 90, lv - 70, 180, 110);
+        ctx.restore();
+      },
+    });
+  }
+
+  // Waterspout: it goes to a wall, bows its head to the water and the coils go down; then a spout stands up out
+  // of the sea beside it, twisting, and walks the whole shore to the far wall. Nothing goes over it: dash
+  // through it. While it walks, the Leviathan bites at you once from behind it.
+  function* atkWaterspout() {
+    const b = B.body, P = G.player, T = K.T();
+    const s = P.x < 640 ? 1 : -1, hx = s > 0 ? WR - 140 : WL + 140;
+    yield* glide(hx, FLOOR - 40, 0, aim(-s, 0.2), 0.9);
+    G.audio.play('mWaterspoutTell');
+    target(hx + s * 20, FLOOR - 80, 0, aim(-s, 0.4));
+    pose('sweepDip');
+    const ws = waterspout(hx - s * 150, -s, K.gentle() ? 250 : B.phase === 3 ? 330 : 290);
+    yield* hold(0.7 * T, (e, k) => { const nm = k < 0.35 ? 'sweepDip' : 'sweepHeave'; if (b.poseName !== nm) pose(nm); });
+    G.audio.play('mWaterspoutHit'); splash(ws.x, level(0) - 4, 1.4);
+    pose('sweepWatch'); poseKick({ up: 260, tip: -2, lift: -300 });
+    yield* wait(0.5);
+    // the one bite, from behind the spout
+    const f = facePlayer();
+    pose('skim');
+    yield* glide(G.clamp(P.x - f * 230, WL + 110, WR - 110), FLOOR - 16, 0, aim(f, 0.12), 0.7, true);
+    yield* snapBite(facePlayer(), 0.6 * T, false);
+    b.exposed = true;
+    yield* hold(0.6, (e) => pose('snapOpen', { lift: 8 * Math.sin(e * 6), up: 2 * Math.sin(e * 6 + 1) }));
+    b.exposed = false;
+  }
+
+  // Pincer Coils: the head lifts in the middle of the shore and looks straight down at you, and a loop of its
+  // body breaks the surface at each wall. The two roll in along the floor at once, pass each other where you
+  // stood, and roll on out: jump each one, or both together if you are where they cross. As they cross, the
+  // head comes down and bites there.
+  function* atkPincerCoils() {
+    const b = B.body, P = G.player, T = K.T();
+    const cx = G.clamp(P.x, WL + 260, WR - 260), f = facePlayer();
+    pose('volleyFan');
+    yield* glide(G.clamp(cx - f * 190, WL + 110, WR - 110), FLOOR - 190, 0, aim(f, 0.55), 0.8);
+    b.fin = 0; G.audio.play('mPincerCoilsTell');
+    yield* hold(0.6 * T, (e, k) => { pose('snapAim', { up: 6 * Math.sin(e * 9), tip: 0.04 * Math.sin(e * 9 + 1) }); b.gill = Math.max(b.gill, k); });
+    // each loop is timed to reach the crossing place at the same moment
+    const tCross = K.hard() ? 1.15 : 1.35;
+    for (const d of [1, -1]) {
+      const x0 = d > 0 ? WL + 80 : WR - 80;
+      splash(x0, level(0) - 4, 1.2);
+      hump(x0, d, Math.max(260, Math.abs(cx - x0) / (tCross - 0.1)), false);
+    }
+    G.audio.play('mPincerCoilsHit');
+    yield* hold(Math.max(0.1, tCross - 0.62 * T), (e) => pose('snapAim', { up: 6 * Math.sin(e * 9) }));
+    yield* snapBite(facePlayer(), 0.62 * T, false);
+    b.exposed = true;
+    yield* hold(0.7, (e) => pose('snapOpen', { lift: 8 * Math.sin(e * 6), up: 2 * Math.sin(e * 6 + 1) }));
+    b.exposed = false;
+  }
+
   B.ATTACKS = {
+    whirlpool: atkWhirlpool, brineRing: atkBrineRing, swallow: atkSwallow, lure: atkLure, deepsong: atkDeepsong, waterspout: atkWaterspout, pincerCoils: atkPincerCoils, // (v3.2k)
     lunge: atkLunge, snap: atkSnap, slam: atkSlam, spouts: atkSpouts, volley: atkVolley, sweep: atkSweep, maw: atkMaw, breaker: atkBreaker, jet: atkJet,
     breach: atkBreach, barnacles: atkBarnacles, thrash: atkThrash, gyre: atkGyre,
     hydra: atkHydra, undertow: atkUndertow,

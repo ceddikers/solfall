@@ -171,7 +171,7 @@
 
   // ------------------------------------------------------------------ the boss
   const B = {
-    id: 'kairo', name: G.T('KAIRO, THE CANYON MONK'), short: G.T('The Monk'), // (v2.9p: was THE CANYON FIST, short Kairo) theme: 'kairo',
+    id: 'kairo', name: G.T('KAIRO, THE CANYON MONK'), short: G.T('The Monk'), theme: 'kairo', // (v2.9p: was THE CANYON FIST, short Kairo. v3.2f: that note had swallowed the theme, so he fought in the Warden's arena)
     snapTurn: true, // (v2.5e) flips at once when it turns: see K.turn
     sub: G.T('He came to spar'), taunt: G.T('he wants another round'),
     blurb: G.T('A martial artist who powers up as the fight goes on'),
@@ -192,9 +192,9 @@
     answer: 'knee', antiAir: 'palm', finale: 'lastwave',
     gaps: [0, 1.05, 0.9, 0.82], // (v3.1f: 1.0, 0.8, 0.72, the bot won 4% on Merciless; v2.4c: phase III 0.64 -> 0.72)
     bags: {
-      1: ['combo', 'combo', 'combo', 'combo', 'throw', 'throw', 'wave', 'wave', 'hailfire'],
-      2: ['combo', 'combo', 'combo', 'combo', 'throw', 'throw', 'wave', 'wave', 'hailfire', 'flare', 'meteor', 'comets'],
-      3: ['combo', 'combo', 'combo', 'combo', 'sweep', 'sweep', 'throw', 'empty', 'empty', 'heel', 'comets', 'hailfire'],
+      1: ['combo', 'combo', 'combo', 'combo', 'throw', 'throw', 'wave', 'wave', 'hailfire', 'slide'],
+      2: ['combo', 'combo', 'combo', 'combo', 'throw', 'throw', 'wave', 'wave', 'hailfire', 'flare', 'meteor', 'comets', 'quake'],
+      3: ['combo', 'combo', 'combo', 'combo', 'sweep', 'sweep', 'throw', 'empty', 'empty', 'heel', 'comets', 'hailfire', 'whirlwind'],
     },
     cards: { 2: [G.T('RISEN'), G.T('Now he means it')], 3: [G.T('STILL SKY'), G.T('Every movement has a meaning')] },
     first: { 1: 'combo', 2: 'risen', 3: 'sun' },
@@ -473,6 +473,16 @@
   };
   B.vuln = () => (B.flare > 0 ? 1.25 : 1); // flaring, he hits harder and is hit harder
   B.dying0 = function () { const b = B.body; b.flareK = 0; b.orb = 0; b.sunK = 0; b.handHip = 0; b.open = 0; };
+  // (v3.2f) the hero's kill (kills.js): he will not take it lying down. He gets up onto his knees first.
+  B.killRise = function* () {
+    const b = B.body;
+    if (!(b.lie > 0.05)) return;
+    b.pose = 'kneel'; b.fast = false; b.face = G.sign(G.player.x - b.x) || b.face;
+    G.audio.play('kBreath');
+    G.fx.dust(b.x, FLOOR, 4, { speed: [30, 140], size: [6, 11], up: 40 });
+    yield* tween(b, { lie: 0 }, 0.5, E.outCubic);
+    yield* wait(0.25);
+  };
   B.choose = function () {
     if (B.gaspDue) { B.gaspDue = false; return 'gasp'; } // Flare Up burnt out
     return '';
@@ -1492,7 +1502,411 @@
     G.audio.play('stomp');
   }
 
+  // ------------------------------------------------------------------ seven more (v3.2m)
+  // Two for each aspect (aspects.js: only met in that aspect) and one for each phase.
+
+  // a wheel of light thrown flat: out along one line and home along the other
+  function sunDisc(x0, dir, yOut, yBack, speed, home) {
+    return H.add({
+      kind: 'disc', layer: 'over', x: x0, y: yOut, dir, back: false, done: false, spin: 0,
+      update(dt) {
+        this.spin += dt * 26; this.srcX = this.x - this.dir * 20;
+        this.kind = this.y > FLOOR - 70 ? 'wave' : 'crescent'; // (low: jump it; high: stay under it)
+        this.x += this.dir * speed * dt;
+        if (!this.back) {
+          if ((this.dir > 0 && this.x > WR - 40) || (this.dir < 0 && this.x < WL + 40)) { this.back = true; this.turn = 0.22; this.dir = -this.dir; G.audio.play('mSunwheelTick'); G.fx.glint(this.x, this.y, 22, G.pal().hot, 0.16); }
+        } else {
+          if (this.turn > 0) { this.turn -= dt; this.x -= this.dir * speed * dt; this.y = G.lerp(yBack, yOut, Math.max(0, this.turn) / 0.22); }
+          else this.y = yBack;
+          if ((this.x - home()) * this.dir > 0) { this.dead = true; this.done = true; }
+        }
+        if (Math.random() < 0.6) G.fx.spawn({ kind: 'spark', x: this.x, y: this.y + G.rand(-6, 6), vx: -this.dir * G.rand(60, 200), vy: G.rand(-30, 30), life: G.rand(0.12, 0.3), size: G.rand(1.4, 2.6), color: G.pal().hot });
+      },
+      hits(Pl) { return !(this.back && this.turn > 0) && G.rectsOverlap(Pl.box(), { cx: this.x, cy: this.y, hw: 24, hh: 9 }); },
+      draw(ctx) {
+        const P = G.pal();
+        ctx.save(); ctx.translate(this.x, this.y); ctx.globalCompositeOperation = 'lighter';
+        D.glow(ctx, P.boss, 0, 0, 46, 0.7);
+        ctx.scale(1, 0.34);
+        ctx.strokeStyle = G.rgba(P.hot, 1); ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 26, 0, G.TAU); ctx.stroke();
+        ctx.strokeStyle = G.rgba(P.boss, 0.9); ctx.lineWidth = 3;
+        for (let i = 0; i < 4; i++) { const a = this.spin + i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 26, Math.sin(a) * 26); ctx.stroke(); }
+        ctx.restore();
+      },
+    });
+  }
+
+  // Sunwheel (the Sunfist's): he crosses his arms and a wheel of light spins up between his hands. Where his
+  // hands are when he lets it go says its line. Held up by his shoulder: it flies at the height of a jump (stay
+  // on the ground), turns at the wall and comes home along the floor (jump it). Held down by his hip: the
+  // other way about. From the second phase he throws it twice.
+  function* atkSunwheel() {
+    const b = B.body, P = G.player, T = K.T();
+    const n = B.phase >= 2 ? 2 : 1;
+    let high = K.chance(0.5, 'high');
+    for (let i = 0; i < n; i++) {
+      facePlayer();
+      const f = b.face;
+      b.fast = false; b.pose = 'crossArms'; b.orb = 0.4;
+      G.audio.play('mSunwheelTell', { dur: 0.6 * T });
+      yield* wait((i ? 0.3 : 0.42) * T);
+      b.pose = high ? 'cupUp' : 'cupDown'; b.orb = 0.8;
+      K.aura(b.x, b.y, G.pal().boss, 14, 70, 4);
+      yield* wait(0.3 * T);
+      b.fast = true; b.pose = 'fling'; b.orb = 0;
+      G.audio.play('mSunwheelGo'); G.audio.play('mSunwheelHit');
+      const yHi = gy(b.x) - 132, yLo = gy(b.x) - 20;
+      const d = sunDisc(b.x + f * 40, f, high ? yHi : yLo, high ? yLo : yHi, K.gentle() ? 740 : 880, () => b.x + f * 30);
+      yield* wait(0.2);
+      b.fast = false; b.pose = 'guardL';
+      while (!d.dead) yield;
+      // caught
+      b.fast = true; b.pose = 'cup'; G.audio.play('mSunwheelTick');
+      G.fx.ring(b.x + f * 30, b.y - 50, { r0: 30, r1: 6, life: 0.18, color: G.pal().hot, width: 3 });
+      yield* wait(0.16);
+      high = !high;
+    }
+    b.pose = 'land'; b.exposed = true;
+    yield* wait(0.7 * PW());
+    b.exposed = false;
+  }
+
+  // Starfield (the Sunfist's): he gathers light and flicks small stars at you one after another; each stops
+  // where you were and hangs there, harmless. Then he lifts a fist, and closes it: they burst in the order he
+  // threw them. Keep moving while he throws, so they string out; then walk back along the string, behind the
+  // bursts (the first ones are gone by the time you reach them), or cut one out of the air to make a safe place.
+  function* atkStarfield() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    b.fast = false; b.pose = 'gather';
+    G.audio.play('mStarfieldTell', { dur: 0.5 * T });
+    yield* wait(0.5 * T);
+    const n = (B.phase === 1 ? 4 : B.phase === 2 ? 5 : 6) + (K.hard() ? 1 : 0), stars = [];
+    for (let i = 0; i < n; i++) {
+      facePlayer();
+      b.fast = true; b.pose = i % 2 ? 'shootB' : 'shootA';
+      const sx = b.x + b.face * 30, sy = b.y - 70, tx = G.clamp(P.x, WL + 40, WR - 40), ty = Math.min(FLOOR - 30, P.y - 30);
+      const st = { x: tx, y: ty, k: 0, live: true, swell: 0 };
+      st.orb = H.orb(sx, sy, 0, 0, {
+        r: 12, life: 30,
+        steer(o, dt) {
+          st.k = Math.min(1, st.k + dt / 0.34);
+          const q = E.outCubic(st.k), px = G.lerp(sx, tx, q), py = G.lerp(sy, ty, q) + (st.k >= 1 ? Math.sin(o.t * 5 + i) * 4 : 0);
+          o.vx = (px - o.x) / Math.max(dt, 1e-3); o.vy = (py - o.y) / Math.max(dt, 1e-3);
+          o.r = 12 + 10 * st.swell;
+        },
+      });
+      st.orb.hits = () => false; // (a star does not hurt to touch: only its burst does)
+      stars.push(st);
+      G.audio.play('mStarfieldGo');
+      yield* wait(K.hard() ? 0.24 : 0.3);
+    }
+    // the fist goes up
+    b.fast = false; b.pose = 'powerC';
+    G.audio.play('mStarfieldTell', { dur: 0.55 * T });
+    yield* wait(0.55 * T);
+    b.fast = true; b.pose = 'hammer'; G.audio.play('mStarfieldTick');
+    for (const st of stars) {
+      if (st.orb.dead) continue; // (cut down: it does not burst)
+      const o = st.orb;
+      let e = 0;
+      while (e < 0.2 && !o.dead) { e += yield; st.swell = e / 0.2; }
+      if (o.dead) continue;
+      const x = o.x, y = o.y, R = 104;
+      o.dead = true;
+      G.audio.play('mStarfieldHit'); G.fx.shake(6);
+      G.fx.ring(x, y, { r0: 14, r1: R + 10, life: 0.28, color: G.pal().hot, width: 8 });
+      G.fx.burst(x, y, { n: 18, color: G.pal().boss, speed: [150, 560], life: [0.2, 0.5], size: [2.5, 6] });
+      G.fx.light(x, y, 260, G.pal().hot, 0.25, 0.35);
+      H.add({ kind: 'burst', x, update() { if (this.t > 0.09) this.dead = true; }, hits(Pl) { return G.circleRect(x, y, R, Pl.box()); } });
+      yield* wait(0.06);
+    }
+    b.fast = false; b.pose = 'spent'; b.exposed = true;
+    yield* wait(0.9 * PW());
+    b.exposed = false;
+  }
+
+  // a rock off the canyon floor: sliding along it (jump), or broken into pieces that fall
+  function boulder(x0, dir, speed) {
+    return H.add({
+      kind: 'wave', boulder: true, layer: 'over', x: x0, y: FLOOR - 24, dir, rot: 0, // ('wave': a thing along the floor to jump, as the tools' scripted hero knows it)
+      update(dt) {
+        this.x += this.dir * speed * dt; this.rot += this.dir * speed * dt / 24; this.srcX = this.x - this.dir * 20;
+        if (Math.random() < dt * 30) G.fx.dust(this.x - this.dir * 20, FLOOR, 1, { dir: -this.dir, speed: [30, 160], size: [5, 9], up: 20, a: 0.4 });
+        if (this.x < WL + 20 || this.x > WR - 20) {
+          this.dead = true; G.audio.play('mStoneFistHit'); G.fx.shake(6);
+          G.fx.burst(this.x, FLOOR - 24, { n: 12, color: '60,44,36', speed: [120, 460], angle: this.dir > 0 ? Math.PI : 0, spread: 1.6, life: [0.4, 0.9], size: [3, 8], kind: 'chunk', grav: 1300 });
+        }
+      },
+      hits(Pl) { return G.rectsOverlap(Pl.box(), { cx: this.x, cy: this.y, hw: 21, hh: 22 }); },
+      draw(ctx) {
+        ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rot);
+        ctx.beginPath(); ctx.moveTo(-24, -8); ctx.lineTo(-12, -24); ctx.lineTo(12, -22); ctx.lineTo(25, -4); ctx.lineTo(18, 20); ctx.lineTo(-8, 24); ctx.lineTo(-24, 10); ctx.closePath();
+        ctx.fillStyle = 'rgba(52,36,30,1)'; ctx.fill();
+        ctx.save(); ctx.clip();
+        for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? 'rgba(84,54,40,0.9)' : 'rgba(36,24,22,0.9)'; ctx.fillRect(-28, -24 + i * 13, 56, 6); }
+        ctx.restore();
+        ctx.strokeStyle = G.rgba(G.pal().boss, 0.95); ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.strokeStyle = G.rgba(G.pal().hot, 0.7); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-12, -24); ctx.lineTo(-2, 0); ctx.lineTo(18, 20); ctx.stroke();
+        ctx.restore();
+      },
+    });
+  }
+
+  // Stone Fist (the Iron Grip's): he stamps, and a slab of the canyon floor stands up in front of him. Then
+  // he hits it. Fist drawn back level at his shoulder: a straight blow, and the slab goes off along the floor
+  // at you (jump it). Fist dropped to his hip and his knees bent: a rising blow, and it breaks into pieces
+  // that are thrown up and come down round where you stand (walk out from under them). From the second phase
+  // he does both, one after the other.
+  function* atkStoneFist() {
+    const b = B.body, P = G.player, T = K.T();
+    const n = B.phase >= 2 ? 2 : 1;
+    let low = K.chance(0.5, 'rise');
+    for (let i = 0; i < n; i++) {
+      facePlayer();
+      const f = b.face, sx = clampX(b.x + f * 62);
+      b.fast = true; b.pose = 'plant';
+      G.audio.play('mStoneFistHit'); G.fx.shake(6); crackSlab(sx, 0.4);
+      G.fx.dust(sx, FLOOR, 5, { speed: [40, 220], size: [6, 11], up: 50 });
+      // the slab, standing up out of the floor
+      const slab = { k: 0, gone: false };
+      H.add({ kind: 'mark', layer: 'over', update(dt) { if (slab.gone) this.dead = true; else slab.k = Math.min(1, slab.k + dt / 0.2); }, draw(ctx) {
+        const h = 104 * E.outBack(slab.k), P2 = G.pal();
+        // a slab of the canyon floor on end: banded like the cliffs, lit down one edge, cracked where it tore free
+        ctx.save();
+        ctx.beginPath(); ctx.moveTo(sx - 26, FLOOR + 2); ctx.lineTo(sx - 21, FLOOR - h * 0.6); ctx.lineTo(sx - 14, FLOOR - h); ctx.lineTo(sx + 12, FLOOR - h - 10); ctx.lineTo(sx + 22, FLOOR - h * 0.5); ctx.lineTo(sx + 26, FLOOR + 2); ctx.closePath();
+        ctx.fillStyle = 'rgba(52,36,30,1)'; ctx.fill();
+        ctx.save(); ctx.clip();
+        for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? 'rgba(84,54,40,0.9)' : 'rgba(36,24,22,0.9)'; ctx.fillRect(sx - 30, FLOOR - h - 12 + i * h / 4.4, 60, h / 9); }
+        ctx.fillStyle = G.rgba(P2.boss, 0.22); ctx.fillRect(sx - 30, FLOOR - h - 12, 14, h + 14);
+        ctx.restore();
+        ctx.strokeStyle = G.rgba(P2.boss, 0.9); ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = G.rgba(P2.hot, 0.6); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(sx - 4, FLOOR - h - 4); ctx.lineTo(sx + 4, FLOOR - h * 0.6); ctx.lineTo(sx - 6, FLOOR - h * 0.3); ctx.stroke();
+        ctx.restore();
+        // rubble at its foot
+        ctx.fillStyle = 'rgba(40,28,24,1)';
+        for (const [ox, r] of [[-34, 7], [-22, 5], [30, 8], [20, 4]]) { ctx.beginPath(); ctx.arc(sx + ox, FLOOR - r * 0.6, r * slab.k, 0, G.TAU); ctx.fill(); }
+      } });
+      yield* wait(0.24);
+      b.fast = false; b.pose = low ? 'hipsP' : 'hayC';
+      G.audio.play('mStoneFistTell', { dur: 0.5 * T });
+      yield* wait((i ? 0.4 : 0.52) * T);
+      b.fast = true; b.pose = low ? 'riseC' : 'hayP';
+      G.audio.play('mStoneFistHit'); G.audio.play('mStoneFistHit'); G.fx.shake(8); G.fx.stop(0.05);
+      slab.gone = true;
+      G.fx.burst(sx, FLOOR - 50, { n: 12, color: '60,44,36', speed: [120, 460], angle: low ? -Math.PI / 2 : (f > 0 ? 0 : Math.PI), spread: 1.4, life: [0.3, 0.8], size: [3, 7], kind: 'chunk', grav: 1300 });
+      if (low) {
+        const m = (B.phase === 3 ? 4 : 3) + (K.hard() ? 1 : 0), g = 1100, tf = 0.95;
+        for (let j = 0; j < m; j++) {
+          const tx = G.clamp(P.x + (j - (m - 1) / 2) * 96 + P.vx * 0.2, WL + 40, WR - 40);
+          H.orb(sx, FLOOR - 90, (tx - sx) / tf, (90 - 16 - 0.5 * g * tf * tf) / tf, { r: 13, grav: g, life: 4, tint: { boss: '150,110,90', hot: '255,214,170' }, onPop: (o) => crackSlab(o.x, 0.2) });
+        }
+      } else boulder(sx + f * 10, f, K.gentle() ? 600 : 700);
+      yield* wait(0.3);
+      b.fast = false; b.pose = 'land';
+      yield* wait(0.25);
+      low = !low;
+    }
+    b.exposed = true;
+    yield* wait(0.75 * PW());
+    b.exposed = false;
+  }
+
+  // Thunderclap (the Iron Grip's): he comes in close, throws both arms out wide, chest forward, and holds
+  // them there. Then he claps, once, and the air goes out from his hands in a ring: but only so far. Back off
+  // out of its reach, or dash through it. From the second phase he is on you with a straight punch the
+  // moment the ring has gone.
+  function* atkThunderclap() {
+    const b = B.body, P = G.player, T = K.T();
+    if (Math.abs(P.x - b.x) > 250) yield* dashTo(P.x - (G.sign(P.x - b.x) || 1) * 180, 1100);
+    facePlayer();
+    b.fast = false; b.pose = 'fling';
+    G.audio.play('mThunderclapTell', { dur: 0.6 * T });
+    const reach = 290;
+    let e = 0;
+    // (a quiet tell, v3.2p: when he is going to hold the clap long, his eyes are shut from the moment his arms go out)
+    const late = K.chance(0.35, 'late'), hold = (late ? 0.95 : 0.6) * T;
+    if (late) b.eyesShut = 1;
+    while (e < hold) { const dt = yield; e += dt; if (Math.random() < dt * 30) G.fx.spawn({ x: b.x + G.rand(-reach, reach), y: b.y - G.rand(20, 110), vx: (b.x - (b.x + G.rand(-reach, reach))) * 2, vy: 0, life: 0.3, size: G.rand(1.4, 2.6), color: G.pal().boss }); }
+    b.eyesShut = 0;
+    b.fast = true; b.pose = 'push';
+    G.audio.play('mThunderclapTick'); G.audio.play('mThunderclapHit'); G.fx.shake(10); G.fx.stop(0.05);
+    H.ring({ x: b.x + b.face * 20, y: b.y - 56, r: 26, speed: K.gentle() ? 600 : 720, thick: 24, maxR: reach });
+    G.fx.lines(b.x + b.face * 20, b.y - 56, 12, G.pal().hot, { r0: 20, speed: [300, 700] });
+    yield* wait(reach / 720 + 0.08);
+    if (B.phase >= 2) {
+      facePlayer();
+      const tx = P.x - b.face * 78;
+      if ((tx - b.x) * b.face > 30) yield* dashTo(tx, 1300);
+      facePlayer();
+      b.fast = false; b.pose = 'crossC';
+      punch({ tele: 0.26 * T, pose: 'cross', r: 104, heavy: true, last: true });
+      yield* stepIn(0.26 * T, 24);
+      yield* wait(0.2);
+    }
+    b.fast = false; b.pose = 'land'; b.exposed = true;
+    yield* wait(0.7 * PW());
+    b.exposed = false;
+  }
+
+  // Slide: he sinks very low, one leg out along the floor, and comes at you along the ground in a long slide.
+  // Jump it. If you are over him or behind him when it stops he is already turning, and a kick comes up off
+  // the floor at you: be coming down away from him, not on top of him. He is open after.
+  function* atkSlide() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    const dir = b.face;
+    b.fast = false; b.pose = 'squat';
+    G.audio.play('mSlideTell');
+    K.gentleLane(b.x, clampX(b.x + dir * 480), 0.5 * T, { h: 70 });
+    yield* wait(0.5 * T);
+    G.fx.glint(b.x + dir * 30, FLOOR - 16, 24, G.pal().hot); G.audio.play('glint');
+    yield* wait(0.14);
+    b.fast = true; b.pose = 'dashLow'; b.hurt = true;
+    G.audio.play('mSlideGo'); G.audio.play('mSlideTick');
+    const x0 = b.x, tx = clampX(b.x + dir * (B.phase === 1 ? 460 : 540)), dur = Math.abs(tx - x0) / (K.gentle() ? 820 : 940);
+    let e = 0;
+    while (e < dur) {
+      const dt = yield; e += dt;
+      b.x = G.lerp(x0, tx, E.outQuad(Math.min(1, e / dur))); b.y = gy(b.x);
+      trail(b, dt);
+      if (Math.random() < dt * 50) G.fx.dust(b.x - dir * 20, FLOOR, 1, { dir: -dir, speed: [60, 260], size: [5, 10], up: 24, a: 0.4 });
+    }
+    b.hurt = false; b.fast = false;
+    // the turn: only if the hero is over him or behind him
+    const dx = P.x - b.x;
+    if ((dx * dir < 30 && Math.abs(dx) < 190) || (P.y < FLOOR - 60 && Math.abs(dx) < 150)) {
+      facePlayer();
+      b.pose = 'hips';
+      kick({ r: 132, a0: -2.5, a1: -0.25, tele: 0.3 * T, pose: 'riseKick', y: -30 });
+      yield* wait(0.3 * T + 0.2);
+    }
+    b.pose = 'land'; b.exposed = true;
+    yield* wait(0.8 * PW());
+    b.exposed = false;
+  }
+
+  // Quake: both fists go up over his head, together, and stay there, longer than you think. Then they come down
+  // on the canyon floor: a ripple runs out both ways (jump it), and the blow shakes rock loose from above. It
+  // falls on marks, three or four pieces, one after another, each where you are heading. Jump, then keep
+  // stepping off the marks.
+  function* atkQuake() {
+    const b = B.body, P = G.player, T = K.T();
+    if (Math.abs(P.x - b.x) > 420) yield* dashTo(P.x - (G.sign(P.x - b.x) || 1) * 300, 1000);
+    facePlayer();
+    b.fast = false; b.pose = 'hammer';
+    G.audio.play('mQuakeTell', { dur: 0.9 * T });
+    K.aura(b.x, b.y, G.pal().boss, 16, 80, 5);
+    // (a quiet tell, v3.2p: the long hold is settled already. If it is coming, his aura flares a second time, smaller,
+    // as the fists reach the top)
+    const lateQ = K.chance(0.5, 'late');
+    yield* wait(0.3 * T);
+    if (lateQ) { K.aura(b.x, b.y, G.pal().hot, 12, 110, 4); b.flick = 1; }
+    yield* wait(0.2 * T);
+    b.flick = 0;
+    // the hold
+    const hang = (lateQ ? 0.5 : 0.28) * T;
+    let e = 0;
+    while (e < hang) { const dt = yield; e += dt; if (Math.random() < dt * 20) G.fx.dust(b.x + G.rand(-30, 30), FLOOR, 1, { speed: [10, 60], size: [4, 7], up: 30, a: 0.3 }); }
+    G.fx.glint(b.x, b.y - 120, 30, G.pal().hot); G.audio.play('glint');
+    yield* wait(0.12);
+    b.fast = true; b.pose = 'smash';
+    G.audio.play('mQuakeHit'); G.audio.play('mQuakeHit'); G.fx.shake(16); G.fx.stop(0.07); G.fx.punch(0.03);
+    crackSlab(b.x + b.face * 30, 1);
+    K.crush(b.x + b.face * 34, FLOOR - 30, 60, 34, 1);
+    for (const d of [-1, 1]) H.shockwave(b.x + d * 50, d, K.gentle() ? 420 : 480, 46);
+    G.fx.thud(b.x + b.face * 30, FLOOR, 1.6, { col: G.pal().boss });
+    const n = (B.phase === 3 ? 4 : 3) + (K.hard() ? 1 : 0);
+    yield* wait(0.25);
+    for (let i = 0; i < n; i++) {
+      const x = i % 2 === 0 ? G.clamp(P.x + P.vx * 0.35 + G.rrand(-20, 20), WL + 50, WR - 50) : G.rrand(WL + 70, WR - 70);
+      H.meteor({ x, tele: 0.8 * T });
+      yield* wait(0.3);
+    }
+    b.fast = false; b.pose = 'spent'; b.exposed = true;
+    yield* wait(0.9 * PW());
+    b.exposed = false;
+  }
+
+  // Whirlwind: his hips turn, he draws one sharp breath, and he spins: a top, crossing the floor to the far
+  // wall. Dash through it, or jump it. Watch him at the wall. If he runs up it, he comes back through the air
+  // at the height of a jump: stay on the ground. If he sinks at the foot of it with a hand on the stone, he
+  // comes back along the floor: dash or jump again. He lands dizzy, and is open for a long moment.
+  function* atkWhirlwind() {
+    const b = B.body, P = G.player, T = K.T();
+    facePlayer();
+    const dir = b.face, hurt0 = G.feats.hurts();
+    b.fast = false; b.pose = 'hips';
+    G.audio.play('mWhirlwindTell');
+    K.gentleLane(b.x, dir > 0 ? WR - 60 : WL + 60, 0.55 * T, { h: 80 });
+    yield* wait(0.55 * T);
+    // (a quiet tell, v3.2p: which way he comes back is settled before he spins. His aura cracks once if he will
+    // run up the wall, and twice, quickly, if he will come back along the floor. The wall says it again later.)
+    const lowBack = K.chance(0.5, 'low');
+    G.audio.play('mWhirlwindTick'); b.flick = 1;
+    yield* wait(0.12);
+    if (lowBack) { b.flick = 0; yield* wait(0.07); G.audio.play('mWhirlwindTick'); b.flick = 1; K.aura(b.x, b.y, G.pal().boss, 12, 60, 3); yield* wait(0.1); }
+    b.fast = true; b.pose = 'spinKick'; b.hurt = true; b.air = true;
+    // the wind he makes: bands of it turning round him, wide at his shoulders, and the dust they carry
+    const wind = H.add({ kind: 'mark', layer: 'over', k: 0, update(dt) { this.k = Math.min(1, this.k + dt * 5); if (!b.hurt && !this.hold) this.dead = true; }, draw(ctx) {
+      const Pw = G.pal(), k = this.k;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (let i = 0; i < 5; i++) {
+        const u = i / 4, y = b.y - 8 - 84 * u, rx = (26 + 34 * u) * k, ph = this.t * (13 - i) + i * 1.3;
+        ctx.strokeStyle = G.rgba(i % 2 ? Pw.hot : Pw.boss, (0.75 - 0.3 * u) * k); ctx.lineWidth = 3.4 - u * 1.4;
+        ctx.beginPath(); ctx.ellipse(b.x, y, rx, 7 + 3 * u, 0, ph, ph + 3.6); ctx.stroke();
+      }
+      ctx.restore();
+    } });
+    const far = dir > 0 ? WR - 60 : WL + 60, sp = K.gentle() ? 620 : K.hard() ? 780 : 700;
+    let x0 = b.x, dur = Math.abs(far - x0) / sp, e = 0, wt = 0;
+    while (e < dur) {
+      const dt = yield; e += dt; wt -= dt;
+      b.x = G.lerp(x0, far, Math.min(1, e / dur)); b.y = gy(b.x); b.spin = (b.spin || 0) + dt * 26 * dir;
+      trail(b, dt);
+      if (wt <= 0) { wt = 0.16; G.audio.play('mWhirlwindGo'); G.fx.dust(b.x, FLOOR, 2, { speed: [60, 240], size: [5, 10], up: 30, a: 0.4 }); }
+    }
+    // the wall (v3.2n: he always came back high, so the floor was always safe). He runs up it and comes back
+    // through the air; or he sinks at the foot of it, one hand on the stone, and comes back along the floor.
+    const hgt = 150;
+    G.audio.play('mWhirlwindHit'); G.fx.shake(5);
+    G.fx.dust(far + dir * 10, FLOOR - (lowBack ? 10 : 60), 4, { dir: -dir, speed: [60, 260], size: [5, 10], up: 30 });
+    wind.hold = true; b.hurt = false;
+    e = 0;
+    const turnT = 0.3 * T;
+    while (e < turnT) {
+      const dt = yield; e += dt;
+      const k = Math.min(1, e / turnT);
+      b.spin = (b.spin || 0) + dt * 10 * dir * (1 - k);
+      if (lowBack) { b.pose = 'squat'; b.spin = 0; b.y = gy(b.x); }
+      else b.y = gy(b.x) - hgt * E.outCubic(k);
+    }
+    if (lowBack) { G.audio.play('mWhirlwindTick'); G.fx.glint(b.x - dir * 20, FLOOR - 20, 22, G.pal().hot); }
+    b.pose = 'spinKick'; b.hurt = true; wind.hold = false;
+    const home = clampX(dir > 0 ? Math.min(far - 520, P.x - 200) : Math.max(far + 520, P.x + 200));
+    x0 = b.x; dur = Math.abs(home - x0) / (sp * 1.1); e = 0;
+    while (e < dur) {
+      const dt = yield; e += dt;
+      const k = Math.min(1, e / dur);
+      b.x = G.lerp(x0, home, k);
+      // (high: level at the height of a jump, and down in the last tenth; low: along the floor)
+      const lift = lowBack ? 0 : k > 0.88 ? (1 - k) / 0.12 : 1;
+      b.y = gy(b.x) - hgt * lift; b.spin = (b.spin || 0) - dt * 26 * dir;
+      trail(b, dt);
+      if (Math.random() < dt * 8) G.audio.play('mWhirlwindGo');
+    }
+    b.hurt = false; b.air = false; b.spin = 0; b.flick = 0; b.y = gy(b.x);
+    G.feats.clean('whirl', hurt0);
+    G.fx.dust(b.x, FLOOR, 5, { speed: [60, 260], size: [6, 11], up: 30 });
+    G.audio.play('mWhirlwindHit');
+    b.fast = false; b.pose = 'spent'; b.exposed = true;
+    yield* wait(1.15 * PW());
+    b.exposed = false;
+  }
+
   B.ATTACKS = {
+    sunwheel: atkSunwheel, starfield: atkStarfield, stoneFist: atkStoneFist, thunderclap: atkThunderclap, slide: atkSlide, quake: atkQuake, whirlwind: atkWhirlwind, // (v3.2m)
     combo: atkCombo, throw: atkThrow, wave: () => atkWave({}), sweep: () => atkWave({ sweep: true }), hailfire: () => atkHailfire(false),
     risen: () => atkHailfire(true), flare: atkFlare, gasp: atkGasp, meteor: atkMeteor, comets: atkComets,
     palm: atkPalm, knee: atkKnee, // (the kit's answers: B.antiAir, B.answer)

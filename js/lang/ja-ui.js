@@ -195,6 +195,7 @@ G.i18n.add({
   // ---- Help: your meters
   'The bars at the top left, and what fills them.': '画面左上のゲージと、それをためる方法。',
   'Health': '体力',
+  'Held': '所持中',
   'The diamonds. Most attacks cost one; a few, marked by a tell, cost two.': 'ひし形の数。ほとんどの攻撃で1減る。予備動作で見分けられる一部の攻撃は2減る。',
   'Starlight': '星光',
   'Three segments, filled by landing hits and by perfect dodges. Spend one on your special or on mending.': '3本のゲージ。攻撃を当てるかジャスト回避でたまる。1本で特技か回復が使える。',
@@ -203,6 +204,17 @@ G.i18n.add({
   'A rank from C to SS that climbs as you hit and dodge without being hit. Each rank adds 3% damage. It drains when you stop, and a blow taken costs most of it.': 'CからSSまでのランク。被弾せずに攻撃と回避を続けると上がる。1ランクごとに与ダメージ+3%。手を止めると下がり、被弾すると大きく減る。',
   'Your greatest attack. Its bar fills as you deal damage; press once when it is full. Nothing can touch you while it plays, and it breaks a ward outright.': '最大の大技。ダメージを与えるとゲージがたまり、満タンで一度押す。発動中は何も当たらず、結界も一撃で破る。',
   'Flourish': '見得',
+  'Swap weapon': '武器の持ち替え',
+  // (v3.2q)
+  'Moves list': '技の一覧', 'Skip the road, try again': '道を飛ばす、やり直す',
+  'Crown (a set\'s power)': '冠（セットの力）', '<kbd>F</kbd> or <kbd>U</kbd>': '<kbd>F</kbd> または <kbd>U</kbd>',
+  'Swap weapon (once a hero has two)': '武器の持ち替え（二つ目を得た後）',
+  'Finish a fallen boss': '倒れたボスにとどめ',
+  '<kbd>E</kbd> beside it. <kbd>Space</kbd> skips the kill; hold Dash to hurry it': 'そばで <kbd>E</kbd>。<kbd>Space</kbd> で演出を飛ばす。ダッシュ長押しで早送り',
+  'Skip ahead on the road': '道を先へ飛ばす', 'hold <kbd>R</kbd>': '<kbd>R</kbd> を長押し',
+  'D-pad up swaps weapon; hold D-pad down to skip ahead on the road. Every key can be changed in Settings, Controls.': '十字キー上で武器の持ち替え。十字キー下の長押しで道を先へ飛ばす。キーはすべて設定の操作で変更できる。',
+  '<b>Aspects.</b> A portal may name an aspect after its boss. That boss wears another colour, uses some moves more and others less, and has two moves no other form has. Its health and damage are the same.': '<b>相。</b>門にボスの名に続けて相が記されることがある。そのボスは色が変わり、技の出る割合が変わり、その相だけの技を二つ持つ。体力と攻撃力は同じ。',
+  'Change to your other weapon where you stand. You keep your health, Starlight and Dawnbreak.': 'その場でもう一方の武器に持ち替える。体力・星光・暁光はそのまま。',
   'A salute that leaves you open for most of a second. Finishing one raises Flow and Dawnbreak.': '1秒近く無防備になる決めポーズ。最後まで決めるとフローと暁光が上がる。',
   'A flourish finished while the boss is in the middle of an attack. Worth three times as much.': 'ボスの攻撃中に決めた見得（大見得）。効果は3倍。',
   // ---- Help: staying alive

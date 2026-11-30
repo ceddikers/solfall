@@ -451,6 +451,7 @@ ul.tips b { color: var(--ink); font-weight: 600; }
 .setrule { display: block; margin-top: 0.45em; opacity: 0.72; font-style: italic; }
 .setswap { display: block; margin-top: 0.35em; color: #ffb38a; }
 .setcrown { display: block; margin-top: 0.35em; color: var(--tagc, #fff); letter-spacing: 0.04em; }
+.setcrown.delta { color: #ffd68c; font-weight: 600; }
 .crownline b { color: var(--tagc); }
 
 #flow { position: absolute; right: 58px; top: 58px; display: flex; align-items: center; gap: 9px; opacity: 0; transition: opacity 0.4s; }

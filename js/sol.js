@@ -905,6 +905,8 @@
     const b = B.body;
     B.glaring = false; B.glareHit = false; B.armor = false; B.stuck = false;
     B.decoys = null; B.echo = null; B.ringOut = null; B.lash = null; B.steps = null; B.lensSpot = null; B.diveShadow = null;
+    B.circ = null; B.longSh = null; // (v3.2r)
+    for (const h of B.hands) h.snap = false;
     if (B.flyBlade) { B.flyBlade = null; b.blade = true; }
     B.total = 0; B.lightK = 1;
     if (B.form !== 'noon') { b.hidden = false; b.alpha = 1; }
@@ -1708,6 +1710,86 @@
     hand.busy = false;
   }
 
+  // Sunskip: a hand comes down to one end of the ridge with a spark of her light pinched behind its thumb,
+  // and cocks a finger at it. Cocked a little, it flicks the spark low: it skips fast along the ridge in
+  // short hops (jump it). Cocked right back, the hand trembling, it flicks hard: the spark goes in great
+  // bounds, and its shadow shows where each will land (stand between, and let it fly over you).
+  function* atkSunskip() {
+    const P = G.player, h0 = P.x > MID ? B.hands[0] : B.hands[1];
+    const hand = h0.broken ? nearHand() : h0, hard = K.chance(0.5, 'high');
+    const dir = -hand.side, x0 = hand.side < 0 ? WL + 96 : WR - 96, y0 = FLOOR - 78;
+    hand.busy = true; hand.topen = 0.15; hand.tcurl = hard ? 1.7 : 1.1; hand.trot = (hard ? 0.8 : 0.4) * hand.side;
+    const tele = (hard ? 0.95 : 0.65) * T();
+    AU.play('solHand'); AU.play('mSunskipTell', { dur: tele + 0.5 });
+    yield* handMove(hand, x0, y0, 0.5);
+    const sk = skipper(hand, dir, hard);
+    // (the wind-up is the tell: a short one and a still hand, or a long one, the hand drawn back and shaking)
+    yield* handTell([hand], tele, (h, k, dt, e) => {
+      h.tx = x0 - dir * (hard ? 30 : 8) * k + (hard ? Math.sin(e * 48) * 3 * k : 0); h.ty = y0 - (hard ? 16 : 0) * k;
+      sk.k = k;
+      if (Math.random() < dt * (hard ? 50 : 20)) spark(sk.x + G.rand(-6, 6), sk.y + G.rand(-6, 6), G.rand(-60, 60), -G.rand(20, 160), BURN, 0.3);
+    });
+    // the flick
+    hand.snap = true; hand.tx = x0 + dir * 46; hand.ty = y0; hand.topen = 1; hand.tcurl = 0; hand.trot = 0.2 * hand.side;
+    AU.play('mSunskipGo'); G.fx.shake(hard ? 6 : 3);
+    sk.go();
+    yield* wait(0.2);
+    hand.snap = false; hand.low = true;
+    let e = 0;
+    while (!sk.dead && e < 2.6) { const dt = yield; e += dt; }
+    hand.low = false;
+    AU.play('solHand', { vol: 0.6 });
+    yield* handMove(hand, HAND_REST[hand.i].x, HAND_REST[hand.i].y, 0.55);
+    hand.busy = false;
+  }
+  // the spark: held at the fingertip, then skipping along the ridge (low and fast, or in great bounds)
+  function skipper(hand, dir, hard) {
+    const sp = (hard ? 500 : 620) * (K.hard() ? 1.08 : K.gentle() ? 0.88 : 1), hop = hard ? G.rand(250, 330) : 118, hgt = hard ? 236 : 44, r = 14;
+    const first = hard ? G.rand(130, 220) : 76;
+    return H.add({
+      kind: 'skip', layer: 'over', x: hand.x, y: hand.y, dir, held: true, k: 0, xs: 0, ys: 0, land: 0, n: 0, tint: { boss: BURN, hot: SUNHOT },
+      go() { this.held = false; this.xs = this.x; this.ys = this.y; this.land = this.x + dir * first; },
+      next() { return this.held ? null : (this.x - this.land) * dir < 0 ? this.land : this.land + dir * hop * (Math.floor((this.x - this.land) * dir / hop) + 1); },
+      update(dt) {
+        if (this.held) {
+          if (!hand.busy) { this.dead = true; return; }
+          this.x = hand.x + dir * 72; this.y = hand.y + 22; this.srcX = this.x; return;
+        }
+        this.x += dir * sp * dt;
+        const d = (this.x - this.land) * dir;
+        if (d < 0) { const q = 1 - (-d) / first; this.y = this.ys + (FLOOR - r - this.ys) * q * q; } // (out of the hand and down to the ridge)
+        else {
+          const m = Math.floor(d / hop), u = d / hop - m;
+          this.y = FLOOR - r - hgt * 4 * u * (1 - u);
+          if (m + 1 > this.n) {
+            this.n = m + 1; AU.play('mSunskipTick', { vol: hard ? 1 : 0.6 });
+            const lx = this.land + dir * hop * m;
+            G.fx.burst(lx, FLOOR - 4, { n: hard ? 12 : 5, color: BURN, speed: [60, hard ? 360 : 200], angle: -Math.PI / 2, spread: 1.8, life: [0.2, 0.45], kind: 'spark' });
+            if (hard) { G.fx.shake(4); G.fx.scorch(lx, 50, BURN); }
+          }
+        }
+        if (this.x < WL - 30 || this.x > WR + 30) this.dead = true;
+        this.srcX = this.x - dir * 20;
+        if (Math.random() < 0.6) G.fx.spawn({ x: this.x, y: this.y, vx: -dir * 40, vy: -G.rand(10, 70), life: 0.3, size: G.rand(2, 4), color: BURN });
+      },
+      hits(Pl) { return !this.held && G.circleRect(this.x, this.y, r - 2, Pl.box()); },
+      // (for the balance bot: the low one is jumped; the high one is stood clear of where it lands)
+      bot(Pl) { if (this.held || hard) return null; const dx = (Pl.x - this.x) * dir; return dx > 0 && dx < 110 ? 'jump' : null; },
+      danger() { if (this.held || !hard) return null; const nl = this.next(); return [nl, 62, Math.abs(nl - this.x) / sp]; },
+      draw(ctx) {
+        const k = this.held ? this.k : 1;
+        if (!this.held && hard) {
+          // its shadow, where it will come down next: it gathers as the spark falls to it
+          const nl = this.next(), left = Math.abs(nl - this.x) / hop, a = G.clamp(1 - left, 0.15, 1);
+          ctx.fillStyle = 'rgba(8,4,10,' + (0.5 * a) + ')';
+          ctx.beginPath(); ctx.ellipse(nl, FLOOR - 2, 16 + 26 * a, 4 + 4 * a, 0, 0, G.TAU); ctx.fill();
+        }
+        D.glow(ctx, BURN, this.x, this.y, 18 + 26 * k, 0.5 + 0.35 * k);
+        ctx.fillStyle = G.rgba(SUNHOT, 0.6 + 0.4 * k); ctx.beginPath(); ctx.arc(this.x, this.y, r * (0.3 + 0.4 * k), 0, G.TAU); ctx.fill();
+      },
+    });
+  }
+
   // Hammer of Noon: both hands rise over the middle of the ridge, fingers lacing together; they come down
   // as one. The blow shakes the whole ridge: be in the air when it lands. Then they lie there a while.
   function* atkHammer() {
@@ -2188,6 +2270,83 @@
     });
   }
 
+  // Long Shadow: the light behind her flares and her shadow runs out along the ridge to your feet, and
+  // follows you; then it holds still. She cuts the air where she stands, and her shadow cuts where it lies.
+  // Read her: the blade straight up, the shadow's blade falls on that one spot (step off it); the blade laid
+  // low behind her, it sweeps wide along the floor there (jump). Two cuts; three on Merciless.
+  function* atkLongShadow() {
+    const b = B.body, P = G.player;
+    facePlayer();
+    const sh = { x: b.x, k: 0, low: false, up: 0, flash: 0, left: 9 };
+    B.longSh = sh;
+    const hz = H.add({
+      kind: 'longshadow', layer: 'under',
+      update(dt) { if (B.longSh !== sh) { this.dead = true; return; } this.srcX = sh.x; this.x = sh.x; sh.flash = Math.max(0, sh.flash - dt * 4); },
+      hits() { return false; },
+      // (for the balance bot)
+      danger() { return !sh.low && sh.left < 0.7 ? [sh.x, 64, sh.left] : null; },
+      bot(Pl) { return sh.low && sh.left < 0.17 && Math.abs(Pl.x - sh.x) < 175 ? 'jump' : null; },
+      draw(ctx) {
+        const ex = G.lerp(b.x, sh.x, sh.k), d = G.sign(ex - b.x) || 1, len = Math.abs(ex - b.x);
+        ctx.save();
+        // the shadow itself: thin at her feet, a head and shoulders at its end
+        const g = ctx.createLinearGradient(b.x, 0, ex, 0);
+        g.addColorStop(0, 'rgba(6,3,10,0.45)'); g.addColorStop(1, 'rgba(6,3,10,0.88)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(b.x, FLOOR - 5); ctx.lineTo(ex - d * 20, FLOOR - 15); ctx.lineTo(ex - d * 20, FLOOR + 5); ctx.lineTo(b.x, FLOOR + 2); ctx.closePath(); ctx.fill();
+        if (len > 30) {
+          ctx.fillStyle = 'rgba(6,3,10,0.88)';
+          ctx.beginPath(); ctx.ellipse(ex - d * 14, FLOOR - 5, 26, 12, 0, 0, G.TAU); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(ex + d * 14, FLOOR - 5, 13, 9, 0, 0, G.TAU); ctx.fill();
+          // (the light she stands against, along its edge: so it reads on the dark ridge)
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = G.rgba(FALL, 0.4 * sh.k); ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(b.x, FLOOR - 6); ctx.lineTo(ex - d * 20, FLOOR - 16); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(ex + d * 14, FLOOR - 5, 14, 10, 0, 0, G.TAU); ctx.stroke(); ctx.restore();
+        }
+        // the shadow's blade, once the shadow holds still: standing up out of it, or laid along the floor
+        const u = sh.up, fl = sh.flash;
+        if (u > 0.01 || fl > 0.01) {
+          const a = Math.max(0.85 * u, fl * 0.6);
+          ctx.fillStyle = 'rgba(8,4,12,' + a + ')';
+          if (sh.low) { const w = 150 * Math.max(u, fl); ctx.beginPath(); ctx.moveTo(sh.x - w, FLOOR - 10); ctx.lineTo(sh.x + w, FLOOR - 22); ctx.lineTo(sh.x + w, FLOOR - 4); ctx.closePath(); ctx.fill(); }
+          else { const hh = 224 * Math.max(u, fl); ctx.beginPath(); ctx.moveTo(sh.x - 15, FLOOR); ctx.lineTo(sh.x, FLOOR - hh); ctx.lineTo(sh.x + 15, FLOOR); ctx.closePath(); ctx.fill(); }
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = G.rgba(FALL, 0.7 * u + 0.5 * fl); ctx.lineWidth = 2 + 3 * fl;
+          ctx.beginPath();
+          if (sh.low) { const w = 150 * Math.max(u, fl); ctx.moveTo(sh.x - w, FLOOR - 10); ctx.lineTo(sh.x + w, FLOOR - 22); }
+          else { const hh = 224 * Math.max(u, fl); ctx.moveTo(sh.x, FLOOR); ctx.lineTo(sh.x, FLOOR - hh); }
+          ctx.stroke();
+        }
+        ctx.restore();
+      },
+    });
+    AU.play('mLongShadowTell', { dur: 0.7 * T() });
+    const n = K.hard() ? 3 : 2, lockT = 0.34;
+    for (let i = 0; i < n; i++) {
+      const low = K.chance(0.5, 'low'), tele = (i ? 0.52 : 0.78) * T();
+      sh.low = low; sh.up = 0;
+      facePlayer(); setPose(low ? 'lowC' : 'upC');
+      yield* windup(tele, { glow: 1, wings: low ? 0 : 1, tip: 30, fn: (k, dt, e) => {
+        sh.left = tele - e;
+        sh.k = Math.min(1, sh.k + dt * 3.2);
+        if (e < tele - lockT) sh.x += (G.clamp(P.x, WL + 40, WR - 40) - sh.x) * (1 - Math.exp(-7 * dt));
+        sh.up = G.clamp((e - (tele - lockT)) / (lockT * 0.6), 0, 1);
+        if (low) scrape(dt); else spire(dt, 2);
+      } });
+      setPose(low ? 'sweep' : 'cutDown', true); AU.play('solBlade', { k: low ? 1 : 4 }); AU.play('mLongShadowHit');
+      sh.flash = 1; sh.up = 0; sh.left = 9;
+      if (low) { K.crush(sh.x, FLOOR - 20, 150, 22, 1); G.fx.cut(sh.x, FLOOR - 22, 0, 300, 12, '30,16,34', FALL, 0.25); }
+      else { K.crush(sh.x, FLOOR - 112, 38, 112, 1); G.fx.cut(sh.x, FLOOR - 112, Math.PI / 2, 226, 12, '30,16,34', FALL, 0.25); G.fx.shake(6); G.fx.dust(sh.x, FLOOR, 3, { speed: [40, 180], size: [5, 10], up: 36 }); }
+      yield* wait(0.3);
+      B.body.fast = false;
+    }
+    // it runs back to her
+    let e = 0;
+    while (e < 0.3) { const dt = yield; e += dt; sh.k = 1 - e / 0.3; }
+    hz.dead = true; B.longSh = null;
+    B.breathe = true;
+  }
+
   // Pursuit (a hero who stays over her head): she leaps up after you and cuts you down out of the air.
   function* atkPursuit() {
     const b = B.body, P = G.player;
@@ -2391,6 +2550,70 @@
     setPose('ready');
   }
 
+  // Circling Flame: her rim comes off her as one small flame, and she is gone. It circles you, fast, round and
+  // round; then it slows, stops and flares. Beside you: she steps out of it and cuts straight across to
+  // your other side (dash through her, towards the flame). Over your head: she falls on that spot (step
+  // out from under it).
+  function* atkCircling() {
+    const b = B.body, P = G.player;
+    setPose('ready'); AU.play('mCirclingFlameTell', { dur: 1.3 * T() });
+    let e = 0;
+    while (e < 0.3) { const dt = yield; e += dt; b.alpha = 1 - e / 0.3; B.lightK = 1 - 0.3 * e / 0.3; }
+    b.hidden = true; b.alpha = 0;
+    const top = K.chance(0.36, 'high');
+    let side = G.rng() < 0.5 ? -1 : 1;
+    if (P.x < WL + 250) side = 1; else if (P.x > WR - 250) side = -1; // (she needs ground on that side to step out onto)
+    const aT = top ? -Math.PI / 2 : side > 0 ? 0 : Math.PI, s = G.rng() < 0.5 ? 1 : -1, spin = 1.15 * T(), hold = 0.3;
+    // (a quiet tell: the flame burns whiter all the way round when she will come from above)
+    const q = B.circ = { x: b.x, y: b.y - 60, k: 0, white: top, tr: [], cx: P.x, cy: P.y - 34, left: 9, top };
+    const mark = H.add({ kind: 'circling', update() { if (B.circ !== q) this.dead = true; this.srcX = q.x; }, hits() { return false; }, danger() { return top && q.left < 0.7 ? [q.cx, 72, q.left] : null; } });
+    e = 0;
+    while (e < spin) {
+      const dt = yield; e += dt; const k = Math.min(1, e / spin);
+      if (e < spin - hold) { q.cx += (G.clamp(P.x, WL + 60, WR - 60) - q.cx) * (1 - Math.exp(-9 * dt)); q.cy += (Math.min(P.y, FLOOR) - 34 - q.cy) * (1 - Math.exp(-9 * dt)); }
+      const a = aT - s * G.TAU * 2 * (1 - E.outCubic(k));
+      const fx = q.cx + Math.cos(a) * 172, fy = Math.min(FLOOR - 8, q.cy + Math.sin(a) * 150);
+      // (it leaves her in the first moments, then is on its ring)
+      const j = Math.min(1, e / 0.2);
+      q.x = G.lerp(b.x, fx, j); q.y = G.lerp(b.y - 60, fy, j);
+      q.left = spin - e + 0.28;
+      q.tr.push([q.x, q.y]); if (q.tr.length > 14) q.tr.shift();
+      if (Math.random() < dt * 40) spark(q.x, q.y, G.rand(-40, 40), -G.rand(20, 120), top ? RIMHOT : RIM, 0.3);
+      if (j >= 1) b.x = clampX(q.x); // (her light is where the flame is)
+    }
+    // it stops, and flares
+    glintAt(q.x, q.y, 44, RIMHOT); AU.play('mCirclingFlameTick');
+    e = 0;
+    while (e < 0.28) { const dt = yield; e += dt; q.k = e / 0.28; q.left = 0.28 - e; q.tr.shift(); }
+    B.circ = null; B.lightK = 1;
+    if (top) {
+      b.x = clampX(q.cx); b.y = FLOOR - 190; b.face = G.sign(P.x - b.x) || b.face;
+      b.hidden = false; b.alpha = 1; b.air = true; setPose('dive', true);
+      AU.play('mCirclingFlameGo'); AU.play('solBlade', { k: 4 });
+      const y0 = b.y; e = 0;
+      while (e < 0.17) { const dt = yield; e += dt; b.y = G.lerp(y0, FLOOR, E.inQuad(Math.min(1, e / 0.17))); if (Math.random() < 0.6) ghost(0.2); }
+      b.y = FLOOR; b.air = false;
+      K.crush(b.x, FLOOR - 50, 60, 60, 1);
+      slamFx(b.x, FLOOR, false); AU.play('mCirclingFlameHit');
+      setPose('stuck', true);
+      yield* wait(0.8);
+    } else {
+      b.x = clampX(q.cx + side * 172); b.y = FLOOR; b.face = -side;
+      b.hidden = false; b.alpha = 1; setPose('thrust', true);
+      AU.play('mCirclingFlameGo'); AU.play('solBlade', { k: 3 }); AU.play('dash');
+      const f = b.face, x0 = b.x, x1 = clampX(q.cx - side * 190);
+      const hz = boxHaz(() => ({ cx: b.x + f * 46, cy: b.y - 56, hw: 64, hh: 38 }), 0.26);
+      hz.bot = function () { this.x = b.x; return 'dash'; };
+      e = 0;
+      while (e < 0.2) { const dt = yield; e += dt; b.x = G.lerp(x0, x1, E.outCubic(Math.min(1, e / 0.2))); if (Math.random() < 0.6) ghost(0.22); }
+      hz.dead = true;
+      G.fx.cut((x0 + x1) / 2, FLOOR - 58, f > 0 ? 0 : Math.PI, Math.abs(x1 - x0), 12, RIM, RIMHOT, 0.28);
+      AU.play('mCirclingFlameHit');
+      b.face = -f; setPose('ready');
+      yield* wait(0.45);
+    }
+  }
+
   // Sunspots: dark motes hang in the air round the ridge; they show only in light (near her, or near
   // you). After a moment they fall.
   function* atkSunspots() {
@@ -2486,14 +2709,15 @@
     // the Eclipse
     umbra: atkUmbra, corona: atkCorona, blacknoon: atkBlackNoon, snapshot: atkSnapshot, falsesuns: atkFalseSuns,
     whip: atkWhip, drain: atkDrain, total: atkTotal, sunspots: atkSunspots, lastlight: atkLastLight,
+    sunskip: atkSunskip, longshadow: atkLongShadow, circling: atkCircling, // (v3.2r)
     // the answers to a hero who keeps away or rides overhead, by form
     answer: function* () { if (B.form === 'noon') yield* atkVolley(); else if (B.form === 'fall') yield* atkCrossing(); else yield* atkUmbra(); },
     antiair: function* () { if (B.form === 'noon') yield* atkSwat(); else yield* atkPursuit(); },
   };
   B.bags = {
-    1: ['noonray', 'noonray', 'palm', 'palm', 'clap', 'rake', 'volley', 'tears', 'kindhand', 'pinch', 'drum', 'lens', 'hammer'],
-    2: ['meridian', 'meridian', 'verdict', 'verdict', 'horizon', 'crossing', 'fallingsky', 'fallingsky', 'glare', 'zenith', 'dayrise', 'sunhold', 'solstice', 'afterglow', 'returning', 'hours', 'gnomons'],
-    3: ['meridian', 'verdict', 'umbra', 'umbra', 'corona', 'blacknoon', 'snapshot', 'falsesuns', 'whip', 'drain', 'total', 'sunspots', 'crossing', 'horizon', 'glare', 'zenith'],
+    1: ['noonray', 'noonray', 'palm', 'palm', 'clap', 'rake', 'volley', 'tears', 'kindhand', 'pinch', 'drum', 'lens', 'hammer', 'sunskip'],
+    2: ['meridian', 'meridian', 'verdict', 'verdict', 'horizon', 'crossing', 'fallingsky', 'fallingsky', 'glare', 'zenith', 'dayrise', 'sunhold', 'solstice', 'afterglow', 'returning', 'hours', 'gnomons', 'longshadow'],
+    3: ['meridian', 'verdict', 'umbra', 'umbra', 'corona', 'blacknoon', 'snapshot', 'falsesuns', 'whip', 'drain', 'total', 'sunspots', 'crossing', 'horizon', 'glare', 'zenith', 'circling'],
   };
   // Flashover comes once in the Fall, past its middle
   B.choose = function () {
@@ -3110,6 +3334,16 @@
     // what shows in any dark: embers walking to where she will step out, the corona ring, the whip, the
     // false suns' steady rims (the real one breathes), the black sun, and the closing ring of the total eclipse
     if (B.steps) for (const s of B.steps) { s.t += 1 / 60; D.glow(ctx, RIM, s.x, FLOOR - 6, 26, Math.max(0.2, 1 - s.t * 0.6)); }
+    if (B.circ) {
+      // (v3.2r) the Circling Flame: the one lit thing, with the streak it leaves
+      const q = B.circ;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < q.tr.length; i++) { const t = q.tr[i], a = (i + 1) / q.tr.length; D.glow(ctx, RIM, t[0], t[1], 8 + 14 * a, 0.35 * a); }
+      D.glow(ctx, RIM, q.x, q.y, 36 + 70 * q.k, 0.9);
+      D.glow(ctx, RIMHOT, q.x, q.y, (q.white ? 22 : 12) + 30 * q.k, 0.95);
+      ctx.fillStyle = G.rgba('255,255,255', q.white ? 0.95 : 0.7); ctx.beginPath(); ctx.arc(q.x, q.y, (q.white ? 5.5 : 3.5) + 5 * q.k, 0, G.TAU); ctx.fill();
+      ctx.restore();
+    }
     if (B.ringOut) {
       const q = B.ringOut;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -3207,7 +3441,7 @@
   B.setup = function () {
     setup0();
     B.form = 'noon'; B.flashed = false; B.lastLightOn = false; B.glaring = false; B.glareHit = false; B.armor = false;
-    B.decoys = null; B.echo = null; B.flyBlade = null; B.ringOut = null; B.lash = null; B.steps = null; B.total = 0; B.totalR = 400;
+    B.decoys = null; B.echo = null; B.flyBlade = null; B.ringOut = null; B.lash = null; B.steps = null; B.total = 0; B.totalR = 400; B.circ = null; B.longSh = null;
     B.blackSun = 0; B.lensSpot = null; B.diveShadow = null; B.stuck = false; B.breathe = false; B.flaring = 0; B.blindNow = false; B.bigSun = null; B.pull = null;
     B.crackLines = null; B.discCrack = null; B.slowed = false; B.hairPts = null; B.hairPts2 = null; B.hairPts3 = null;
 

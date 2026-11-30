@@ -19,6 +19,17 @@
     kairo: { k: 'own', name: G.T('Sunbreaker'), desc: G.T('Break the Gathered Sun within three seconds'), pay: 20, ok: (c) => (c.sunbreak || 0) >= 1 },
     champion: { k: 'own', name: G.T('Read the rack'), desc: G.T('Beat Aurel without being caught by a feint'), pay: 25, ok: (c) => !c.feintHit },
   };
+  // (v3.2q) one more for each of the seven run bosses, for answering one of its new moves (v3.2g to v3.2m) well.
+  // Some belong to an aspect's own move, so they wait for a run that meets that aspect.
+  const NEW = {
+    warden: { k: 'new', name: G.T('Out of the vice'), desc: G.T('Be outside the Vice as it shuts, unhurt'), pay: 20, ok: (c) => (c.vice || 0) >= 1 },
+    assassin: { k: 'new', name: G.T('No echo'), desc: G.T('Strike down the echo before a Swap (Many Faces)'), pay: 25, ok: (c) => (c.echo || 0) >= 1 },
+    knight: { k: 'new', name: G.T('Patience'), desc: G.T('Let two Ripostes pass without striking (Oathblade)'), pay: 25, ok: (c) => (c.patience || 0) >= 2 },
+    wolf: { k: 'new', name: G.T('Firewalker'), desc: G.T('Come through a Flashover unhurt'), pay: 20, ok: (c) => (c.flashover || 0) >= 1 },
+    leviathan: { k: 'new', name: G.T('Popped'), desc: G.T('Cut three bubbles out of Brine Rings (Deep Tide)'), pay: 25, ok: (c) => (c.bubble || 0) >= 3 },
+    mage: { k: 'new', name: G.T('A good memory'), desc: G.T('Come through Three Runes unhurt twice'), pay: 20, ok: (c) => (c.runes || 0) >= 2 },
+    kairo: { k: 'new', name: G.T('Eye of the wind'), desc: G.T('Come through a Whirlwind unhurt'), pay: 20, ok: (c) => (c.whirl || 0) >= 1 },
+  };
   const CAMP = [
     { id: 'camp.bell', name: G.T('Bellringer'), desc: G.T('Ring the old bell five times without letting it fall quiet'), pay: 10 },
     { id: 'camp.keep', name: G.T('Lamplighter'), desc: G.T('Keep the lantern off the ground for ten blows'), pay: 10 },
@@ -27,13 +38,16 @@
 
   const FE = G.feats = { c: {} };
   FE.BOSSES = BOSSES; FE.CAMP = CAMP;
-  FE.of = (boss) => EVERY.concat(OWN[boss]).map((f) => Object.assign({ id: boss + '.' + f.k }, f));
+  FE.of = (boss) => EVERY.concat(OWN[boss], NEW[boss] || []).map((f) => Object.assign({ id: boss + '.' + f.k }, f));
   FE.done = (id) => !!M.feats[id];
   FE.count = () => Object.keys(M.feats).filter((k) => M.feats[k]).length;
-  FE.total = BOSSES.length * (EVERY.length + 1) + CAMP.length;
+  FE.total = BOSSES.length * (EVERY.length + 1) + Object.keys(NEW).length + CAMP.length;
   // counters for the fight in hand: hurt, brazen, riposte, comet, unarmed, stagger, ult
   FE.reset = function () { FE.c = {}; };
   FE.bump = function (k) { FE.c[k] = (FE.c[k] || 0) + 1; };
+  // (v3.2q) a move come through unhurt: h0 is FE.hurts() as the move began
+  FE.hurts = () => FE.c.hurt || 0;
+  FE.clean = function (k, h0) { if ((FE.c.hurt || 0) === h0) FE.bump(k); };
 
   // A boss fell: mark and return the feats that were done for the first time. The caller pays.
   FE.win = function (boss) {

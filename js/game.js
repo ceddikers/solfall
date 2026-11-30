@@ -167,8 +167,11 @@
     const R = G.run;
     G.practice = null;
     R.trial = 0; R.fork = null; G.player.ult = 0;
+    R.motes = 20 * G.up('purse'); // (v3.2f: the Shrine's Pilgrim's Purse)
     R.rollOffer();
+    const favour = !R.daily && G.meta.earning() && G.meta.takeFavour(); // (the Sun's Favour: two from this offering. Not a daily trial, which is the same for everyone)
     G.toRest();
+    if (favour) G.rest.extra = true;
   };
   // Straight into a fight with no relic (used by tests and the console).
   G.startRun = function () { G.run.reset(); G.startFight(); };
@@ -225,7 +228,9 @@
     // (v2.8a) a daily trial's fights are seeded by the day, the trial and the boss
     G.seed(G.run.daily && !G.practice ? G.run.hashSeed(G.run.daily + '|fight|' + G.run.trial + '|' + (G.run.current || '') + '|' + (G.run.corrupt ? 'c' : '')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0);
     G.setBoss(G.debug.boss || (G.practice ? G.practice.boss : G.run.champFight ? 'champion' : G.run.foe()));
+    G.aspects.opened = false; // (v3.2q: A.opener)
     if (G.corrupt.on()) G.arena.setTheme(G.corrupt.theme(G.boss.theme || G.boss.id)); // corrupt.js
+    else if (G.aspects.current()) G.arena.setTheme(G.aspects.theme(G.boss.theme || G.boss.id, G.aspects.current())); // (v3.2f) aspects.js
     G.cam.x = 0; G.cam.y = 0; // the camp scrolls; an arena does not
     G.run.seeded('omens', () => G.run.rollOmens()); // before the boss works out its health (from the day, in a daily trial)
     G.arena.reset(); G.hazards.clear(); F.reset();
@@ -349,7 +354,7 @@
     const meta = G.meta.onVictory(grade, id);
     const motes = G.motes.onVictory(grade, id); // (v2.9k)
     // (v3.2c) a wager on this trial (the Wager Stone, rest.js) is settled; it is paid on the road
-    if (!G.practice && !corrupt) { if (R.wager === trial) { R.wagerRes = P.stats.hits <= 2 ? 'won' : 'lost'; R.wager = 0; } R.roused = false; }
+    if (!G.practice && !corrupt) { if (R.wager === trial) { R.wagerRes = P.stats.hits <= 2 ? 'won' : 'lost'; R.wager = 0; } R.roused = false; R.aspect = null; }
     if (!G.practice && R.sum) R.sum.shards += meta.shards;
     const costume = G.practice ? null : G.mastery.gain(R.hero, 1 + (wonNow ? 3 : 0) + (id === 'sol' ? 2 : 0)); // (v2.8a: mastery, costumes.js; v2.9a: Sol gives 2 more)
     let solFirst = false, solHeroFirst = false, ascOpened = 0, ascBeat = 0;
@@ -430,7 +435,7 @@
     const bdt = (G.player.ulting ? sdt * G.flow.SLOW : sdt) * G.sets.bossK() * G.relics.bossK() * G.motes.bossK(); // (the Still Hourglass: relics.js; Slowsand: motes.js)
     G.boss.update(bdt);
     G.hazards.update(bdt);
-    G.corrupt.update(bdt);
+    G.corrupt.update(bdt); G.aspects.update(bdt);
     G.hexes.update(bdt); // the banes of corrupted boons
     G.omens.update(sdt);
     G.flow.update(sdt);
@@ -547,7 +552,9 @@
   }
 
   function drawBoss() {
-    const draw = G.corrupt.active() ? () => G.corrupt.drawBoss(ctx, (c) => G.boss.draw(c)) : () => G.boss.draw(ctx);
+    // (v3.2f) a boss killed by the hero's own kill is its pieces now (kills.js)
+    if (G.finish.taken) { const B = G.boss; if (B.corruptBehind) B.corruptBehind(ctx); G.finish.kit.draw(ctx); if (B.corruptFront) B.corruptFront(ctx); return; }
+    const draw = G.corrupt.active() ? () => G.corrupt.drawBoss(ctx, (c) => G.boss.draw(c)) : () => G.aspects.drawBoss(ctx, (c) => G.boss.draw(c));
     if (!F.rattleA) { draw(); return; }
     ctx.save();
     ctx.translate(F.rattleX, F.rattleY);

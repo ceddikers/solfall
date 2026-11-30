@@ -231,7 +231,7 @@
       const it = itemById[id], sold = m.sold.includes('i' + i);
       out.push({ kind: 'item', i, id, name: it.name, desc: it.desc, price: it.price, sold, why: sold ? G.T('Sold') : MO.free() < 0 ? G.T('Your hands are full') : '' });
     });
-    const k = G.diff().shop || 1; // (v3.0c: Ascension +4, a quarter dearer)
+    const k = (G.diff().shop || 1) * (1 - 0.08 * G.up('haggle')); // (v3.0c: Ascension +4, a quarter dearer; v3.2f: the Shrine's Old Friend)
     if (k !== 1) for (const o of out) o.price = Math.round(o.price * k / 5) * 5;
     return out;
   };

@@ -123,6 +123,29 @@
     G.wind = 0; G.slick = 0;
   };
 
+  // (v3.2f) Change weapon where she stands, in a fight or on the road (asked: "pressing a button in a fight changing
+  // weapon sound sick"). The hero is made over in the other form and keeps her place, health, Starlight and
+  // Dawnbreak; what belonged to the weapon put away (notches, heat, arrows in the foe) is let go. Health is never
+  // gained by it: a form with more only raises the top. Only for a hero whose second weapon is unlocked.
+  const SWAP_KEEP = ['x', 'y', 'vx', 'vy', 'facing', 'onGround', 'plat', 'coyote', 'hp', 'ember', 'ult', 'inv', 'iframes', 'pdDone', 'dashCd', 'airJumps', 'airDashes',
+    'dawnUsed', 'borrowUsed', 'ward', 'wardT', 'charm', 'hitCount', 'hiltT', 'hiltUsed', 'hiltN', 'wraps', 'wrapsHit', 'stats', 'healLock', 'shroudT', 'scarf'];
+  P.swapForm = function () {
+    const id = G.run.hero;
+    if (!G.FORMS[id] || !G.formOpen(id)) return false;
+    G.settings.form = Object.assign({}, G.settings.form || {}, { [id]: !G.formOn(id) }); G.saveSettings();
+    const was = {};
+    for (const k of SWAP_KEEP) was[k] = P[k];
+    P.reset();
+    Object.assign(P, was);
+    P.hp = Math.min(P.hp, P.maxHp); P.ember = Math.min(P.ember, C.SEG * P.segs); P.airJumps = Math.min(P.airJumps, P.maxAir); P.airDashes = Math.min(P.airDashes, P.maxDash);
+    P.swapCd = 1.2; P.atkCd = 0.18; P.squash = -0.12;
+    G.ui.buildHp(P.maxHp); G.ui.buildRun();
+    G.audio.play('tink'); G.audio.play('whoosh');
+    G.fx.ring(P.x, P.y - 30, { r0: 10, r1: 120, life: 0.35, color: H.hot, width: 5 });
+    G.fx.burst(P.x, P.y - 34, { n: 16, color: H.col, speed: [60, 260], life: [0.3, 0.7], size: [2, 4], kind: 'spark' });
+    G.fx.text(P.x, P.y - 84, (H.form ? H.formName : G.T('{0}’s {1}', H.name, H.weapon)).toUpperCase(), { color: H.hot, size: 15, life: 0.9 });
+    return true;
+  };
   function ground() {
     P.vy = 0; P.onGround = true; P.airJumps = P.maxAir; P.airDashes = P.maxDash; P.coyote = C.COYOTE; P.lifts = 0;
   }
@@ -543,6 +566,8 @@
     if (ctl && I.pressed.ult && free && P.stun <= 0 && G.flow.tryUlt()) return;
     // --- the crown: a set's own move, once three of its boons are held (sets.js)
     if (ctl && I.pressed.crown && free && P.stun <= 0 && P.dashT <= 0) G.sets.tryCrown();
+    if (P.swapCd > 0) P.swapCd -= dt;
+    if (ctl && I.pressed.swap && free && P.stun <= 0 && P.dashT <= 0 && !P.atk && !P.cast && !P.hold && !(P.swapCd > 0)) P.swapForm();
     // --- (v2.9k) the two consumables, on 1 and 2 (motes.js); not mid-dash or reeling
     if (ctl && P.stun <= 0 && P.dashT <= 0) { if (I.pressed.item1) G.motes.use(0); if (I.pressed.item2) G.motes.use(1); if (I.pressed.item3 && G.motes.items().length > 2) G.motes.use(2); } // (v3.0d: a third, from Ascension +3)
 

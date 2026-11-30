@@ -154,6 +154,9 @@
 
     for (const h of list) {
       if (h.dead || blind(h)) continue;
+      // (v3.2r) a hazard may say itself what a player does about it: 'jump', 'down' (stay on the floor) or 'dash'
+      const say = h.bot ? h.bot(P) : null;
+      if (say === 'jump') { jump = true; high = true; } else if (say === 'down') stayDown = true; else if (say === 'dash') st.dashDir = G.sign(h.x != null ? h.x - P.x : 1) || 1;
       if (h.kind === 'wave') {
         const dx = P.x - h.x;
         if (dx * h.dir > 0 && Math.abs(dx) < 105) jump = true;
@@ -195,6 +198,9 @@
       } else if (h.kind === 'ring') {
         const d = Math.hypot(P.x - h.x, P.y - 22 - h.y) - h.r;
         if (d > 0 && d < 70) st.dashDir = G.sign(h.x - P.x) || 1;
+        else if (h.speed < 0 && d < 0 && d > -70) st.dashDir = G.sign(P.x - h.x) || 1; // (v3.2q: a ring closing in, the Magus's Cold Snap: out through it)
+      } else if (h.kind === 'brand') {
+        if (!h.burst && h.at - h.t < 0.07) st.dashDir = P.x < 640 ? 1 : -1; // (v3.2q: the Magus's Brand: dash as the third light goes out)
       } else if (h.kind === 'blade') {
         if (h.state === 'wait') {
           // a shade about to cut through (the Champion's borrowed move)

@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.2e.
+Version 3.2r.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -30,10 +30,11 @@ then open http://localhost:8321. There is no build step and no dependency.
 | Aim an attack up or down | hold W / S or up / down | stick |
 | Dash (passes through attacks) | K or C or Shift | B or RB |
 | Special (costs one Starlight segment) | L or V, or right click (at the cursor) | Y |
-| Mend one health (costs one segment) | hold E or F while standing | LB |
+| Mend one health (costs one segment) | hold E while standing | LB |
 | Dawnbreak (when its bar is full) | Q or I, or middle click | RT |
-| Crown (once three boons of one set are held, when its bar is full) | U | LT |
-| Flourish (a salute that leaves you open) | T or G | Back |
+| Crown (once three boons of one set are held, when its bar is full) | F or U | LT |
+| Swap weapon (once a hero has a second) | G | d-pad up |
+| Flourish (a salute that leaves you open) | T | Back |
 | Use item 1 / item 2 (bought from the road merchant) | 1 / 2 | press the left / right stick |
 | Drop through a platform | S + Space | down + A |
 | Your hero's moves (the fight waits while it is up) | hold Tab, or Moves in the pause menu | |
@@ -116,6 +117,362 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Six moves for Aurel and Sol (v3.2r)
+
+Asked: "sol and champion get a few new moves but make sure they're good and balanced". Three each, one for
+each of Sol's forms. Their kits were read first. One planned move, the Sundial, was dropped: Sol's Noonray
+already swings the shade across the ridge. The Sunskip took its place.
+
+**Aurel, the Champion.** Each is something a hero does, turned on you.
+
+| Move | Phase | What he does | Tell | Answer |
+|---|---|---|---|---|
+| Plunge | I, III | Three falls on the sword's point, each on where you stood as he reached the top | The blade takes light and he hangs longer before the third | Keep moving; do not dash early on the third. He sticks in the floor after it |
+| Lance Flight | II, III | Throws the sword like a spear into the far wall, then flies along a thread of light to it | Standing: a low throw and a low flight. Leaping: both go overhead | Low: jump the throw, then jump him. High: stay down, and do not wait under the wall |
+| Starfall | II, III | Leaps, hangs over you with the maul, comes down, and stars fall after | Maul head dark: a row on the side he faces. Head alight and a longer hang: both sides, and the last on him | Dark: close in on him or get behind. Alight: stand between two stars |
+
+**Sol.**
+
+| Move | Form | What she does | Tell | Answer |
+|---|---|---|---|---|
+| Sunskip | Noon | A hand flicks a spark of light along the ridge | A short wind-up and a still hand: low, fast skips. A long one, the hand drawn back and shaking: great bounds, with a shadow where each lands | Low: jump it. High: stand between the landings |
+| Long Shadow | The Fall | Her shadow runs to your feet and follows, then holds still; it cuts where it lies | Blade straight up: one spot. Blade low behind her: a wide sweep | Up: step off the spot. Low: jump. Two cuts, three on Merciless |
+| Circling Flame | Eclipse | Her rim leaves her as a flame, circles you, slows, stops and flares | Where it stops: beside you or over you. (Quiet: it burns whiter all the way round when it will stop overhead) | Beside: dash through her, towards the flame. Over: step out from under |
+
+**Sounds.** Each has its own voice in `js/movesfx.js`, as the 49 do: the Champion's over a struck-gold layer,
+Sol's over a low gong. Not listened to by a person.
+
+**Checked.**
+- Each move forced 10 to 12 times a hero, for all four heroes, both outcomes, with a scripted hero that reads
+  only what a player can: 15 hits in 656 uses on the last full pass. Three things were changed on the way: the
+  Starfall's landing was narrowed and held still longer, its second form lost a floor wave it had at first
+  (stars and a wave together left no fair place), and its stars no longer pile up against a wall.
+- Pictures of every move and both outcomes. The Long Shadow was too faint on the dark ridge and was redrawn
+  darker with a lit edge.
+- `tools/clear-rates.js`, 16 fights a boss with and without the six: hits a minute went from 5.6 to 4.6
+  (Aurel) and 5.3 to 4.8 (Sol), so neither fight got harder. Hits a use: Plunge 0 of 30, Starfall 3 of 21, Lance
+  Flight 7 of 23 (his old moves average 0.28); Sunskip 7 of 16, Long Shadow 2 of 6 (hers average 0.32).
+  The bot never reached the Eclipse, so the Circling Flame has only the forced tests.
+- The rest of the v3.2q bug check: a kill skipped with Jump ends cleanly for all 28 hero and boss pairs; a boss
+  with an aspect does one of its own moves second, all 14; a saved run keeps its aspect; the weapon swap works
+  in the air, is refused during a blow and during a kill, and survives mashing; the new Controls rows fill,
+  rebind and reset; whole fights on all nine bosses, plain and with each aspect, ran without an error.
+
+Not done: nobody has played any of this. Not checked: the seven feats firing in a real run, the daily trial,
+corrupted bosses with the new moves, the gamepad's D-pad mapping.
+
+## The new moves' own sounds, keys, a kill you can skip (v3.2q)
+
+Asked: "new sounds completely please, balance check, animation pops please ... you can also increase the rate
+these new ones appear / sure add skip button to skills / add new explanation about aspects / add hotkeys ...
+bug check please / new feats".
+
+**Sounds.** The 49 moves of v3.2g to v3.2m borrowed the game's stock sounds. Each now has a voice of its own
+(`js/movesfx.js`): a pitch, a tone and a grain no other move has, and its wind-up, its going, its landing, its
+ring and its tick are all built from that voice, over a layer that belongs to its boss (the Warden stone and
+sub-bass, the Veil thin steel, the Knight iron and bell, the Wolf a growl, the Leviathan water, the Magus glass,
+Kairo breath and bone). 245 sounds; 137 borrowed calls replaced. Only the shared glint ("it is coming now") is
+kept. Checked by script that every name used exists. Not listened to by a person.
+
+**The new moves come up more.** A boss with an aspect does one of that aspect's own two moves as the second
+thing in the fight, and those two are in its bag twice.
+
+**A kill can be skipped.** Jump skips a hero's kill of a fallen boss; holding Dash runs it four times as fast.
+
+**Aspects explained.** The first portal that shows an aspect says "An aspect: another colour, and some
+different moves", once. Help has a line about aspects. A portal is tinted with its aspect's colour.
+
+**Keys.** Crown is F (U also works). Swap weapon is G. Flourish is T. The moves list (Tab), the Flourish and
+"skip the road, try again" (R) can now be rebound in Settings, Controls, with the rest. On a gamepad, D-pad up
+swaps weapon and D-pad down skips the road (outside menus). How to play lists all of them.
+
+**Seven feats.** One per boss, each for one of its new moves: Out of the vice (the Warden), No echo (the
+Veil), Patience (the Knight), Firewalker (the Wolf), Popped (the Leviathan), A good memory (the Magus), Eye of
+the wind (Kairo).
+
+**Animation pops.** `tools/motion-check.js` over every new move: 69 flags, four of them real and fixed (the
+Three Runes and the Bladefall's sword now fade in, the Wolf's fire crescent grows and thins instead of
+appearing, the Waterspout sinks at the far wall instead of vanishing). The rest are the game's stock hazards,
+turns and slams.
+
+**Balance.** `tools/clear-rates.js`, a standard-skill bot, Vesper and Aster, trials 2 and 5, normal
+difficulty, 112 fights a set. Four sets: the bosses as they were before the 49 moves, with them, and with
+each boss's first and second aspect. Wins: 30, 20, 23, 23 of 112. Hits taken a minute: 4.1, 4.6, 4.5, 4.8. Then
+a second run counted, for every move, hits per time it was used. On the Warden, the Veil, the Knight and the
+Leviathan the new moves hit the bot as often as the old ones or less (0.31 against 0.35, 0.20 against 0.22,
+0.31 against 0.32, 0.20 against 0.32). On the Magus, the Wolf and Kairo they hit more. Two of the Magus's were
+the bot, not the move: it could not see the Brand or a ring closing in (the Cold Snap); taught both, they fell
+from 1.27 and 0.95 hits a use to 0.17 and 0.27. Four moves were eased:
+
+| Move | Was | Now |
+|---|---|---|
+| Wolf, Tail Brand | later flicks told for 0.42, fire at 600 | every flick 0.54 (the first 0.6), fire at 560 |
+| Wolf, Ledgefire | 0.3 between ledges, fire warned for 0.34 | 0.38 and 0.46 |
+| Magus, Prism | fan turns at 0.26 (0.3 in phase III), beams 30 wide | 0.23 (0.27), 26 wide |
+| Leviathan, Deepsong | 0.5 between notes (0.42 on Merciless) | 0.58 (0.48) |
+
+After the easing the bot's numbers for those four did not move (about one hit a use, like each boss's hardest
+old move: the Wolf's Frenzy is 1.3). The bot does not read them well (it does not know the long last breath
+of the Deepsong, or to stand between the Prism's beams), so what is left may be the bot. Kairo's were left
+alone: his new moves hit 0.45 against 0.27, but his Slide, Whirlwind and Starfield are also ones the bot
+cannot see. Each cell is 16 fights, so a few points either way is noise.
+
+Not done: nobody has played any of this. (Sol and the Champion got their moves in v3.2r, above.)
+
+## Aspect colours that cannot be mistaken, and quiet tells (v3.2p)
+
+Asked: "make sure the colors are distinct, and all moves feel natural and have tells. (some obvious, some you
+needa fight a few times to notice)".
+
+**Colours.** Measured round the colour wheel, eight of the fourteen aspects sat within 30 degrees of a colour
+their boss already wears in one of its phases (the Veil's Thousand Knives was two degrees from its plain second
+phase; the Knight's Oathblade one degree from its third). Every aspect now has a colour at least 40 degrees from
+all three of its boss's plain colours and well away from its other aspect:
+
+| Boss | Plain, by phase | Aspects |
+| --- | --- | --- |
+| Warden | amber, red, pale violet | Storm Eye cyan, Iron Hands green |
+| Veil | violet, mint, white | Thousand Knives gold, Many Faces rose |
+| Knight | blue, green, red | Gravecaller sea green, Oathblade gold |
+| Wolf | gold, orange, pale blue | Ashen violet, Bloodfang magenta |
+| Leviathan | teal, amber, pale violet | Deep Tide green, Great Maw pink |
+| Magus | blue, pink, pale gold | Pyre violet, Rimebound cyan |
+| Kairo | orange, gold, white | Sunfist jade, Iron Grip pink |
+
+In a fight the colour still moves with the phase, a little (`A.tintFor` in `js/aspects.js`): its hue leans up to
+16 degrees toward the phase's own, never closer than 40, and it runs full in phase I, deeper in II, paler in III.
+
+**Tells.** All 49 new moves were gone through for a tell. Every one had a plain tell for what it is. Seven of them
+also choose between two outcomes, and for those the choice showed late or not at all. Each now has a quiet tell:
+settled before the move starts, visible from its first moment, small, and left out of the Journal on purpose (the
+code keeps them in comments inside the function, which the Journal's builder does not read).
+- Warden, Skyfall: the eye rolled up to the sky is turned a little toward where the missing bolt will be.
+- Warden, Boomerang: cocked with its leading edge up, it will climb the wall and come home high; edge down and
+  fingers curled under, it will skid and come home along the floor.
+- Knight, Grave Cross: the raised sword leans toward the side where the columns will stand closer together.
+- Magus, Bellows: the staff across its chest is not level; the low end is the way the arms of fire will turn.
+- Kairo, Whirlwind: his aura cracks once if he will come back through the air, twice if along the floor.
+- Kairo, Thunderclap: his eyes are shut from the start when he is going to hold the clap long.
+- Kairo, Quake: a second, smaller flare of his aura as the fists reach the top means the long hold.
+
+Checked: pictures of every boss plain and in both aspects in all three phases; the quiet tells read back from the
+game (the eye's turn against the gap's place, the hand's turn in each wind-up, the eyes shut only on the long
+hold); all 49 moves and the Gyre under random play in every phase on three difficulties (450 runs, no errors).
+
+## An aspect keeps the phases' colours (v3.2o)
+
+Asked: "what about how the colors change in phases?" A plain boss changes colour with each phase (the Wolf gold,
+then red, then white; the Knight blue, green, red). A boss with an aspect did not: it was washed in its aspect's
+one colour from start to finish, and the arena barely moved. Now the wash is the aspect's colour pulled part of
+the way (four parts in ten) toward the colour the plain boss has in that phase, and pushed back out from grey so
+two opposite colours do not mix to mud (`A.tint` in `js/aspects.js`); the arena's palette takes half of the
+aspect instead of most of it. So the Bloodfang Wolf goes red-orange, red, then rose; the Gravecaller Knight teal,
+green, then pale gold. Where an aspect's colour is close to a phase's own (the Bloodfang in the Wolf's red second
+phase, the Gravecaller in the Knight's green one) the boss looks much as its plain self does there; its coloured
+edge and the drifting motes still mark it.
+
+## Safe places that change, and seven moves redrawn (v3.2n)
+
+Asked: "do they all look natural and not tacked on? sometimes moves that are like going across the field like
+panning left to right, i feel like they could have their safe spot varied a bit more, some just leave the bottom
+open and cause no danger to the player ... also leviathans like all but one spot on the ground water spout move
+could take maybe .75s longer to spout out".
+
+**Where it is safe now changes.** Among the new moves, the ones that cross the arena:
+- The Warden's *Boomerang* came home high every time, so the floor was always safe. At the far wall it now either
+  climbs (home high: stay low) or slaps down and skids (home along the floor: jump again).
+- Kairo's *Whirlwind*, the same: he runs up the wall (back through the air) or sinks at its foot (back along the
+  floor).
+- The Warden's *Skyfall* and the Knight's *Bone Furrow* each leave a gap in the row, in a different place every
+  time, that can be stood in (the Skyfall's missing bolt shows no mark; the Furrow's two missing spikes show no
+  crack).
+- The Veil's *Sheathed Cross*: its first cut comes along the floor or at jump height, and its stance says which.
+- The Knight's *Grave Cross*: its columns come up at a different spacing each time, not the same on each side.
+- The Wolf's *Tail Brand*: never two high flicks running.
+
+**The Leviathan's Gyre** (the shore-wide spouts with one gap): the floor boils 0.75 s longer before they come
+up. Each turn of the ring takes that much longer, so there are two fewer turns (3, 4 and 5 by phase).
+
+**Redrawn.** Every one of the 49 was looked at again close up. Most are made of the boss's own body and its own
+effects. Seven looked thin or borrowed and were redrawn: the Knight's dead hands (taller, lit, with fingers) and
+his falling swords (now seen falling); the Leviathan's lure (a lantern on a barbed stalk with the dark of its jaws
+under the sand) and its waterspout (a body of water with foam turning round it, not lines); the Magus's Three
+Runes (the runes stand in the air over their part of the floor, and the strike is its own forked lightning);
+Kairo's slab and boulder (banded canyon rock) and his Whirlwind (bands of wind turning round him).
+Still plain: the fire pouring off the Wolf's ledges and the Knight's Grave Cross use the game's ordinary column
+of light.
+
+## New boss moves (v3.2g onward)
+
+Asked: "research boss moves from games like hollow knight, metroid, dark souls, etc and implement them across
+bosses, with, of course, tells so players can learn. give each boss form at least 2 more new moves, and maybe 1
+more new move, well animated, for each phase too". So each boss gets seven: two for each of its two aspects (met
+only in that aspect, in every phase: `own` in `js/aspects.js`) and one for each phase (in every fight). Health and
+damage are unchanged. Each has a Journal entry, in English and Japanese, written from the comment over its code.
+What was borrowed: the Mantis Lords' boomerang that comes home on another line, Raven Beak's slow orb that pulses
+rings and can be shot down, Gael's lightning that walks toward you, Sekiro's grabs that must be dodged and not
+blocked, and Margit's blows held long past when you expect them.
+
+**The Warden (v3.2g).**
+- Storm Eye, *Stormcell*: the eye squeezes to a slit and lets out a slow cell that follows you and sends out a
+  ring on each beat. Dash through the rings or cut the cell down.
+- Storm Eye, *Skyfall*: the eye rolls up, lid fluttering; bolts walk the whole floor toward you. Dash back
+  through the row. The last one is late.
+- Iron Hands, *Boomerang*: a hand thrown flat along the floor (jump it) that comes home high (stay low).
+- Iron Hands, *Seize*: an open, shaking claw over you goes still and snatches. Caught, you are squeezed and
+  thrown; a miss leaves the hand stuck in the floor.
+- Phase I, *Knock*: two quick raps on the floor, then a long hold and a third that lands for two.
+- Phase II, *Vice*: both hands close along the floor on where you stood while the eye fires down between them.
+  Jump a hand to get outside.
+- Phase III, *Lidfall*: the eye shuts, the light goes, and it drops three times on where you stood, each sooner;
+  then it opens and a ring bursts out.
+
+**The Veil (v3.2h).**
+- Thousand Knives, *Ricochet*: a knife thrown high at the wall (later one straight up as well) that comes down at
+  where you stood. It looks at the wall, not at you, as it throws.
+- Thousand Knives, *Recall*: a fan of knives sticks in the floor behind you; its hand hooks and they fly back
+  through you one by one. Jump when the hand closes.
+- Many Faces, *Three Drops*: three figures fall on you in turn; stand in a gap. Only the one whose blade glints is
+  real, and it sticks in the floor.
+- Many Faces, *Swap*: an echo behind you takes a stance a beat before the Veil does in front. The lunge stops
+  short and it cuts from the echo's place. Strike the echo down first and the Veil is left open.
+- Phase I, *Wall Dive*: it clings to a wall, its blade glints, and it dives in a straight line at where you stand.
+- Phase II, *Sheathed Cross*: a flat cut along the whole floor, a long wait, then a cut up through wherever you
+  are.
+- Phase III, *Five Steps*: five lines laid through you, which then go off in the order laid, with a breath before
+  the fifth.
+
+**The Knight (v3.2i).** Two of the planned moves were changed, because the Knight already had their like: a held
+cleave (the Overhead's delay) and a cut that comes again a moment later (the Host).
+- Gravecaller, *Grasping Dead*: it kneels with a hand on the floor; the ground swells under you, follows, stops,
+  and hands come up. Held, you wait for its cut. A miss leaves it kneeling, open.
+- Gravecaller, *Bone Furrow*: it drags the sword at you, wrenches it up, and bone spikes run along the furrow to
+  the wall. Jump the row.
+- Oathblade, *Riposte*: sword upright, light on the edge. Strike it then and it answers at once; wait and it is
+  open.
+- Oathblade, *Three Leaps* (in place of the held cleave): three leaping slams on where you stood, the third hung
+  long in the air and landing for two.
+- Phase I, *Pommel and Backhand*: a short jab with the pommel, then a wide backhand up off the floor.
+- Phase II, *Grave Cross*: the sword driven in; ripples along the floor and columns out of it, the first on the
+  Knight itself.
+- Phase III, *Bladefall* (in place of the blood trail): it throws its sword into the sky and stands unarmed and
+  open while swords of light fall where you are heading. The last is its own.
+
+**The Wolf (v3.2j).** Most of the plan for the Wolf was changed once its code was read: it already had a held
+pounce, a dive out of the dark (Emberfall), a tail sweep along the floor, tossed coals (Cinders) and a dart that
+comes back (Prowl). These seven are new to it.
+- Ashen, *Burrowing Coals*: it digs; a swell in the floor hunts you, a little faster than a walk, stops, and
+  fire comes up. The Wolf is open while they hunt.
+- Ashen, *Backdraft*: one huge breath pulls you in, then a burst of fire round its head. Run against the pull
+  from far off, or go through to its back.
+- Bloodfang, *Maul*: head on its side, jaws wide from the start. Caught, you are shaken and thrown; a miss
+  leaves it stumbling.
+- Bloodfang, *Backstep Snap*: it springs straight back and bites back across the ground it gave. Do not follow.
+- Phase I, *Tail Brand*: its back to you, tail cocked low or high; low fire runs along the floor (jump), high
+  fire flies at jump height (stay down).
+- Phase II, *Ledgefire*: it springs to each ledge in turn and fire pours off each to the floor beneath; then it
+  dives.
+- Phase III, *Flashover*: all the fire goes into the Wolf (the ember bed is safe), then a ring only a dash
+  passes, and then the bed's own warning and flare.
+
+**The Leviathan (v3.2k).** Its plan changed as the Wolf's did: it already had a breach from below, a jet swept
+low and high, tail blows that throw waves, a chain of advancing bites (Thrash) and, corrupted, an Undertow.
+- Deep Tide, *Whirlpool*: the water turns round where you stand and pulls you to the middle; then the sea comes
+  up through it. Get out early.
+- Deep Tide, *Brine Ring*: an arch of bubbles over you that closes in. Cut one and walk out, or dash through.
+- Great Maw, *Swallow*: the jaw unhinged and held open. Taken, you are chewed and spat out for two; a miss leaves
+  its jaws in the sand.
+- Great Maw, *Lure*: a light on a stalk drifts toward you; when it flares the sea comes up round it. It comes up
+  on the side of the nearer wall, so it drives you into the open.
+- Phase I, *Deepsong*: rings swell out from its head, evenly, with a long breath before the last.
+- Phase II, *Waterspout*: a spout walks the whole shore (dash through it) while the head bites once from behind
+  it.
+- Phase III, *Pincer Coils*: a loop of its body rolls in from each wall at once and they cross where you stood,
+  as the head bites there.
+
+**The Magus (v3.2l).** It already had a dive from above (Blink), frost running out along the floor (Rime),
+motes that circle and hunt, and a rune that follows and holds (Spire), so these are new designs too.
+- Pyre, *Bellows*: from the middle of the air, three arms of fire turning like spokes. Walk in the dark between
+  them, or cut a hole.
+- Pyre, *Brand*: a ring over your head with three lights; when the third goes out it bursts where you are. Dash
+  on the burst. The Magus is open while it burns down.
+- Rimebound, *Shatter*: a block of ice grows over you, follows, hangs and falls; a ripple runs out both ways and
+  splinters come down to either side.
+- Rimebound, *Cold Snap*: a ring of frost closes in on the Magus from the edges of the arena, is held, and
+  bursts back out. Two dashes.
+- Phase I, *Three Runes*: runes light on the left, middle and right of the floor in an order; lightning takes
+  them in the same order. Remember it.
+- Phase II, *Prism*: one beam into a crystal, three out, fanned at the floor and turning slowly. Walk with the
+  gap.
+- Phase III, *Triad*: three throws, one of each element, in a changing order: fire bursts in a ring (dash), ice
+  sends a ripple (jump), lightning comes down where you are heading (step out).
+
+**Kairo (v3.2m).** He already had a command grab (Throw), a stance that answers a blow (Empty Hand) and a flying
+knee, so the planned grab, beckon and flying kick were dropped for these.
+- Sunfist, *Sunwheel*: a wheel of light thrown from the shoulder (out high, home along the floor) or from the hip
+  (the other way about).
+- Sunfist, *Starfield*: stars flicked at where you stand, hanging harmless; he closes his fist and they burst in
+  the order thrown. Walk back along the string behind the bursts, or cut one.
+- Iron Grip, *Stone Fist*: he stamps a slab up out of the floor and hits it: level, and it slides at you; from the
+  hip, and it breaks and rains.
+- Iron Grip, *Thunderclap*: arms wide, held, then one clap and a ring that only reaches so far; later a straight
+  punch on its heels.
+- Phase I, *Slide*: a long slide along the floor (jump it), and a kick up off the floor if you are over or behind
+  him when it stops.
+- Phase II, *Quake*: both fists held over his head, longer than you think; a ripple both ways, then rock falls on
+  marks.
+- Phase III, *Whirlwind*: he spins across the floor (dash or jump), goes up the wall and comes back at jump
+  height (stay down), and lands dizzy.
+
+Checked: each of the 49 was looked at in a sheet of frames from tell to hit, and for each a scripted hero doing
+the plain answer (walk out, jump, dash through, wait) was run as Vesper and as Aster, who walks slowest, from two
+places. Where a move was too tight for Aster it was slowed (the Prism's turn, the Three Runes' beat). Not done:
+nobody has played them, and the scripted hero is not a person; some of its failures were its own (walking back
+into a mark at a wall), and those were judged by reading the run, not fixed in the move. Also new here: `c.gaze`
+lets a move turn the Warden's eye somewhere of its own; `B.killRise`-style hooks aside, each boss's `onInterrupt`
+now lets go of a held hero and stops any pull.
+
+## Kills, aspects, a weapon swap and more to buy (v3.2f)
+
+**Kill finishers.** Pressing E on a toppled boss now plays a kill made for that hero and that boss: 28 of them,
+four heroes by seven bosses (Sol and the Champion keep their own endings). The boss is turned into a picture of
+itself that can really be cut: the pieces fall, land and lie where they landed until the next fight. Vesper
+throws her lance and makes many cuts; Aster flattens, launches and breaks; Lune's arrows stay where they went
+in; Eos's cut is never seen until the blade clicks home. They run three to six seconds. Hold Dash
+to run one four times as fast. The code is `js/kills.js` (the tools) and `js/kills-<hero>.js` (the scripts).
+
+A piece is cut along the body's real outline, not its box, so half of the Warden's eye rolls open like a bowl and a
+slab of the Leviathan tips over like a card; the small things that float round a boss go with their piece but do not
+prop it up. A cut shows its bright face only where it crosses the body. When the kill is over the light goes out of
+what is left. Kairo, who goes down flat on his back, gets up onto his knees for the last of it (`B.killRise`). All
+28 were run from both sides, plain and with an aspect, and looked at frame by frame.
+
+**Boss aspects.** Each of the seven bosses has two aspects besides its plain self, drawn when its portal is
+revealed (six times in ten) and named on the portal. An aspect recolours the boss and, in every phase, takes
+three moves out of its list and puts three others in: the Ashen wolf breathes more fire and bites less, the
+Oathblade knight uses the sword more and the dead less. Health, pace and damage are unchanged. A roused boss now
+burns in the fight and says so on its name card. Weapon changes are not drawn yet: the colour and the moves are
+what differ. `js/aspects.js`.
+
+**Weapon swap.** G changes to your hero's other weapon where you stand, in a fight or on the road. You keep your
+health, Starlight and Dawnbreak; notches, heat and stuck arrows are let go. It only works for a hero whose
+second weapon is unlocked (Sol beaten with them). Flourish is on T only now.
+
+**More to spend Sunshards on.** Three new rows at the Shrine: Pilgrim's Purse (start a run with 20, 40, 60
+Motes; 70, 140, 240), Old Friend (the merchant asks 8, 16, 24% less; 90, 180, 300) and Sun's Favour (60, bought
+again and again: your next run takes two boons from the opening offering). The Shrine's list only had room for
+eight rows, so Prospector had never been showing; it does now.
+
+**Smaller things.**
+- The opening road names the first boss before you choose the boon.
+- A boon's card shows what its number becomes ("Weapon damage: +25% → +50%") for the boons that are one number.
+- Hold R on the road, once the offering is taken, to skip ahead to the fork or the portals.
+- The Crown is on F (it was U). Mend is on E only.
+- Each boss already had a walk-in; its name card now carries the aspect and "Roused".
+- A portal burns in its aspect's colour.
+- Fixed: Kairo had been fighting in the Warden's arena since v2.9p (a code note had swallowed his theme). He is back in
+  his canyon.
 
 ## Eos's draw carries further (v3.2e)
 

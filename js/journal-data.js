@@ -142,9 +142,65 @@ G.JOURNAL = {
   "orbit": {
    "name": "Orbit",
    "text": "---- ORBIT Embers are drawn out of the corona and set circling the core. How fast they circle is the tell: slowly, and they are flung one by one, each at the hero from where the orbit has carried it (keep moving); in a whirl, and they all fly out at once as a ring (stand in a gap between them, or cut one down)."
+  },
+  "stormcell": {
+   "name": "Stormcell",
+   "text": "The eye squeezes nearly shut, tightening round its slit, and lets out a slow cell of light that drifts after you. It swells and sends out a ring on each beat, three in the first phase and four after. Dash through each ring, or cut the cell down and it ends there."
+  },
+  "skyfall": {
+   "name": "Skyfall",
+   "text": "The eye lifts and rolls up to the sky, its lid fluttering, and bolts come down in a row that walks the whole floor from the far wall toward you. There is no outrunning it. One bolt in the row is missing, a different one each time: its mark never shows, and you can stand there. Or dash back through the row, onto ground a bolt has already struck. The last bolt comes late."
+  },
+  "boomerang": {
+   "name": "Boomerang",
+   "text": "A hand lies flat as a blade by its wall, draws back and turns edge-on, and is thrown skimming along the floor. Jump it. Watch it at the far wall. If it climbs the wall in a turn it comes home high, over your head: stay low, and do not double jump. If it slaps down flat at the foot of the wall and skids, it comes home along the floor: jump it again. It lies spent where it lands."
+  },
+  "seize": {
+   "name": "Seize",
+   "text": "A hand comes over you wide open, every finger spread and shaking; then it goes still, and snatches. Do not stand under the stillness: walk out from under it, or dash as it closes. Caught, you are lifted, squeezed and thrown. A hand that closes on nothing is stuck shut in the floor for a long while."
+  },
+  "knock": {
+   "name": "Knock",
+   "text": "A fist hangs over you, low, and raps the floor twice, quickly; a low ripple runs out both ways each time. Then it draws up high and holds there, far longer than the first two took, before the third. Step out from under it and jump each ripple; the third lands for two, its wave is taller, and the hand is stuck after."
+  },
+  "vice": {
+   "name": "Vice",
+   "text": "Both hands lie down against the walls and come in along the floor together, slower than a Sweep, to shut on the place you stood; the eye hangs over that place, narrowing, and fires straight down as they meet. Jump over either hand to be outside them before then. They are stuck together for a while after."
+  },
+  "lidfall": {
+   "name": "Lidfall",
+   "text": "The eye shuts, and the light goes with it. Blind, it rises and comes down three times, each on where you stood when it rose, not where you are, and each rise shorter than the last. Never stop under it. On the third it opens where it lies and a ring bursts out of it: dash through, then strike while it is stuck."
   }
  },
  "mage": {
+  "bellows": {
+   "name": "Bellows",
+   "text": "It steps up into the middle of the air, takes the staff across itself in both hands, and swells. Then fire pours out of it in three arms that turn slowly round it, like the spokes of a wheel. Stand in the dark between two arms and walk with it as it turns, or cut a hole in an arm as it comes over. It drops back to the floor spent."
+  },
+  "brand": {
+   "name": "Brand",
+   "text": "It levels the staff at you and a ring of fire closes over your head and stays with you, with three lights on it. They go out one at a time, each with a toll. When the third is out the ring bursts where you are: nowhere to walk to. Dash on the burst. The Magus only watches while it burns down: strike it, and count. From the second phase a second brand follows the first."
+  },
+  "shatter": {
+   "name": "Shatter",
+   "text": "The staff goes straight up, and a block of ice grows in the air over you and follows you; when it stops following it hangs a moment and falls. It breaks on the floor: a low ripple of ice runs out both ways (jump it), and splinters fly up and come down a little way off on each side. Be out from under it, then jump, and do not stand where the splinters land."
+  },
+  "coldSnap": {
+   "name": "Cold Snap",
+   "text": "It draws the staff in to its chest with both hands, and the cold comes to it: a ring of frost closes in on it from the edges of the arena, through you. Dash through it as it passes. It is held a breath; then the staff goes up and the ring bursts back out. Dash again. Far from the Magus the two are well apart; close to it they come almost together."
+  },
+  "threeRunes": {
+   "name": "Three Runes",
+   "text": "The arena is three parts: left, middle, right. It points the staff at one, and a rune lights on that floor with a chime; then another, then another (four in the second phase, five in the third). Then the runes go dark, and lightning takes the same parts in the same order. Remember the order: be out of each part as its turn comes."
+  },
+  "prism": {
+   "name": "Prism",
+   "text": "A crystal turns in the air over the middle of the arena, and the Magus levels its staff at it. One beam goes in and three come out of it, fanned down at the floor, and the fan turns slowly one way. Stand in the dark between two beams and walk with it. The crystal's tilt as it forms shows which way it will turn."
+  },
+  "triad": {
+   "name": "Triad",
+   "text": "Three throws, one of each element, in an order that changes; the light in the staff says which is coming. Fire, thrown overhand: it lands where you stood and bursts in a ring: dash through it. Ice, bowled underhand: it breaks on the floor and a ripple runs out both ways: jump. Lightning, the staff thrust straight up: a bolt comes down where you are heading: step out of the column."
+  },
   "invoke": {
    "name": "Invocation",
    "text": "Lightning, two to four times, each from a different quarter. The red warning comes late and short on purpose. What gives you time is the staff: how it is held through the cast says where the bolt will come from (see GEST above)."
@@ -227,6 +283,34 @@ G.JOURNAL = {
   }
  },
  "assassin": {
+  "ricochet": {
+   "name": "Ricochet",
+   "text": "It turns away from you and looks at the wall, a knife held reversed up by its ear. That knife is thrown high at the wall and comes off it down at where you stand. From the second phase another follows, thrown straight up into the dark, and comes down the same way. The line each will take is drawn: step off the place it ends."
+  },
+  "recall": {
+   "name": "Recall",
+   "text": "A fan of knives is lobbed over you and sticks in the floor behind you. Then its empty hand opens, the fingers hook, and each knife in turn tears free and flies back to that hand, low, through wherever you are standing. Watch the hand: jump when it closes. It is open while it gathers them in."
+  },
+  "threeDrops": {
+   "name": "Three Drops",
+   "text": "It is gone, and three figures hang in the air over you, side by side. They come down one after another. Stand in a gap between two of them. Only one is the Veil: the one whose blade catches the light before it falls. That one sticks in the floor and can be struck; the others are smoke."
+  },
+  "swap": {
+   "name": "Swap",
+   "text": "An echo fades in behind you and takes a stance; a beat later the Veil takes the same one in front of you. It lunges, stops short, and is gone: it is the echo now, at your back, and it cuts. Go out sideways (jump, or dash through one of them), or strike the echo down first: then the lunge has nowhere to go, and it skids to a stop, open."
+  },
+  "wallDive": {
+   "name": "Wall Dive",
+   "text": "It springs up onto a wall and clings there, knees up, one blade out, its head turned to you. Its blade catches the light, and it comes off the wall in a straight line at where you are standing then. Walk out from under the line. It sticks in the floor where it lands. From the second phase it goes straight to the other wall and does it again."
+  },
+  "sheathedCross": {
+   "name": "Sheathed Cross",
+   "text": "Both blades go home and it bows over them, quite still. The first cut is drawn flat the whole length of the arena, and its stance says where. Sunk low and wide, hand at the hip: along the floor, jump it. Standing taller on a lifted heel, hand up by the cheek: at the height of a jump, stay down. The second does not come when you expect it. It waits, and is drawn through wherever you are by then."
+  },
+  "fiveSteps": {
+   "name": "Five Steps",
+   "text": "It is gone, and comes back five times round you, a blink each, and each time leaves a line through where you stand. Nothing is cut yet. Then the lines go off in the order they were laid, the first four quickly; there is a breath before the fifth. Keep walking the same way and do not turn back."
+  },
   "hunt": {
    "name": "Hunt",
    "text": "Its answer to a hero who keeps away, or keeps to the air. It is gone, and then it is beside them, at whatever height they are, already cutting. Three knives follow them down."
@@ -313,6 +397,34 @@ G.JOURNAL = {
   }
  },
  "knight": {
+  "graspingDead": {
+   "name": "Grasping Dead",
+   "text": "It goes down on one knee and lays its hand on the floor. The ground swells under your feet and follows you; when it stops following, hands come up out of it. Keep moving and be off the place when it stops, or dash. Held, you cannot move while the Knight walks over and cuts. If the hands close on nothing the Knight is still kneeling, open."
+  },
+  "boneFurrow": {
+   "name": "Bone Furrow",
+   "text": "It lets the sword's point down and walks at you dragging it, cutting a furrow in the floor. Then it wrenches the blade up out of the ground, and bone comes up along the furrow and runs on ahead of it to the wall, one spike after another. Cracks glow where each will come. Jump the row as it reaches you, or find the place where no crack glows: two spikes are always missing."
+  },
+  "riposte": {
+   "name": "Riposte",
+   "text": "It sets the sword upright before it in both hands and stands quite still, and light runs up the edge. Strike it now and it answers at once, faster than you can leave. Wait: when the light dies the blade comes down, its point drags, and it is open."
+  },
+  "threeLeaps": {
+   "name": "Three Leaps",
+   "text": "It squats, leaps, and comes down blade first on where you stood when it left the ground; and again; and a third time, but on the third it hangs at the top with the sword over its helm, far longer, before it falls. That one lands for two. Keep walking, and jump each ripple."
+  },
+  "pommel": {
+   "name": "Pommel and Backhand",
+   "text": "No blade in the first of it. It comes in close with its shoulder down, and jabs the pommel short and straight; then the whole sword follows, backhand, up off the floor and wide. Step back out of the jab's reach, or go through to its back, where neither reaches. Its point drags after."
+  },
+  "graveCross": {
+   "name": "Grave Cross",
+   "text": "It lifts the sword point down in both hands, high, and drives it into the floor. The shock runs out both ways along the ground (jump it) and comes up out of the ground in columns: one where the Knight stands, then a pair further out, then a pair further still. Jump the ripple between the columns, not into one. Standing over the Knight is the worst place to be."
+  },
+  "bladefall": {
+   "name": "Bladefall",
+   "text": "It hurls the sword straight up into the dark and stands empty-handed, arms wide, looking up. Swords of light fall one after another, each where you are heading; step off each mark. The Knight has no weapon the whole time and every blow on it counts for more. The last one down is its own sword, and it lands at its feet."
+  },
   "sever": {
    "name": "Sever",
    "text": "Its answer to a hero who will not come near. It throws cuts off the blade straight at them, wherever they are, in the air included, and then it comes for them at a run."
@@ -403,6 +515,34 @@ G.JOURNAL = {
   }
  },
  "wolf": {
+  "burrow": {
+   "name": "Burrowing Coals",
+   "text": "It drops its head to the floor and digs, fast, with one forepaw, and its throat lights. What it buries goes after you under the stone: a moving swell in the floor, a little faster than you can walk. When it is under you, or tired, it stops, the ground heaves, and fire comes up. Keep moving until it stops, then leave the place. The Wolf stands panting, open, while they hunt."
+  },
+  "backdraft": {
+   "name": "Backdraft",
+   "text": "It plants its feet and draws one enormous breath, and the air goes to it: you are pulled in from wherever you stand, faster than you can walk away. Then it lets the breath go as a burst of fire round its head. Far off, run against the pull and it falls short. Close, go through it to its back: the burst is all in front. It stands spent after."
+  },
+  "maul": {
+   "name": "Maul",
+   "text": "Its head goes down and turns on its side, the jaws wide open from the first, ears flat, quite unlike a bite. It comes along the floor and they shut on you: you are held in them, shaken, and thrown. It cannot be met or turned aside: jump it, or dash through as it comes. Missing, it stumbles on with its jaws shut on nothing, and is open."
+  },
+  "backsnap": {
+   "name": "Backstep Snap",
+   "text": "Close to it, its hindquarters gather under it while its head stays up and its ears forward, watching you. It springs straight back, away, lands, and the bite is already coming, low, back across the ground it gave. Do not follow it: stand off, or jump as it lands. From the second phase it does it twice."
+  },
+  "tailBrand": {
+   "name": "Tail Brand",
+   "text": "It turns its back on you. Its head comes round to watch you over its shoulder, and its burning tail is cocked: either laid down low along the floor, or stood straight up. Low, and the fire it flicks off runs along the ground: jump it. High, and it flies at the height of a jump: stay on the floor. Three flicks, each told again. Its back is to you the whole time."
+  },
+  "ledgefire": {
+   "name": "Ledgefire",
+   "text": "Its head goes up to a ledge and its haunches drop. It springs up onto that ledge, then the next, then the last, and under each one, a moment after it lands, fire pours off the ledge to the floor. Be on neither the ledge it is going to nor the ground beneath it: stand between the ledges. From the last it comes down on you as a long pounce does."
+  },
+  "flashover": {
+   "name": "Flashover",
+   "text": "Every fire in the arena goes out, and goes to the Wolf. The ember bed is dark and safe to stand on; the Wolf stands quite still and brightens, and brightens. Then it gives it all back at once: a ring of fire bursts out of it that only a dash will pass, and then the whole ember bed brightens and flares. Dash through the ring, and be on scorched stone or a ledge when you land."
+  },
   "breath": {
    "name": "Breath",
    "text": "It draws a long breath, its throat lights through the seams, and it rakes the floor with fire from its feet out to the wall. Close to it, or behind it, the fire passes overhead. It is planted while it breathes, and open to anyone who comes in."
@@ -473,6 +613,34 @@ G.JOURNAL = {
   }
  },
  "leviathan": {
+  "whirlpool": {
+   "name": "Whirlpool",
+   "text": "It goes under, and the water on the shore begins to turn round the place you stand. It turns faster, and it pulls: anyone near is drawn to the middle of it, harder the longer it turns. Then the sea comes up through the middle. Get out of the turning water early, walking or with a dash; it does not follow. The Leviathan comes up beside it, beached and open."
+  },
+  "brineRing": {
+   "name": "Brine Ring",
+   "text": "It rears, its throat fills in one long swell, and it spits a ring of bubbles that hangs in an arch over you, from the floor on one side to the floor on the other. The arch closes in. Cut a bubble and walk out through the gap, or dash through the arch; do not wait under it."
+  },
+  "swallow": {
+   "name": "Swallow",
+   "text": "It glides in low, lays its head on the sand, and its jaw unhinges: wider than any bite, and held open. It cannot be met or turned aside. Jump it, or dash through as it comes. Taken, you are lifted, chewed and spat out for two. If the jaws shut on nothing they drive into the sand and it lies there, open."
+  },
+  "lure": {
+   "name": "Lure",
+   "text": "It goes under, and a small light comes up out of the sand on a stalk and sways, and drifts toward you. It is the Leviathan's. When it is close to you, or has waited long enough, it flares bright and stops, and the sea comes up round it with the jaws in it. Keep away from the light, and be well clear when it flares. The Leviathan lands beside it, open."
+  },
+  "deepsong": {
+   "name": "Deepsong",
+   "text": "It rears up tall by a wall, its gills flare, and it sings. Each note is a ring that swells out from its head across the whole shore: dash through each. They come evenly, but it holds its breath long before the last. (One more note in each later phase.) Its head hangs low after, open."
+  },
+  "waterspout": {
+   "name": "Waterspout",
+   "text": "It goes to a wall, bows its head to the water and the coils go down; then a spout stands up out of the sea beside it, twisting, and walks the whole shore to the far wall. Nothing goes over it: dash through it. While it walks, the Leviathan bites at you once from behind it."
+  },
+  "pincerCoils": {
+   "name": "Pincer Coils",
+   "text": "The head lifts in the middle of the shore and looks straight down at you, and a loop of its body breaks the surface at each wall. The two roll in along the floor at once, pass each other where you stood, and roll on out: jump each one, or both together if you are where they cross. As they cross, the head comes down and bites there."
+  },
   "lunge": {
    "name": "Lunge",
    "text": "After a lunge, a snap or a dive its head lies on the shore. Strike it then. Its gills pumping while it rears for a lunge: it is holding its breath, and goes late. Wait for it."
@@ -535,6 +703,34 @@ G.JOURNAL = {
   }
  },
  "kairo": {
+  "sunwheel": {
+   "name": "Sunwheel",
+   "text": "He crosses his arms and a wheel of light spins up between his hands. Where his hands are when he lets it go says its line. Held up by his shoulder: it flies at the height of a jump (stay on the ground), turns at the wall and comes home along the floor (jump it). Held down by his hip: the other way about. From the second phase he throws it twice."
+  },
+  "starfield": {
+   "name": "Starfield",
+   "text": "He gathers light and flicks small stars at you one after another; each stops where you were and hangs there, harmless. Then he lifts a fist, and closes it: they burst in the order he threw them. Keep moving while he throws, so they string out; then walk back along the string, behind the bursts (the first ones are gone by the time you reach them), or cut one out of the air to make a safe place."
+  },
+  "stoneFist": {
+   "name": "Stone Fist",
+   "text": "He stamps, and a slab of the canyon floor stands up in front of him. Then he hits it. Fist drawn back level at his shoulder: a straight blow, and the slab goes off along the floor at you (jump it). Fist dropped to his hip and his knees bent: a rising blow, and it breaks into pieces that are thrown up and come down round where you stand (walk out from under them)."
+  },
+  "thunderclap": {
+   "name": "Thunderclap",
+   "text": "He comes in close, throws both arms out wide, chest forward, and holds them there. Then he claps, once, and the air goes out from his hands in a ring: but only so far. Back off out of its reach, or dash through it. From the second phase he is on you with a straight punch the moment the ring has gone."
+  },
+  "slide": {
+   "name": "Slide",
+   "text": "He sinks very low, one leg out along the floor, and comes at you along the ground in a long slide. Jump it. If you are over him or behind him when it stops he is already turning, and a kick comes up off the floor at you: be coming down away from him, not on top of him. He is open after."
+  },
+  "quake": {
+   "name": "Quake",
+   "text": "Both fists go up over his head, together, and stay there, longer than you think. Then they come down on the canyon floor: a ripple runs out both ways (jump it), and the blow shakes rock loose from above. It falls on marks, three or four pieces, one after another, each where you are heading. Jump, then keep stepping off the marks."
+  },
+  "whirlwind": {
+   "name": "Whirlwind",
+   "text": "His hips turn, he draws one sharp breath, and he spins: a top, crossing the floor to the far wall. Dash through it, or jump it. Watch him at the wall. If he runs up it, he comes back through the air at the height of a jump: stay on the ground. If he sinks at the foot of it with a hand on the stone, he comes back along the floor: dash or jump again. He lands dizzy, and is open for a long moment."
+  },
   "combo": {
    "name": "Combo",
    "text": "All its endings open the same way: a dash in, low with his fists up, a tap of the lead fist, then straight punches. The ending shows on the third punch (the last one in phase III): hips turning and a sharp breath in: kicks (a wide spinning kick, then one that rises over his head) a hand dropped to his hip, glowing, with a hum (from the second punch): a short waist-high beam nothing: he hops back and is open."
@@ -596,8 +792,8 @@ G.JOURNAL = {
    "text": "Two diagonal dive kicks, one from each side. Up above to one side, a short whistle, and down at where the hero stood. Dash under each. He lands in a crouch."
   },
   "lastwave": {
-   "name": "Last Wave",
-   "text": "He leaps to the far end of the ridge and fires his biggest wave, the full height of the screen. It cannot be dodged: the hero meets it, weapon raised, and the two push. Each press of attack pushes it back; Dawnbreak, if ready, wins at once. Lose, and it is two health (three when fierce) and a combo after. Win, and his own wave throws him down."
+   "name": "Lastwave",
+   "text": ""
   },
   "scorch": {
    "name": "Scorched Wave",
@@ -613,6 +809,18 @@ G.JOURNAL = {
   }
  },
  "champion": {
+  "lance": {
+   "name": "Lance Flight",
+   "text": "The sword lights and he draws it back over his shoulder like a spear. Standing, he throws it level along the floor into the far wall; leaping, he throws it from the top of the leap and it sticks high. A thread of light runs from it back to his hand, and then he flies along the thread to it: along the floor (jump the throw, then jump him or dash through), or overhead (stay down)."
+  },
+  "starfall": {
+   "name": "Starfall",
+   "text": "The maul lights and he leaps, high, the maul over his head, and hangs over you. He comes down where you stand and the blow shakes stars out of the sky. The maul's head dark as he hangs: the stars fall in a row marching away from him on the side he faces; close in on him, or get behind him. Its head alight, and he hangs longer: they fall on both sides of him, and the last one on him; stand between two stars."
+  },
+  "plunge": {
+   "name": "Plunge",
+   "text": "He leaps with the sword point down under him and comes down on you. The point strikes the floor and throws him up again, and again: three falls, each on the place you stood as he reached the top. Before the third he hangs a beat longer, and that one goes in to the hilt: he is stuck there a moment. Keep moving; do not dash early on the third."
+  },
   "string": {
    "name": "Starblade string",
    "text": "A falling cut, a rising cut on its weight, then the finisher (his shoulders drop with a breath out first) or, if you backed off, a dash and a long thrust. From his third string on the finisher comes a beat late, so a dash thrown on the old rhythm goes early."
@@ -810,6 +1018,18 @@ G.JOURNAL = {
   "lastlight": {
    "name": "Last Light",
    "text": "She rises into the sky as a black sun and draws in every light left. What is left of her own light falls out of her as steps of light, one above another. Climb them while the dark rains; at the top your Dawnbreak is full: strike the black sun. Take too long and she lets the Duskbreak go, and the steps fall and rise again."
+  },
+  "sunskip": {
+   "name": "Sunskip",
+   "text": "A hand comes down to one end of the ridge with a spark of her light pinched behind its thumb, and cocks a finger at it. Cocked a little, it flicks the spark low: it skips fast along the ridge in short hops (jump it). Cocked right back, the hand trembling, it flicks hard: the spark goes in great bounds, and its shadow shows where each will land (stand between, and let it fly over you)."
+  },
+  "longshadow": {
+   "name": "Long Shadow",
+   "text": "The light behind her flares and her shadow runs out along the ridge to your feet, and follows you; then it holds still. She cuts the air where she stands, and her shadow cuts where it lies. Read her: the blade straight up, the shadow's blade falls on that one spot (step off it); the blade laid low behind her, it sweeps wide along the floor there (jump). Two cuts; three on Merciless."
+  },
+  "circling": {
+   "name": "Circling Flame",
+   "text": "Her rim comes off her as one small flame, and she is gone. It circles you, fast, round and round; then it slows, stops and flares. Beside you: she steps out of it and cuts straight across to your other side (dash through her, towards the flame). Over your head: she falls on that spot (step out from under it)."
   }
  }
 };

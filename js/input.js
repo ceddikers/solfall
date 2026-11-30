@@ -10,13 +10,14 @@
     attack: ['KeyJ', 'KeyX'],
     dash: ['ShiftLeft', 'KeyK', 'KeyC', 'ShiftRight'],
     flare: ['KeyL', 'KeyV'],
-    heal: ['KeyE', 'KeyF'],
+    heal: ['KeyE'],
     ult: ['KeyQ', 'KeyI'],
-    crown: ['KeyU'], // a set's crown (v2.3a)
+    crown: ['KeyF', 'KeyU'], // a set's crown (v2.3a). (v3.2f) F first: U was a reach from WASD (asked: "move crown button to a closer spot"); F was a second Mend key
     item1: ['Digit1', 'Numpad1'], // (v2.9k) the two consumables (motes.js)
     item2: ['Digit2', 'Numpad2'],
     item3: ['Digit3', 'Numpad3'], // (v3.0d) the third slot, from Ascension +3
-    taunt: ['KeyT', 'KeyG'],
+    taunt: ['KeyT'],
+    swap: ['KeyG'], // (v3.2f) change weapon in a fight (player.js P.swapForm); G was a second Flourish key
     pause: ['Escape', 'KeyP'],
     moves: ['Tab'],
     retry: ['KeyR'],
@@ -83,7 +84,8 @@
   window.addEventListener('blur', releaseAll);
 
   // ---- rebinding (Settings, Controls)
-  I.REBIND = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'flare', 'heal', 'ult', 'crown', 'item1', 'item2', 'item3'];
+  // (v3.2q) the Flourish, the moves list and the road's skip can be set too
+  I.REBIND = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'flare', 'heal', 'ult', 'crown', 'swap', 'item1', 'item2', 'item3', 'taunt', 'moves', 'retry'];
   const FIXED = ['Escape', 'Enter', 'NumpadEnter'];
   // Make `code` the first key for an action. A key does one thing, so it is taken from whatever had it.
   I.bind = function (action, code) {
@@ -146,8 +148,12 @@
   const PAD = {
     left: (g) => g.axes[0] < -0.4 || btn(g, 14),
     right: (g) => g.axes[0] > 0.4 || btn(g, 15),
-    up: (g) => g.axes[1] < -0.55 || btn(g, 12),
-    down: (g) => g.axes[1] > 0.55 || btn(g, 13),
+    // (v3.2q) out of the menus the D-pad's up and down are buttons of their own: up changes weapon, down (held) skips
+    // ahead on the road. Aiming up and down is the stick's. In a menu they still move the choice.
+    up: (g) => g.axes[1] < -0.55 || (btn(g, 12) && inMenu()),
+    down: (g) => g.axes[1] > 0.55 || (btn(g, 13) && inMenu()),
+    swap: (g) => btn(g, 12) && !inMenu(),
+    retry: (g) => btn(g, 13) && !inMenu(),
     jump: (g) => btn(g, 0),
     attack: (g) => btn(g, 2),
     dash: (g) => btn(g, 1) || btn(g, 5),
@@ -162,6 +168,7 @@
     pause: (g) => btn(g, 9),
   };
   function btn(g, i) { return !!(g.buttons[i] && g.buttons[i].pressed); }
+  const inMenu = () => !!(G.ui && G.ui.current) || G.paused || (G.state !== 'fight' && G.state !== 'rest' && G.state !== 'hub');
 
   I.poll = function () {
     if (!navigator.getGamepads) return;

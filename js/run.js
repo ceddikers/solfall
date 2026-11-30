@@ -282,6 +282,23 @@
   const duoById = {};
   for (const d of G.DUOS) duoById[d.id] = d;
   G.boonDef = (id) => boonById[id];
+  // (v3.2f) what a boon's number is now and what taking it makes it, for its card (asked: "what changed is good").
+  // Only the boons whose effect is one plain number.
+  const pct = (per) => (n) => ['+' + per * n + '%', '+' + per * (n + 1) + '%'];
+  const DELTA = {
+    keen: [() => G.T('Weapon damage'), pct(25)], reach: [() => G.T('Reach'), pct(30)], quick: [() => G.T('Attack speed'), pct(18)],
+    vein: [() => G.T('Starlight gain'), pct(40)], glass: [() => G.T('All damage'), pct(25)],
+    comet: [() => G.T('Dash cut'), (n) => [24 * n, 24 * (n + 1)]],
+    heart: [() => G.T('Health'), () => [G.player.maxHp, G.player.maxHp + 1]],
+    fourth: [() => G.T('Starlight segments'), () => [G.player.segs, G.player.segs + 1]],
+    wind: [() => G.T('Air jumps'), (n) => { const base = G.hero().air + (G.relic('cloak') ? 1 : 0) + n; return [base, base + 1]; }],
+  };
+  G.boonDelta = function (b) {
+    const d = b && DELTA[b.id];
+    if (!d || G.boon(b.id) >= b.max) return '';
+    const v = d[1](G.boon(b.id));
+    return G.T('{0}: {1} → {2}', d[0](), v[0], v[1]);
+  };
   // the pairs a boon can lead to, and the ones open to you now
   G.pairsOf = (id) => G.PAIRS.filter((p) => p.of.includes(id));
   const openPairs = () => G.PAIRS.filter((p) => !G.boon(p.id) && p.of.every((id) => G.boon(id)));
@@ -325,6 +342,7 @@
     // (v3.2c) a wager made at the Wager Stone (the trial it is on), how it came out, and whether the boss
     // being fought was roused (its portal said so: it fights its own way, and pays more)
     R.wager = 0; R.wagerRes = null; R.roused = false;
+    R.aspect = null; // (v3.2f) the aspect of the boss being fought (aspects.js); each revealed portal's is kept on the fork
     R.champMet = false; R.champFight = false; R.champUlt = 0; // the Champion's doorway: met this run, being fought, the meter before (champion.js, rest.js)
     R.crown = 0; R.replaced = null; // the crown's charge, which carries over like Dawnbreak; the set boon a take just pushed out
     // (v2.7a) what the run has dealt and taken, by source, for the recap on the result screens: the whole run,

@@ -39,6 +39,11 @@
     { id: 'reroll', name: 'Second Thoughts', costs: [50, 110], text: (n) => (n + 1) + ' redraws of the offering a run, not 1' },
     { id: 'banish', name: 'Banishment', costs: [80, 150], text: (n) => n + (n > 1 ? ' banishes' : ' banish') + ' a run: strike a boon from the run at its plinth' }, // (v2.6e)
     { id: 'fortune', name: 'Prospector', costs: [30, 60, 100], text: (n) => '+' + n * 10 + '% Sunshards' },
+    // (v3.2f) more to spend on (asked: "we need to add more sunshard usage, an hour of gameplay bought out the shop").
+    // The last is bought again and again: it is spent by the next run that begins.
+    { id: 'purse', name: 'Pilgrim’s Purse', costs: [70, 140, 240], text: (n) => 'Start each run with ' + n * 20 + ' Motes' },
+    { id: 'haggle', name: 'Old Friend', costs: [90, 180, 300], text: (n) => 'The merchant asks ' + n * 8 + '% less' },
+    { id: 'favour', name: 'Sun’s Favour', costs: [60], repeat: true, text: () => 'Your next run only: take two boons from the opening offering' },
   ];
   const upById = {};
   for (const u of G.SHRINE) upById[u.id] = u;
@@ -50,6 +55,8 @@
   M.SURPRISES = ['champion', 'sol'];
   M.hidden = (id) => M.SURPRISES.includes(id) && !M.met(id);
   // (v2.9m) someone who has never bought at the Shrine but could now: the camp and the defeat screen say so
+  // (v3.2f) the Sun's Favour is spent by the run that begins with it (game.js beginRun); then it can be bought again
+  M.takeFavour = function () { if (!G.up('favour')) return false; M.up.favour = 0; save(); return true; };
   M.newcomer = () => !G.SHRINE.some((u) => G.up(u.id) > 0) && G.SHRINE.some((u) => { const c = M.cost(u); return c != null && M.shards >= c; });
   M.buy = function (i) {
     const u = G.SHRINE[i], c = u && M.cost(u);

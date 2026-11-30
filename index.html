@@ -166,6 +166,10 @@
           <div class="item up" data-act="shrine5"><b class="uname"></b><span class="upips"></span><span class="udesc"></span><span class="ucost"></span></div>
           <div class="item up" data-act="shrine6"><b class="uname"></b><span class="upips"></span><span class="udesc"></span><span class="ucost"></span></div>
           <div class="item up" data-act="shrine7"><b class="uname"></b><span class="upips"></span><span class="udesc"></span><span class="ucost"></span></div>
+          <div class="item up" data-act="shrine8"><b class="uname"></b><span class="upips"></span><span class="udesc"></span><span class="ucost"></span></div>
+          <div class="item up" data-act="shrine9"><b class="uname"></b><span class="upips"></span><span class="udesc"></span><span class="ucost"></span></div>
+          <div class="item up" data-act="shrine10"><b class="uname"></b><span class="upips"></span><span class="udesc"></span><span class="ucost"></span></div>
+          <div class="item up" data-act="shrine11"><b class="uname"></b><span class="upips"></span><span class="udesc"></span><span class="ucost"></span></div>
         </nav>
         <p class="tip" id="shrineTrophies"></p>
         <nav class="row"><div class="item" data-act="back">Back</div></nav>
@@ -185,14 +189,19 @@
               <tr><td>Aim an attack up or down</td><td>hold <kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd></td></tr>
               <tr><td>Dash</td><td><kbd>K</kbd> or <kbd>C</kbd> or <kbd>Shift</kbd></td></tr>
               <tr><td>Special</td><td><kbd>L</kbd> or <kbd>V</kbd>, or right click (at the cursor)</td></tr>
-              <tr><td>Mend</td><td>hold <kbd>E</kbd> or <kbd>F</kbd></td></tr>
+              <tr><td>Mend</td><td>hold <kbd>E</kbd></td></tr>
               <tr><td>Dawnbreak</td><td><kbd>Q</kbd> or <kbd>I</kbd>, or middle click, when its bar is full</td></tr>
               <tr><td>Drop through a platform</td><td><kbd>S</kbd> + <kbd>Space</kbd></td></tr>
               <tr><td>Use something in the camp</td><td><kbd>E</kbd> or <kbd>Enter</kbd></td></tr>
-              <tr><td>Flourish (a risky salute)</td><td><kbd>T</kbd> or <kbd>G</kbd></td></tr>
+              <tr><td>Flourish (a risky salute)</td><td><kbd>T</kbd></td></tr>
+              <tr><td>Crown (a set's power)</td><td><kbd>F</kbd> or <kbd>U</kbd></td></tr>
+              <tr><td>Swap weapon (once a hero has two)</td><td><kbd>G</kbd></td></tr>
+              <tr><td>Finish a fallen boss</td><td><kbd>E</kbd> beside it. <kbd>Space</kbd> skips the kill; hold Dash to hurry it</td></tr>
+              <tr><td>Skip ahead on the road</td><td>hold <kbd>R</kbd></td></tr>
               <tr><td>Your hero's moves, pause</td><td>hold <kbd>Tab</kbd>; <kbd>Esc</kbd> or <kbd>P</kbd></td></tr>
             </table>
             <p class="small">Gamepad: stick to move, A jump, X attack, B or RB dash, Y special, LB mend, RT Dawnbreak, Back flourish.</p>
+            <p class="small">D-pad up swaps weapon; hold D-pad down to skip ahead on the road. Every key can be changed in Settings, Controls.</p>
           </div>
           <div>
             <h3>Reading the fight</h3>
@@ -205,6 +214,7 @@
               <li><b>When a boss wards itself</b> and a ring closes on it, break the ward before the ring shuts.</li>
               <li><b>Dawnbreak</b> fills as you deal damage. One press when it is full; nothing can touch you while it plays.</li>
               <li><b>Flow</b> climbs from C to SS as you hit and dodge without being hit. Each rank adds 3% damage.</li>
+              <li><b>Aspects.</b> A portal may name an aspect after its boss. That boss wears another colour, uses some moves more and others less, and has two moves no other form has. Its health and damage are the same.</li>
               <li><b>The Vigil</b> is your camp: echoes change hero, the Shrine spends Sunshards, the brazier sets difficulty, the ring is for practice, the reliquary holds the relic for your run, the gate begins it.</li>
             </ul>
           </div>
@@ -248,10 +258,13 @@
           <div class="item kv" data-act="key-heal"><span class="k"></span><span class="v"></span></div>
           <div class="item kv" data-act="key-ult"><span class="k"></span><span class="v"></span></div>
           <div class="item kv" data-act="key-crown"><span class="k"></span><span class="v"></span></div>
+          <div class="item kv" data-act="key-swap"><span class="k"></span><span class="v"></span></div>
           <div class="item kv" data-act="key-item1"><span class="k"></span><span class="v"></span></div>
           <div class="item kv" data-act="key-item2"><span class="k"></span><span class="v"></span></div>
           <div class="item kv" data-act="key-item3"><span class="k"></span><span class="v"></span></div>
           <div class="item kv" data-act="key-taunt"><span class="k"></span><span class="v"></span></div>
+          <div class="item kv" data-act="key-moves"><span class="k"></span><span class="v"></span></div>
+          <div class="item kv" data-act="key-retry"><span class="k"></span><span class="v"></span></div>
           <div class="item" data-act="keyreset">Restore defaults</div>
           <div class="item" data-act="back">Back</div>
         </nav>
@@ -450,6 +463,7 @@
 <script src="js/feats.js"></script>
 <script src="js/input.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/movesfx.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/arena.js"></script>
@@ -457,6 +471,11 @@
 <script src="js/player.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/finish.js"></script>
+<script src="js/kills.js"></script>
+<script src="js/kills-vesper.js"></script>
+<script src="js/kills-aster.js"></script>
+<script src="js/kills-lune.js"></script>
+<script src="js/kills-eos.js"></script>
 <script src="js/post.js"></script>
 <script src="js/boss.js"></script>
 <script src="js/bosskit.js"></script>
@@ -476,6 +495,7 @@
 <script src="js/hub.js"></script>
 <script src="js/rest.js"></script>
 <script src="js/corrupt.js"></script>
+<script src="js/aspects.js"></script>
 <script src="js/hexes.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/guide.js"></script>

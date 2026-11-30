@@ -31,6 +31,14 @@ G.i18n.add({
   'Corrupted ×3': '穢れ ×3',
   // feats.js
   'Untouched': '無傷',
+  // (v3.2q) the feats for the new moves
+  'Out of the vice': '万力の外', 'Be outside the Vice as it shuts, unhurt': '万力が閉じる時、無傷で外にいる',
+  'No echo': '残響なし', 'Strike down the echo before a Swap (Many Faces)': '入れ替わりの前に残像を斬り倒す（百面）',
+  'Patience': '忍耐', 'Let two Ripostes pass without striking (Oathblade)': '返し刃を2回、斬らずにやり過ごす（誓いの剣）',
+  'Firewalker': '火渡り', 'Come through a Flashover unhurt': '大炎上を無傷で切り抜ける',
+  'Popped': '泡割り', 'Cut three bubbles out of Brine Rings (Deep Tide)': '潮の輪の泡を3つ斬る（深き潮）',
+  'A good memory': '良い記憶', 'Come through Three Runes unhurt twice': '三つの紋を無傷で2回切り抜ける',
+  'Eye of the wind': '風の目', 'Come through a Whirlwind unhurt': '旋風を無傷で切り抜ける',
   'Win without losing any health': '体力を減らさずに勝つ',
   'Swift': '迅速',
   'Win in under 2:30': '2:30以内に勝つ',
@@ -365,6 +373,9 @@ G.i18n.patch(() => {
     reroll: { name: '思い直し', text: (n) => '1ランに' + (n + 1) + '回、候補を引き直せる（通常1回）' },
     banish: { name: '追放', text: (n) => '1ランに' + n + '回、台座の恩恵をそのランから追放できる' },
     fortune: { name: '山師', text: (n) => '陽片+' + n * 10 + '%' },
+    purse: { name: '巡礼の財布', text: (n) => 'ラン開始時にモート' + n * 20 + 'を持つ' },
+    haggle: { name: '古なじみ', text: (n) => '商人の値が' + n * 8 + '%安くなる' },
+    favour: { name: '太陽の加護', text: () => '次のランのみ：最初の供物から恩恵をふたつ選べる' },
   });
 
   // ---------------------------------------------------------------- costumes (costumes.js)
