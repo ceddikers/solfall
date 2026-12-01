@@ -351,6 +351,7 @@ ul.tips b { color: var(--ink); font-weight: 600; }
 .t-starlight { --tagc: #96e1ff; }
 .t-survival { --tagc: #ff9aa6; }
 .t-risk { --tagc: #ff6038; }
+.t-switch { --tagc: #c4aaff; }
 .t-pair { --tagc: #ffd27a; }
 .t-signature { --tagc: var(--herocol, #ffd6a0); }
 /* a pair named in a boon's text: underlined, and its effect as a tooltip. The tooltip opens beside
@@ -433,15 +434,20 @@ ul.tips b { color: var(--ink); font-weight: 600; }
 #ult.ready #ultKey { opacity: 1; }
 @keyframes ultready { 0%, 100% { box-shadow: 0 0 6px rgba(255, 214, 140, 0.6); } 50% { box-shadow: 0 0 18px rgba(255, 214, 140, 1); } }
 /* the crown (v2.3a): under Dawnbreak, in its set's colour, shown once a set has opened one */
-#crown { display: flex; align-items: center; gap: 5px; margin-top: 6px; --ccol: #fff; }
-#crown.off { display: none; }
-#crown .ubar { width: 120px; height: 6px; border-color: color-mix(in srgb, var(--ccol) 45%, transparent); }
-#crown .ubar i { background: linear-gradient(90deg, color-mix(in srgb, var(--ccol) 55%, #000), var(--ccol)); }
-#crown .elabel { color: color-mix(in srgb, var(--ccol) 70%, #aaa); }
-#crownKey { margin-left: 4px; font-size: 11px; letter-spacing: 0.08em; color: var(--ccol); opacity: 0; transition: opacity 0.2s; }
-#crown.ready .ubar { border-color: var(--ccol); animation: crownready 0.9s ease-in-out infinite; }
-#crown.ready .elabel { color: var(--ccol); }
-#crown.ready #crownKey { opacity: 1; }
+.cbar { display: flex; align-items: center; gap: 5px; margin-top: 6px; --ccol: #fff; }
+.cbar.off { display: none; }
+.cbar .ubar { width: 120px; height: 6px; border-color: color-mix(in srgb, var(--ccol) 45%, transparent); }
+.cbar .ubar i { background: linear-gradient(90deg, color-mix(in srgb, var(--ccol) 55%, #000), var(--ccol)); }
+.cbar .elabel { color: color-mix(in srgb, var(--ccol) 70%, #aaa); }
+.cbar .ckey { margin-left: 4px; font-size: 11px; letter-spacing: 0.08em; color: var(--ccol); opacity: 0; transition: opacity 0.2s; }
+.cbar.ready .ubar { border-color: var(--ccol); animation: crownready 0.9s ease-in-out infinite; }
+.cbar.ready .elabel { color: var(--ccol); }
+.cbar.ready .ckey, .cbar.other .ckey { opacity: 1; }
+/* (v3.4h) with two crowns: the chosen one is full size, marked and lit; the other stands back */
+.cbar.sel::before { content: ''; width: 5px; height: 5px; margin-right: 1px; background: var(--ccol); transform: rotate(45deg); }
+.cbar.sel .elabel { color: var(--ccol); }
+.cbar.other { opacity: 0.6; }
+.cbar.other .ubar { width: 92px; margin-left: 11px; }
 @keyframes crownready { 0%, 100% { box-shadow: 0 0 4px var(--ccol); } 50% { box-shadow: 0 0 14px var(--ccol); } }
 /* set boons wear their set's colour; their cards say the set's rule, what they replace, and the crown */
 .t-ember { --tagc: #ff8440; }
@@ -511,6 +517,8 @@ ul.tips b { color: var(--ink); font-weight: 600; }
 #keyList .v kbd { margin: 0 0 0 5px; padding: 0 5px; font-size: 10.5px; line-height: 14px; text-transform: none; color: var(--gold); border-color: rgba(255, 196, 120, 0.4); }
 #keyList .item.focus .v kbd { color: #fff; border-color: rgba(255, 220, 170, 0.7); }
 #keyList .item.opt { line-height: 1.2; }
+#keyList .item { padding-top: 2px; padding-bottom: 2px; } /* (v3.4h: one row more, and the panel still fits) */
+#keyList .item:not(.kv) { padding-top: 3px; padding-bottom: 3px; }
 .panel.narrow .lead, .panel.narrow .over { text-align: center; }
 .panel.narrow .lead { margin-bottom: 14px; font-size: 13px; line-height: 1.5; }
 .panel.wide { padding-top: 26px; padding-bottom: 20px; }

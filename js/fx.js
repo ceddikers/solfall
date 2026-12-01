@@ -107,6 +107,7 @@
     F.glints.length = 0; F.imp = null;
     F.dimA = 0; F.ripples.length = 0;
     F.cine.k = 0; F.cine.to = 0; F.cine.z = 0.3; F.cine.rate = 2.6;
+    if (G.great) G.great.clear();
   };
 
   // kind: 'glow' (soft light), 'spark' (a streak along its motion), 'chunk' (tumbling debris),

@@ -101,28 +101,28 @@
   // (v3.0e) Each hero's second weapon, unlocked by beating Sol with them and taken from the weapon rack in
   // the yard. A form is laid over the hero: the weapon, its string of attacks, the special and the words.
   // Each new weapon moves like one the game already has (wk in player.js: the twin blades, the gauntlets
-  // and the naginata swing like the sword, the crossbow shoots like the bow), and is drawn as itself.
+  // and the greatsword swing like the sword, the yumi has its own draw), and is drawn as itself.
   G.FORMS = {
     vesper: { formName: 'Twin Blades', weapon: 'twin', reach: 0.92, special: 'cross', specialName: 'Crossing Stars', verb: 'cross', down: 9,
       combo: [{ dmg: 7, cd: 0.2, dur: 0.2, wind: 0.04, act: 0.09 }, { dmg: 8, cd: 0.21, dur: 0.2, wind: 0.04, act: 0.09 }, { dmg: 20, cd: 0.42, dur: 0.34, wind: 0.08, act: 0.14 }],
       blurb: 'Two short swords. Faster cuts, and light thrown in an X.',
-      lines: ['Twin blades: a quick three-cut string', 'Crossing Stars: two crescents of light cross the arena', 'A slash out of a dash becomes a thrust'],
-      how: { attack: 'Twin blades: cut (7), cut (8), crossed finisher (20). Quicker than the sword.', special: 'Crossing Stars: two crescents of light for 30 each, crossing in an X across the arena.' } },
-    aster: { formName: 'Star Gauntlets', weapon: 'gauntlet', heavy: false, chain: 3, reach: 0.82, thick: 1.25, accel: 0.9, run: 312, special: 'fist', specialName: 'Meteor Fist', verb: 'fist', down: 13,
-      combo: [{ dmg: 8, cd: 0.22, dur: 0.2, wind: 0.04, act: 0.09 }, { dmg: 9, cd: 0.24, dur: 0.22, wind: 0.05, act: 0.09 }, { dmg: 22, cd: 0.48, dur: 0.36, wind: 0.1, act: 0.14 }], // (bot test: 9/10/26 won far more than the maul)
+      lines: ['Twin blades: cut a foe from both sides to leave X marks on it', 'Crossing Stars: two crescents. If one lands, every X goes off', 'A slash out of a dash becomes a thrust'],
+      how: { attack: 'Twin blades: cut (7), cut (8), crossed finisher (20). A cut from the foe’s left and one from its right within 4 seconds make an X, up to three. They last 8 seconds after your last cut.', special: 'Crossing Stars: two crescents for 24 each. If one lands, every X goes off for 16. Three X marks do 20 more. If both miss, you keep them.' } },
+    aster: { formName: 'Star Gauntlets', weapon: 'gauntlet', heavy: false, chain: 3, reach: 0.82, thick: 1.25, accel: 0.9, run: 312, special: 'fist', specialName: 'Meteor Fist', verb: 'fist', down: 16,
+      combo: [{ dmg: 10, cd: 0.22, dur: 0.2, wind: 0.04, act: 0.09 }, { dmg: 10, cd: 0.24, dur: 0.22, wind: 0.05, act: 0.09 }, { dmg: 26, cd: 0.48, dur: 0.36, wind: 0.1, act: 0.14 }], // (v3.4d: a second weapon should do about 10% more than the first)
       blurb: 'Two great fists. Close, fast and hard-hitting.',
-      lines: ['Gauntlets: jab, cross, then a haymaker', 'Meteor Fist: lunge and punch out a burst of starlight', 'One more health, and lighter on her feet than with the maul'],
-      how: { attack: 'Gauntlets: jab (8), cross (9), haymaker (22). Short reach, fast.', dash: 'A punch straight out of a dash hits 40% harder.', special: 'Meteor Fist: lunge forward and punch out a short burst of starlight for 54.' } },
-    lune: { formName: 'Moon Crossbow', weapon: 'crossbow', special: 'bolts', specialName: 'Triple Bolt', verb: 'bolts',
-      combo: [{ dmg: 9, cd: 0.44, wind: 0.08 }, { dmg: 10, cd: 0.44, wind: 0.08 }, { dmg: 24, cd: 0.74, wind: 0.14 }],
-      blurb: 'A crossbow. Slower shots that hit harder.',
-      lines: ['Crossbow: slow, heavy bolts, strongest up close', 'Triple Bolt: three heavy bolts in a tight spread', 'Triple jump; firing downward in the air lifts you; two less health'],
-      how: { attack: 'Crossbow: bolts (9, 10), then a heavy bolt (24). Slower than the bow, harder per shot; still strongest up close.', special: 'Triple Bolt: three heavy bolts for 16 each in a tight spread (more up close), and a hop back.' } },
-    eos: { formName: 'Dawn Naginata', weapon: 'naginata', draw: false, reach: 1.55, thick: 1.2,
-      combo: [{ dmg: 15, cd: 0.33, dur: 0.3, wind: 0.07, act: 0.12 }, { dmg: 17, cd: 0.35, dur: 0.3, wind: 0.07, act: 0.12 }, { dmg: 40, cd: 0.6, dur: 0.44, wind: 0.12, act: 0.16 }], // (bot test: 13/15/35 fell well short of his sheathed blade)
-      blurb: 'A long blade on a pole. The longest reach there is.',
-      lines: ['Naginata: two wide sweeps and a finisher, from far off', 'Still Point: a turned blow is answered with a sweep all around', 'The longest reach of any weapon'],
-      how: { attack: 'Naginata: sweep (15), sweep (17), finisher (40), which sends a short crescent of light on for 20. The longest reach of any weapon.', aim: 'Up sweeps overhead. Down in the air strikes below and bounces.', dash: 'A sweep straight out of a dash becomes a thrust: 40% more damage and reach.', special: 'Still Point: brace for two thirds of a second. A blow that lands is turned, does no harm, and is answered with a sweep all around you for 60. If the foe struck with its own body, he also cuts through it for 14. Brace just as it lands: the cut deals 40 and stops the foe mid-move. If nothing lands, half the Starlight comes back.' } },
+      lines: ['Gauntlets: your last three punches to land light up: forward, up or down', 'Meteor Fist: changes with the three that are lit', 'One more health, and lighter on her feet than with the maul'],
+      how: { attack: 'Gauntlets: jab (10), cross (10), haymaker (26). Your last three punches to land light up (forward, up or down) for 7 seconds. Punch down in the air.', dash: 'A punch straight out of a dash hits 40% harder.', special: 'Meteor Fist: a burst for 56. With three punches lit, mostly forward: a lunge (86). Mostly up: a rising uppercut (86). Mostly down: a slam (86). One of each: all three in a row (40, 40, 80).' } },
+    lune: { formName: 'Moon Yumi', weapon: 'yumi', special: 'moonlit', specialName: 'Moonlit Arrow', verb: 'moonlit',
+      combo: [{ dmg: 9, cd: 0.4, wind: 0.2 }, { dmg: 19, cd: 0.4, wind: 0.5 }, { dmg: 32, cd: 0.5, wind: 0.9 }], // (only Mirror Step's arrow and the Wardrobe use these: its numbers are KY_ in player.js)
+      blurb: 'A bow taller than she is. Long draws, huge arrows, best from far away.',
+      lines: ['Yumi: hold to draw. Longer draws fire bigger arrows, which bore through the foe', 'Stronger from further away', 'Moonlit Arrow: enchants the next drawn arrow', 'Triple jump; firing downward in the air lifts you; two less health'],
+      how: { attack: 'Yumi: hold to draw, let go to fire. You cannot walk or jump while drawing. A drawn arrow hits again and again while it passes through the foe. Longer draws and more distance do more damage. A tap fires a weak arrow (9).', dash: 'While you draw, a dash on the ground is a longer roll. Dashing or rolling keeps your draw; being hit loses it. Three jumps, but two less health.', special: 'Moonlit Arrow: your next drawn arrow is bigger, does 25% more damage and hits up to five more times inside the foe.' } },
+    eos: { formName: 'Dawn Greatsword', weapon: 'greatsword', draw: false, reach: 1.3, thick: 1.35, down: 28, special: 'reckon', specialName: 'Reckoning', verb: 'reckon',
+      combo: [{ dmg: 40, cd: 0.78, dur: 0.62, wind: 0.28, act: 0.14 }, { dmg: 43, cd: 0.8, dur: 0.64, wind: 0.28, act: 0.14 }, { dmg: 93, cd: 1.1, dur: 0.86, wind: 0.4, act: 0.16 }],
+      blurb: 'A sword as tall as he is. Slow, heavy swings that hits do not stop.',
+      lines: ['Greatsword: slow swings. Taking a hit as you wind one up cracks the sword instead', 'Up to two hits are held, and all are due in 6 seconds', 'Reckoning: land it and you owe nothing. Miss and you pay at once'],
+      how: { attack: 'Greatsword: chop (40), sweep (43), rising cut (93). A hit during a wind-up does not stop the swing. It cracks the sword instead, up to two. You lose all that health 6 seconds after the first crack, and it can kill.', aim: 'Up cuts overhead. Down in the air chops below and bounces.', dash: 'You can dash out of a wind-up, but not once the blade moves.', special: 'Reckoning: a great chop for 55, and 55 more for each crack. If it lands on the foe, you owe nothing. If it misses, you pay at once. Stopped before the blade moves, it costs nothing.' } },
   };
   const heroById = {};
   for (const h of G.HEROES) heroById[h.id] = h;
@@ -185,6 +185,7 @@
     { id: 'unbroken', name: 'Unbroken', tag: 'Signature', max: 1, heroes: ['aster'], desc: 'A blow taken while you charge the smash fills the charge at once, and the smash comes.' },
     { id: 'splitarrow', name: 'Splitting Arrow', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'The heavy arrow splits into three where it first strikes.' },
     { id: 'glide', name: 'Moonglide', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'Hold the attack in the air and you fall slowly while you fire.' },
+    { id: 'drift', name: 'Drifting Step', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'You can walk slowly while you draw the yumi.' }, // (v3.4a)
     // (v3.0d) each hero's own boon, from Ascension +4 beaten with them
     { id: 'twinstar', name: 'Twin Stars', tag: 'Signature', max: 1, heroes: ['vesper'], asc: 4, desc: 'A second Star Lance trails the first, at half strength.' },
     { id: 'starborn', name: 'Starborn', tag: 'Signature', max: 1, heroes: ['aster'], asc: 4, desc: 'Starfall reaches 30% further, and one that strikes gives back half a segment of Starlight.' },
@@ -192,6 +193,19 @@
     { id: 'patient', name: 'Patient Blade', tag: 'Signature', max: 1, heroes: ['eos'], asc: 4, desc: 'Still Point braces half again as long.' },
     { id: 'hanging', name: 'Hanging Cut', tag: 'Signature', max: 1, heroes: ['eos'], desc: 'The cut of a draw hangs in the air, and a second later cuts again for half.' },
     { id: 'secondsun', name: 'Second Sun', tag: 'Signature', max: 1, heroes: ['eos'], desc: 'A full draw leaves three notches on the sheath.' },
+    // (v3.4e) boons for changing weapon (asked: "weapon switching encouraging boons", only once the second weapon is
+    // unlocked: sw, G.boonOpen). Never more than one in an offering. The mechanics are by P.swapForm in player.js. A
+    // ready switch: one made after landing a finisher, special or full draw with the weapon in hand.
+    { id: 'swopen', name: 'Opening Blow', tag: 'Switch', max: 1, sw: true, desc: 'Land a finisher, special or full draw, then switch weapons: your next hit deals 20 more.' },
+    { id: 'swhand', name: 'Handover', tag: 'Switch', max: 1, sw: true, desc: 'Land a finisher, special or full draw, then switch with a full build-up: a special within 4 seconds deals 60% more. Once every 8 seconds.' },
+    { id: 'swduet', name: 'Duet', tag: 'Switch', max: 1, sw: true, desc: 'A finisher or special with one weapon, then one with the other within 6 seconds, strikes for 30 more.' },
+    { id: 'swquick', name: 'Quick Change', tag: 'Switch', max: 1, sw: true, desc: 'Once a swing lands, you can switch weapons without finishing it.' },
+    { id: 'swtrade', name: 'Trade Wind', tag: 'Switch', max: 1, sw: true, desc: 'Land a finisher, special or full draw, then switch weapons: gain a quarter of a segment of Starlight.' },
+    { id: 'swlong', name: 'Long Memory', tag: 'Switch', max: 1, sw: true, desc: 'What a weapon has built up lasts 16 seconds after you switch, not 8.' },
+    { id: 'swcross', name: 'Crossed Stars', tag: 'Signature', max: 1, sw: true, heroes: ['vesper'], desc: 'Your Star Lance and X marks stay when you switch. Flying to the lance sets off every X.' },
+    { id: 'swforge', name: 'Forge Fists', tag: 'Signature', max: 1, sw: true, heroes: ['aster'], desc: 'Meteor Fist with three punches lit heats the maul by 3. One of each heats it fully.' },
+    { id: 'swthread', name: 'Moonthread', tag: 'Signature', max: 1, sw: true, heroes: ['lune'], desc: 'Arrows stay in the foe when you switch. A full draw of the yumi bursts them all, for 50% more.' },
+    { id: 'swsteel', name: 'Paid in Steel', tag: 'Signature', max: 1, sw: true, heroes: ['eos'], desc: 'Each crack Reckoning clears becomes two notches on the sheath.' },
   ];
   // Sets (v2.3a): four kinds of boon, each leaving its own mark on the foe. A set boon fits one of five
   // slots (Strike, Special, Dash, Mend, and since v2.6c Jump), one boon to a slot: a new one for a full slot replaces the
@@ -213,24 +227,29 @@
   };
   G.SET_IDS = ['ember', 'storm', 'tide', 'gloam'];
   // (v2.6c) a fifth slot, Jump: three boons of one set and two of another make a crown and a duo
-  G.SLOTS = ['strike', 'special', 'dash', 'mend', 'jump'];
-  G.SLOT_NAMES = { strike: 'Strike', special: 'Special', dash: 'Dash', mend: 'Mend', jump: 'Jump' };
+  // (v3.4g) and a sixth, Switch, for a hero whose second weapon is unlocked (sw: true): three and three make two crowns
+  G.SLOTS = ['strike', 'special', 'dash', 'mend', 'jump', 'switch'];
+  G.SLOT_NAMES = { strike: 'Strike', special: 'Special', dash: 'Dash', mend: 'Mend', jump: 'Jump', switch: 'Switch' };
   for (const b of [
     { id: 'emstrike', set: 'ember', slot: 'strike', name: 'Searing Edge', desc: 'Finishers set two embers on the foe.' },
     { id: 'emspecial', set: 'ember', slot: 'special', name: 'Kindled Star', desc: 'Your special sets three embers on the foe.' },
     { id: 'emdash', set: 'ember', slot: 'dash', name: 'Ashen Trail', desc: 'A dash along the ground leaves fire on the floor. A foe that touches it catches an ember.' },
     { id: 'emmend', set: 'ember', slot: 'mend', name: 'Hearthwave', desc: 'Mending sends out a wave of heat: a foe close by catches three embers.' },
     { id: 'emjump', set: 'ember', slot: 'jump', name: 'Cinderfall', desc: 'Landing from a jump scatters cinders: a foe close by catches two embers.' },
+    { id: 'emswitch', set: 'ember', slot: 'switch', sw: true, name: 'Passing Flame', desc: 'Land a finisher, special or full draw, then switch weapons: set two embers on the foe.' },
     { id: 'ststrike', set: 'storm', slot: 'strike', name: 'Charged Edge', desc: 'Every blow of your weapon builds static on the foe, and a finisher builds two.' },
     { id: 'stspecial', set: 'storm', slot: 'special', name: 'Thunderhead', desc: 'Your special leaves a storm cloud over the foe. It strikes four times for 10, each building two static.' },
     { id: 'stdash', set: 'storm', slot: 'dash', name: 'Lightning Step', desc: 'A perfect dodge calls a bolt down on the foe for 24.' },
     { id: 'stmend', set: 'storm', slot: 'mend', name: 'Quickening', desc: 'Mending takes 30% less time, and when it ends a bolt strikes the foe for 24.' },
     { id: 'stjump', set: 'storm', slot: 'jump', name: 'Skybreak', desc: 'A jump in the air sends lightning straight down: a foe below you takes 24, and static builds by two.' },
+    { id: 'stswitch', set: 'storm', slot: 'switch', sw: true, name: 'Crosscurrent', desc: 'Land a finisher, special or full draw, then switch weapons: a bolt strikes the foe for 24.' },
     { id: 'tdstrike', set: 'tide', slot: 'strike', name: 'Undercurrent', desc: 'Finishers soak the foe.' },
     { id: 'tdspecial', set: 'tide', slot: 'special', name: 'Breaking Wave', desc: 'Your special soaks the foe twice, and washes away what it has thrown near you.' },
     { id: 'tddash', set: 'tide', slot: 'dash', name: 'Slack Water', desc: 'A perfect dodge soaks the foe, and the attack you slipped runs at half speed for a second.' },
     { id: 'tdmend', set: 'tide', slot: 'mend', name: 'Tidewall', desc: 'Mending raises a wall of water around you that turns the next blow aside.' },
     { id: 'tdjump', set: 'tide', slot: 'jump', name: 'Splashdown', desc: 'Landing from a jump throws up a splash: a foe close by is soaked.' },
+    { id: 'tdswitch', set: 'tide', slot: 'switch', sw: true, name: 'Turning Tide', desc: 'Land a finisher, special or full draw, then switch weapons: soak the foe twice.' },
+    { id: 'glswitch', set: 'gloam', slot: 'switch', sw: true, name: 'Second Shadow', desc: 'Land a finisher, special or full draw, then switch weapons: the dark mark returns at once.' },
     { id: 'glstrike', set: 'gloam', slot: 'strike', name: 'Nightblade', desc: 'A finisher that spends the mark gives back a third of a segment of Starlight.' },
     { id: 'glspecial', set: 'gloam', slot: 'special', name: 'Shadow Star', desc: 'Your special hits 30% harder and marks the foe at once.' },
     { id: 'gldash', set: 'gloam', slot: 'dash', name: 'Umbral Step', desc: 'A perfect dodge marks the foe at once, and its Riposte waits twice as long.' },
@@ -250,7 +269,7 @@
   for (const p of G.PAIRS) { p.tag = 'Pair'; p.max = 1; p.pair = true; }
   // Duos (v2.6c): what two sets do together. Not taken from the road: a duo is simply on while two
   // boons of each of its sets sit in their slots (2 + 2, 3 + 2 or 2 + 2 + 1), and off again if a swap
-  // breaks that. Five slots allow one crown (three of a set) and one duo at once, and never two duos.
+  // breaks that. Six slots (v3.4g) allow two crowns and their duo (3 + 3), or three duos (2 + 2 + 2).
   // The mechanics are in sets.js, which asks G.boon(id) like any boon.
   G.DUOS = [
     { id: 'heat', name: 'Heat Lightning', of: ['ember', 'storm'], desc: 'Every bolt sets three embers and hits a burning foe 30% harder; static builds twice as fast on it.' }, // (v2.9g: two embers, no extra damage)
@@ -304,7 +323,7 @@
   const openPairs = () => G.PAIRS.filter((p) => !G.boon(p.id) && p.of.every((id) => G.boon(id)));
 
   // How many of a boon the hero holds, and the damage multiplier that applies to everything.
-  G.boon = (id) => R.boons[id] || (duoById[id] && R.duo() === duoById[id] ? 1 : 0); // (a duo is on while its sets are slotted)
+  G.boon = (id) => R.boons[id] || (duoById[id] && duoById[id].of.every((s) => R.setCount(s) >= 2) ? 1 : 0); // (a duo is on while its sets are slotted)
   // a corrupted boon's drawback, while it is held and has not been cleansed
   G.bane = (id) => !!R.boons[id] && !(R.purged || []).includes(id);
   // Boons and relics, the Shrine's Whetstone, the Flow rank, and the two trophies that depend on the moment.
@@ -346,7 +365,8 @@
     R.wager = 0; R.wagerRes = null; R.roused = false;
     R.aspect = null; // (v3.2f) the aspect of the boss being fought (aspects.js); each revealed portal's is kept on the fork
     R.champMet = false; R.champFight = false; R.champUlt = 0; // the Champion's doorway: met this run, being fought, the meter before (champion.js, rest.js)
-    R.crown = 0; R.replaced = null; // the crown's charge, which carries over like Dawnbreak; the set boon a take just pushed out
+    R.crowns = {}; R.crownSel = null; R.swPicked = false; // (v3.4h) each crown's charge by its set, the crown chosen, and (v3.4g) whether the Switch offering has been made
+    R.replaced = null; // the crowns' charge carries over like Dawnbreak; the set boon a take just pushed out
     // (v2.7a) what the run has dealt and taken, by source, for the recap on the result screens: the whole run,
     // and the fight in hand (game.js starts it afresh)
     R.stats = { dealt: {}, taken: {} }; R.fight = { dealt: {}, taken: {} };
@@ -379,6 +399,10 @@
       else if (k === 'replaced') R.replaced = s.replaced ? G.boonDef(s.replaced) || null : null;
       else R[k] = s[k];
     }
+    // (v3.4h: a save from before there could be two crowns holds one charge, and whose it was)
+    if (s && !s.crowns && s.crown > 0 && s.crownOf) R.crowns = { [s.crownOf]: s.crown };
+    delete R.crown; delete R.crownOf;
+    if (!R.crowns) R.crowns = {};
     // (a boon that no longer exists, from an older build, is dropped)
     R.order = (R.order || []).filter((id) => G.boonDef(id));
     for (const id of Object.keys(R.boons || {})) if (!G.boonDef(id)) delete R.boons[id];
@@ -404,7 +428,7 @@
   };
 
   // (v2.7a) Damage dealt, by where it came from, and blows taken, by the boss's attack: for the recap.
-  R.source = (info) => (G.player.ulting ? 'Dawnbreak' : info.crown ? 'Crown' : info.tick ? 'Embers' : info.set ? 'Set'
+  R.source = (info) => (G.player.ulting ? 'Dawnbreak' : info.crown ? 'Crown' : info.src ? info.src : info.tick ? 'Embers' : info.set ? 'Set'
     : info.relic ? 'Relic' : info.flow ? 'Flow' : info.lance ? 'Special' : info.finisher ? 'Finishers' : 'Blows');
   R.tally = function (dmg, info) {
     if (G.practice || !(dmg > 0)) return;
@@ -491,10 +515,12 @@
       R.offer.push(...drawn.slice(0, Math.min(2, n - 1)).map((x) => x.b));
     }
     // the rest are ordinary boons, never more than one of the hero's own (v2.2a)
-    let own = false;
+    let own = false, sw = R.offer.some((b) => b.sw);
     for (const b of G.shuffle(pool.filter((q) => !q.set))) {
       if (R.offer.length >= n) break;
-      if (b.heroes) { if (own) continue; own = true; }
+      if ((b.sw && sw) || (b.heroes && own)) continue; // (v3.4e: nor more than one for changing weapon)
+      if (b.sw) sw = true;
+      if (b.heroes) own = true;
       R.offer.push(b);
     }
     R.offer = G.shuffle(R.offer);
@@ -509,6 +535,18 @@
     return R.offer;
   };
   R.CURSED_CHANCE = 0.2;
+  // (v3.4g) The Switch offering: once in a run, after the first trial, three of the four boons for the Switch slot come
+  // before the road's own offering (rest.js), so that filling the slot need not cost a pick. Only for a hero with both
+  // weapons, and not in a daily trial, which is the same for everyone.
+  R.swDue = () => !R.daily && !G.practice && !R.swPicked && R.trialsWon() === 1 && G.boonOpen({ sw: true });
+  R.rollSwitch = function () {
+    const pool = G.BOONS.filter((b) => b.slot === 'switch' && offerable(b));
+    R.swPicked = true;
+    if (!pool.length) return R.rollOffer();
+    R.offer = G.shuffle(pool.slice()).slice(0, 3);
+    R.offerKind = 'switch';
+    return R.offer;
+  };
   // The Cleansing Fountain (rest.js): purge a corrupted boon's bane for Motes (v2.9k: was Sunshards).
   // The price doubles with each use in a run.
   R.cleanseCost = () => 80 * Math.pow(2, R.cleanses); // (v3.1i: 80, 160, 320; it was 50, 100, 200)
@@ -562,7 +600,8 @@
     if (!b || R.banishes <= 0 || R.offerKind !== 'boon') return null;
     R.banishes--; R.banned.push(b.id);
     const shown = R.offer.map((o) => o.id);
-    const pool = G.BOONS.filter((o) => offerable(o) && !shown.includes(o.id));
+    const sw = R.offer.some((o, j) => j !== i && o.sw);
+    const pool = G.BOONS.filter((o) => offerable(o) && !shown.includes(o.id) && !(sw && o.sw));
     const like = pool.filter((o) => !!o.set === !!b.set);
     const nb = (like.length ? G.pick(like) : pool.length ? G.pick(pool) : null);
     if (nb) R.offer[i] = nb; else R.offer.splice(i, 1);
@@ -590,12 +629,19 @@
     return out;
   };
   R.setCount = (set) => Object.values(R.slots()).filter((id) => boonById[id].set === set).length;
-  // The set whose crown is open: three of its boons held. (With five slots only one can be.)
-  R.crownSet = () => G.SET_IDS.find((s) => R.setCount(s) >= 3) || null;
-  // The duo that is on: two boons of each of its sets in their slots (with five slots, one at most).
-  // R.duoOf(count) asks it of other counts per set: what taking a card would leave you with.
-  R.duoOf = (count) => G.DUOS.find((d) => d.of.every((s) => count(s) >= 2)) || null;
-  R.duo = () => R.duoOf(R.setCount);
+  // The sets whose crowns are open (three of their boons held), the first opened first. (v3.4h) With six slots
+  // there can be two. crownSet() is the one chosen: the first, until it is changed (sets.js, turnCrown).
+  R.crownSets = function () {
+    const n = {}, list = [];
+    for (const id of R.order) { const b = boonById[id]; if (b && b.slot && (n[b.set] = (n[b.set] || 0) + 1) === 3) list.push(b.set); }
+    return list;
+  };
+  R.crownSet = function () { const list = R.crownSets(); return list.includes(R.crownSel) ? R.crownSel : list[0] || null; };
+  // The duos that are on: two boons of each of their sets in their slots (v3.4g: 2 + 2 + 2 wakes three).
+  // R.duosOf(count) asks it of other counts per set: what taking a card would leave you with.
+  R.duosOf = (count) => G.DUOS.filter((d) => d.of.every((s) => count(s) >= 2));
+  R.duos = () => R.duosOf(R.setCount);
+  R.duo = () => R.duos()[0] || null;
   // Boons held, in the order taken, with counts: [{ def, n }].
   R.held = function () {
     const out = [];

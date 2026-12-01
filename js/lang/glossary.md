@@ -29,10 +29,13 @@ Every Japanese string in the game follows this file, so names and terms read the
 | Lune / The Moonbow | リュヌ／月弓 |
 | Eos / The Sheathed Dawn | エオス／鞘の暁 |
 | The Unfallen | 不墜の者 |
-| Twin Blades / Star Gauntlets / Moon Crossbow / Dawn Naginata | 双刃／星の籠手／月の弩／暁の薙刀 |
+| Twin Blades / Star Gauntlets / Moon Yumi / Dawn Greatsword | 双刃／星の籠手／月の和弓／暁の大剣 |
 | sword / maul / bow / blade (the weapon nouns) | 剣／大槌／弓／刀 |
 | Star Lance / Starfall / Moon Burst / Still Point | 星槍／星落とし／月の炸裂／止水の構え |
-| Crossing Stars / Meteor Fist / Triple Bolt | 交差星／流星拳／三連矢 |
+| Crossing Stars / Meteor Fist / Moonlit Arrow / Reckoning | 交差星／流星拳／月光の矢／清算 |
+| Opening Blow / Handover / Duet / Quick Change / Trade Wind / Long Memory | 先手の一撃／受け渡し／二重奏／早替え／替わり風／長い記憶 |
+| Passing Flame / Crosscurrent / Turning Tide / Second Shadow; Switch (the slot) | 継ぎ火／渡り雷／潮変わり／二つ目の影；持ち替え |
+| Crossed Stars / Forge Fists / Moonthread / Paid in Steel | 交わる星／鍛えの拳／月の糸／鋼の返済 |
 | Thousand Stars / Worldbreaker / Moonfall / Horizon (each hero's Dawnbreak) | 千星／天地砕き／月落とし／地平斬 |
 | THE ECLIPSED WARDEN / The Warden | 蝕の番人／番人 |
 | THE THREEFOLD MAGUS / The Magus | 三相の魔導士／魔導士 |

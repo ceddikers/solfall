@@ -378,7 +378,7 @@
       }
     }
     if (R.daily && !G.practice) G.dailyRecord(); // (v2.8a)
-    const offer = corrupt ? R.rollRelicReward() : G.isFinal(id) ? (R.offer = []) : R.rollOffer();
+    const offer = corrupt ? R.rollRelicReward() : G.isFinal(id) ? (R.offer = []) : R.swDue() ? R.rollSwitch() : R.rollOffer(); // (v3.4g: the Switch offering first, after the first trial)
     R.current = null;
     return { grade, title, newBest, best: best[d], trial, newDepth, done, wonNow, corrupt, newCorrupt, offer, meta, costume, motes, sol: id === 'sol', solFirst, solHeroFirst, ascOpened, ascBeat, skin, formNew, vigilHeroFirst };
   }
@@ -414,7 +414,8 @@
     if (a === 'pause') G.pause();
     if (a === 'moves') G.showMoves();
     // no need to wait for the defeat screen: R restarts at once
-    if (a === 'retry' && G.state === 'dead' && !G.champLost && !G.solRise) G.newRun();
+    // (v3.4h: but not in the first second. R is the crown's key too, and may have been meant for it)
+    if (a === 'retry' && G.state === 'dead' && G.deadT > 1 && !G.champLost && !G.solRise) G.newRun();
   }
 
   // ------------------------------------------------------------------ simulation
@@ -457,6 +458,7 @@
     G.motes.update(sdt);
     G.updateShots(sdt);
     F.update(sdt);
+    G.great.update(dt); // (v3.4f: on the clock on the wall)
     // the view leans a little towards the hero
     const P = G.player;
     const follow = G.state === 'title' || P.hidden ? 0 : 1;
@@ -515,9 +517,11 @@
     G.flow.drawVeil(ctx);
     G.moments.drawGloom(ctx);
     G.sets.drawBack(ctx); // Nightfall's dark
+    G.great.drawBack(ctx); // (v3.4f: Reckoning's; behind the foe and all it throws)
     F.drawDecals(ctx);
     G.boss.drawGround(ctx);
     G.sets.drawGround(ctx);
+    G.great.drawGround(ctx);
     G.player.drawShadow(ctx);
     // the Warden looms behind the platforms; the duelling bosses stand among them.
     // A boss that has just been struck shivers for the length of the hit-freeze.
@@ -537,6 +541,7 @@
     G.drawShots(ctx);
     G.player.draw(ctx);
     G.skins.draw(ctx);
+    G.great.drawFront(ctx);
     G.skins.warn(ctx); // (v3.3b: no black shape of a skin's can hide a warning)
     G.hazards.draw(ctx, 'over');
     F.draw(ctx);

@@ -240,7 +240,8 @@
       if (!B.active || B.dead || B.dying || B.invuln) return false;
       // crystals, clones and the like take the blow themselves
       if (t.kind === 'extra') return t.ref.onHit(amount, info, t);
-      if (B.blocked && B.blocked(t, info)) return false;
+      // (an arrow already inside, info.inside, cannot be guarded or slipped: the blow it went in with could be. v3.4a)
+      if (B.blocked && !(info.inside && !(B.bound && B.bound())) && B.blocked(t, info)) return false;
       const b = B.body;
       // a Reckoning's ward takes the blow; the one that breaks it throws the boss down
       if (B.ward) {

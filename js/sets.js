@@ -1,5 +1,5 @@
 // Solfall - sets (v2.3a). Ember, Storm, Tide and Gloam: four kinds of boon (defined in run.js, G.SETS),
-// each fitting one of five slots (Strike, Special, Dash, Mend, Jump) and each leaving its own mark on the foe:
+// each fitting one of six slots (Strike, Special, Dash, Mend, Jump, Switch) and each leaving its own mark on the foe:
 //   Ember  embers that burn it (five at most, dying down unless more are set)
 //   Storm  static that builds to a bolt
 //   Tide   soaking, which slows it (the boss's clock runs slower: see G.step in game.js)
@@ -9,6 +9,8 @@
 // Three boons of one set open its crown, a move of its own on the crown key, charged by the set's
 // mark doing its work and carried between trials like Dawnbreak:
 //   Pyre (Ember), Thunderstep (Storm), Undertow (Tide), Nightfall (Gloam).
+// (v3.4h) With six slots two crowns can be open. Each has its own charge; one key uses the one chosen (S.tryCrown),
+// another changes which that is (S.turnCrown). Both work with either weapon.
 // The hero's code calls in at the moments that matter (S.hit, S.perfect, S.mended, S.trail, S.tryCrown);
 // the boss's damage calls S.amp and S.dealt (boss.js, bosskit.js).
 'use strict';
@@ -33,6 +35,8 @@
     // the Jump slot (v2.6c): how hard a landing must be, how far it reaches, what Skybreak does
     LAND_V: 420, LAND_R: 200, CINDERS: 2, SKY_DMG: 24, SKY_W: 70, SKY_STATIC: 2,
     // the duos (v2.6c)
+    // the Switch slot (v3.4g): how long what is passed takes to reach the foe, and what it does there
+    PASS_T: 0.2, PASS_END: 0.5, PASS_EMBERS: 2, PASS_SOAK: 2,
     BLACK_DMG: 12, MARK_BACK_NIGHT: 2, ABYSS_K: 0.25, BOLT2_T: 0.16,
   };
   const has = (id) => G.boon(id) > 0;
@@ -40,6 +44,7 @@
   const COALS = [[-0.35, -0.25], [0.3, -0.5], [0.05, 0.15], [-0.3, 0.45], [0.4, 0.3]];
   const col = (set) => G.SETS[set].col;
   let st = null;
+  const UV = '138,104,255', skinned = () => !!(G.skins && G.skins.on && G.player.hero && G.skins.on(G.player.hero));
 
   S.reset = function () {
     st = {
@@ -49,11 +54,12 @@
       mark: G.run.setCount && G.run.setCount('gloam') > 0, markT: 0, markPop: 0,
       cloud: null, trail: [], trailCd: 0, lastToken: null,
       bolts: [], arcs: [], pyreT: 0, step: null, wave: null, night: null, nightK: 0,
+      pass: null, // (v3.4g: what a change of weapon passes to the foe)
       black: null, bolt2: null, // (duos: Black Flame's burst and Conductor's second bolt, on their way)
     };
-    // a crown that changed hands starts empty
-    const R = G.run, cs = R.crownSet ? R.crownSet() : null;
-    if (cs !== R.crownOf) { R.crownOf = cs; R.crown = 0; }
+    // a crown that has gone is forgotten: opened again, it starts empty
+    const R = G.run, open = R.crownSets ? R.crownSets() : [];
+    for (const k of Object.keys(R.crowns || {})) if (!open.includes(k)) delete R.crowns[k];
   };
   S.state = () => st;
   const fighting = () => G.state === 'fight';
@@ -82,9 +88,10 @@
   }
   function charge(set, amt) {
     const R = G.run;
-    if (!fighting() || R.crownSet() !== set || R.crown >= 1) return;
-    R.crown = Math.min(1, R.crown + amt);
-    if (R.crown >= 1) { G.audio.play('crownReady', { set }); const P = G.player; G.fx.ring(P.x, P.y - 30, { r0: 50, r1: 16, life: 0.35, color: col(set), width: 3 }); }
+    const was = R.crowns[set] || 0;
+    if (!fighting() || was >= 1 || !R.crownSets().includes(set)) return;
+    R.crowns[set] = Math.min(1, was + amt);
+    if (R.crowns[set] >= 1) { G.audio.play('crownReady', { set }); const P = G.player; G.fx.ring(P.x, P.y - 30, { r0: 50, r1: 16, life: 0.35, color: col(set), width: 3 }); }
   }
 
   // ------------------------------------------------------------------ the marks
@@ -148,6 +155,7 @@
     if (kind === 'special') {
       if (token == null || token === st.lastToken) return; // (once a cast; a free shot, with no cast, is not the special)
       st.lastToken = token;
+      G.player.swapHit('special', t, x, y); // (v3.4e)
       G.relics.hit('special', t, x, y); // (the Magus's Prism, awakened: relics.js)
       if (has('emspecial')) S.ember(3);
       if (has('stspecial')) st.cloud = { n: K.CLOUD_N, t: 0.3 };
@@ -156,6 +164,7 @@
       return;
     }
     const fin = kind === 'finisher';
+    G.player.swapHit(kind, t, x, y); // (v3.4e)
     G.relics.hit(kind, t, x, y); // (the Comet Shard, awakened: relics.js)
     if (st.pyreT > 0) S.ember(fin ? 2 : 1);
     if (fin && has('emstrike')) S.ember(2);
@@ -199,6 +208,27 @@
     if (has('tddash')) { S.soak(1); st.slackT = K.SLACK_T; }
     if (has('gldash')) { S.markNow(); G.player.riposteT = Math.max(G.player.riposteT || 0, 3); }
   };
+  // (v3.4g) The Switch slot. A change of weapon that was ready (player.js, P.swapForm) passes the set's mark to the foe:
+  // it flies there, and takes hold as it lands.
+  const PASS = { emswitch: 'ember', stswitch: 'storm', tdswitch: 'tide', glswitch: 'gloam' };
+  S.passSet = () => { for (const id in PASS) if (has(id)) return PASS[id]; return null; };
+  S.switched = function () {
+    const set = S.passSet(), P = G.player;
+    if (!set || !fighting() || !main() || G.boss.toppled) return;
+    st.pass = { set, x: P.x, y: P.y - 38, t: 0, done: false, seed: Math.random() * 6 };
+    G.skins.play('pass' + set, null, P.hero);
+    G.fx.ring(P.x, P.y - 38, { r0: 46, r1: 8, life: 0.2, color: skinned() ? UV : col(set), width: 4 });
+  };
+  function passLands(p) {
+    const t = main();
+    if (!t || G.boss.toppled) return;
+    if (p.set === 'ember') S.ember(K.PASS_EMBERS);
+    else if (p.set === 'storm') bolt(K.BOLT_DMG);
+    else if (p.set === 'tide') S.soak(K.PASS_SOAK);
+    else S.markNow();
+    G.fx.burst(t.cx, t.cy, { n: 10, color: skinned() ? '12,6,24' : col(p.set), kind: 'shard', speed: [120, 420], life: [0.2, 0.5], size: [3, 6], grav: 600 });
+    if (skinned()) G.fx.ring(t.cx, t.cy, { r0: 10, r1: 70, life: 0.3, color: UV, width: 3 });
+  }
   S.mended = function () {
     if (!fighting()) return;
     const P = G.player, cx = P.x, cy = P.y - 30;
@@ -265,15 +295,24 @@
   };
 
   // ------------------------------------------------------------------ crowns
-  S.ready = () => !!(G.run.crownSet && G.run.crownSet()) && G.run.crown >= 1;
+  S.ready = () => { const set = G.run.crownSet && G.run.crownSet(); return !!set && G.run.crowns[set] >= 1; };
+  // (v3.4h) choose the other crown. It is only a choice: nothing is spent, and it can be made at any moment of a fight.
+  S.turnCrown = function () {
+    const R = G.run, list = R.crownSets();
+    if (list.length < 2) return false;
+    const set = R.crownSel = list[(list.indexOf(R.crownSet()) + 1) % list.length], P = G.player;
+    G.audio.play('crownTurn');
+    G.fx.ring(P.x, P.y - 30, { r0: 34, r1: 18, life: 0.22, color: col(set), width: 3 });
+    return true;
+  };
   S.tryCrown = function () {
     const R = G.run, set = R.crownSet();
     if (!set) return false;
-    if (!fighting()) { G.audio.play('empty'); return false; }
+    if (!fighting()) { if (G.state !== 'rest') G.audio.play('empty'); return false; } // (v3.4h: on the road, the same key held skips ahead)
     // Thunderstep already going: the press is its next streak
     if (st.step && st.step.n > 0) { streak(); return true; }
-    if (R.crown < 1 || !main()) { G.audio.play('empty'); return false; }
-    R.crown = 0;
+    if (!(R.crowns[set] >= 1) || !main()) { G.audio.play('empty'); return false; }
+    R.crowns[set] = 0;
     const P = G.player;
     P.healT = 0; P.flT = 0;
     if (set === 'ember') pyre();
@@ -406,6 +445,12 @@
       }
     }
     if (st.step && (st.step.t -= dt) <= 0) st.step = null;
+    if (st.pass) {
+      const p = st.pass;
+      p.t += dt;
+      if (!p.done && p.t >= K.PASS_T) { p.done = true; passLands(p); }
+      if (p.t >= K.PASS_END) st.pass = null;
+    }
     // (duo: Conductor) the second strike of a bolt on a soaked foe
     if (st.bolt2 && (st.bolt2.t -= dt) <= 0) { const d = st.bolt2.dmg; st.bolt2 = null; bolt(d, true); }
     // (duo: Black Flame) every ember bursts
@@ -479,6 +524,40 @@
     }
     ctx.restore();
   };
+  // What a change of weapon passes to the foe, on its way: coals, a forked line, a curl of water, or the shadow of a
+  // blade. In the corrupted skin each is black, edged in violet.
+  function drawPass(ctx, p, a) {
+    const u = G.clamp(p.t / K.PASS_T, 0, 1), fade = 1 - G.clamp((p.t - K.PASS_T) / (K.PASS_END - K.PASS_T), 0, 1), dk = skinned();
+    const ang = Math.atan2(a.cy - p.y, a.cx - p.x), rim = dk ? UV : col(p.set), body = dk ? '#06030f' : null;
+    const at = (v, lift) => ({ x: G.lerp(p.x, a.cx, v), y: G.lerp(p.y, a.cy, v) - Math.sin(Math.PI * v) * lift });
+    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (p.set === 'ember') {
+      for (let i = 0; i < K.PASS_EMBERS; i++) {
+        const v = G.clamp(u * 1.15 - i * 0.12, 0, 1);
+        if (v >= 1) continue;
+        for (let j = 4; j >= 0; j--) { const q = at(Math.max(0, v - j * 0.07), 60 + 46 * i), r = 9 - 1.6 * j; ctx.fillStyle = j ? G.rgba(rim, 0.4 - 0.07 * j) : body || '#3a130c'; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, G.TAU); ctx.fill(); if (!j) { ctx.strokeStyle = G.rgba(rim, 1); ctx.lineWidth = 2; ctx.stroke(); } }
+      }
+    } else if (p.set === 'storm') {
+      const n = 9, go = () => { ctx.beginPath(); for (let i = 0; i <= n * u; i++) { const q = at(i / n, 20), k = i && i < n ? Math.sin(p.seed + i * 5.3) * 17 : 0; ctx[i ? 'lineTo' : 'moveTo'](q.x - Math.sin(ang) * k, q.y + Math.cos(ang) * k); } ctx.stroke(); };
+      ctx.strokeStyle = G.rgba(rim, 0.85 * fade); ctx.lineWidth = 5; go();
+      ctx.strokeStyle = dk ? body : 'rgba(40,34,20,' + (0.9 * fade).toFixed(2) + ')'; ctx.lineWidth = 2; ctx.globalAlpha = fade; go();
+    } else if (p.set === 'tide') {
+      if (u < 1) {
+        const q = at(u, 0); ctx.translate(q.x, q.y); ctx.rotate(ang);
+        for (let i = 2; i >= 0; i--) { ctx.strokeStyle = i || !dk ? G.rgba(rim, 0.85 - 0.25 * i) : body; ctx.lineWidth = 7 - 2 * i; ctx.beginPath(); ctx.arc(-34 - 12 * i, 0, 34 + 10 * u, -0.95, 0.95); ctx.stroke(); }
+        if (dk) { ctx.strokeStyle = G.rgba(UV, 1); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(-30, 0, 34 + 10 * u, -0.95, 0.95); ctx.stroke(); }
+      }
+    } else {
+      for (let j = 3; j >= 0; j--) {
+        const v = u - j * 0.1;
+        if (v < 0 || u >= 1) continue;
+        const q = at(v, 26); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(ang + 0.5 * (1 - v)); ctx.globalAlpha = j ? 0.3 - 0.07 * j : 1;
+        ctx.beginPath(); ctx.moveTo(-40, -2); ctx.lineTo(-20, -7); ctx.lineTo(44, 0); ctx.lineTo(-20, 7); ctx.lineTo(-40, 2); ctx.closePath();
+        ctx.fillStyle = body || '#12071f'; ctx.fill(); ctx.strokeStyle = G.rgba(rim, 0.95); ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
   // over the foe: the mark, the static, the storm cloud, bolts, the Undertow's wave
   S.draw = function (ctx) {
     if (!st) return;
@@ -496,6 +575,7 @@
         ctx.beginPath(); ctx.arc(a.cx, a.cy, R, a0, a0 + 0.62); ctx.stroke();
       }
     }
+    if (st.pass && a && fighting()) drawPass(ctx, st.pass, a);
     ctx.globalCompositeOperation = 'lighter';
     if (a && st.embers > 0 && fighting()) {
       const h = half(a);
@@ -568,6 +648,11 @@
     G.audio.define('markSpend', () => { A.tone({ type: 'sine', f0: 140, f1: 55, dur: 0.35, vol: 0.24 }); A.noise({ dur: 0.2, vol: 0.14, type: 'lowpass', f0: 700, f1: 200 }); });
     G.audio.define('fade', () => { A.noise({ dur: 0.4, vol: 0.12, type: 'lowpass', f0: 1200, f1: 300 }); A.tone({ type: 'sine', f0: 660, f1: 330, dur: 0.4, vol: 0.04 }); });
     G.audio.define('crownReady', () => { A.tone({ type: 'sine', f0: 523, dur: 0.18, vol: 0.06 }); A.tone({ type: 'sine', f0: 784, dur: 0.22, vol: 0.05, delay: 0.08 }); A.tone({ type: 'sine', f0: 1046, dur: 0.3, vol: 0.04, delay: 0.16 }); });
+    G.audio.define('crownTurn', () => { A.tone({ type: 'triangle', f0: 660, f1: 880, dur: 0.07, vol: 0.07 }); A.tone({ type: 'sine', f0: 1320, dur: 0.1, vol: 0.03, delay: 0.05 }); });
+    G.audio.define('passember', () => { A.noise({ dur: 0.24, vol: 0.16, type: 'bandpass', f0: 500, f1: 1900, q: 1, attack: 0.05 }); A.tone({ type: 'triangle', f0: 180, f1: 320, dur: 0.2, vol: 0.06 }); });
+    G.audio.define('passstorm', () => { for (let i = 0; i < 3; i++) A.noise({ dur: 0.03, delay: i * 0.045, vol: 0.14, type: 'highpass', f0: 3200 + 500 * i }); });
+    G.audio.define('passtide', () => { A.noise({ dur: 0.3, vol: 0.15, type: 'lowpass', f0: 500, f1: 1500, attack: 0.08 }); A.tone({ type: 'sine', f0: 240, f1: 420, dur: 0.22, vol: 0.05 }); });
+    G.audio.define('passgloam', () => { A.tone({ type: 'sine', f0: 260, f1: 120, dur: 0.28, vol: 0.13 }); A.noise({ dur: 0.2, vol: 0.08, type: 'bandpass', f0: 1500, f1: 400, q: 2 }); });
     G.audio.define('crownTaken', () => { A.tone({ type: 'triangle', f0: 392, dur: 0.3, vol: 0.08 }); A.tone({ type: 'triangle', f0: 587, dur: 0.35, vol: 0.06, delay: 0.1 }); A.tone({ type: 'sine', f0: 784, dur: 0.5, vol: 0.05, delay: 0.2 }); });
     G.audio.define('pyre', () => { A.noise({ dur: 0.6, vol: 0.34, type: 'lowpass', f0: 2400, f1: 300 }); A.tone({ type: 'sine', f0: 120, f1: 40, dur: 0.5, vol: 0.3 }); A.noise({ dur: 0.08, vol: 0.2, type: 'highpass', f0: 2600 }); });
     G.audio.define('thunderstep', () => { A.noise({ dur: 0.06, vol: 0.34, type: 'highpass', f0: 3400 }); A.tone({ type: 'sawtooth', f0: 2200, f1: 300, dur: 0.16, vol: 0.05 }); A.noise({ dur: 0.3, vol: 0.16, type: 'lowpass', f0: 900, f1: 150 }); });

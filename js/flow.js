@@ -202,7 +202,7 @@
     P.ult = 0; FL.ready = false;
     if (G.state === 'fight') G.feats.bump('ult');
     P.ulting = true; P.atk = null; P.cast = null; P.dashT = 0; P.plunge = false; P.healT = 0; P.flT = 0; P.vx = 0; P.vy = 0; P.stun = 0;
-    P.hold = null; P.focus = 0; P.drawT = 0; P.recov = null; P.edge = 0;
+    P.hold = null; P.kyu = null; P.rush = null; P.focus = 0; P.drawT = 0; P.recov = null; P.edge = 0;
     P.facing = G.sign(t.cx - P.x) || P.facing;
     G.skins.play('ult', null, H);
     FL.cutin = { t0: performance.now(), hero: H, name: FL.NAMES[H.id] };

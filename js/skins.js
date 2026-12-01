@@ -227,13 +227,7 @@
     core(ctx, path([-9.6, -4.6, -5, -6.2, 3, -6.8, 12, -7.6, 7.4, -3.8, 14, -2.2, 8, 0.4, 13.4, 3.8, 7, 4.2, 3, 6.8, -6, 5.6, -9.6, 4.6]), 1, c, 0.7, true);
     ctx.strokeStyle = G.rgba(gold ? GHOT : HOT, 1); ctx.lineWidth = 0.8; line(ctx, [-6, -1, -2, 0.8, 1, -1.4, 5.6, 0.2]);
   };
-  SK.glaive = function (ctx, len, gold) {
-    const c = gold ? GOLD : UV;
-    glow(ctx, c, len + 12, -1, 20, 0.3);
-    core(ctx, path([0, -2.4, 8, -3.6, 12, -7.2, 14.6, -5.6, 23, -9.4, 19, -2.2, 12, 0.4, 9, 3.8, 6.4, 2.2, 0, 2.4].map((v, i) => (i % 2 ? v : v + len))), 1, c, 0.6, true);
-    ctx.strokeStyle = G.rgba(gold ? GHOT : HOT, 1); ctx.lineWidth = 0.65; line(ctx, [len + 1, 0, len + 7, -1.2, len + 12, -2, len + 19, -6]);
-  };
-  // thorns grown out of a bow's limbs, and a crossbow's
+  // thorns grown out of a bow's limbs, and the yumi's
   SK.thorny = function (ctx, at, gold) {
     for (const [x, y, dx, dy] of at) core(ctx, path([x - dy * 0.22, y + dx * 0.22, x + dx, y + dy, x + dy * 0.22, y - dx * 0.22]), 1, gold ? GOLD : UV, 0.5, true);
   };
@@ -637,10 +631,10 @@
   Object.assign(A.vary, { skWet: 2, skTorn: 1.5, skTear: 1, skCrunch: 1.5, skGlass: 2, skChip: 2, skBreath: 1 });
   const COMMON = { slash: 'skWet', slash3: 'skTorn', arrow: 'skWet', arrowHeavy: 'skTorn', dash: 'skWet' };
   const OWN = {
-    vesper: { flare: 'skTear', ult: 'skTear' },
-    aster: { slam: 'skCrunch', flare: 'skCrunch', ult: 'skCrunch' },
-    lune: { moonSnap: 'skGlass', moonPop: 'skChip', moonBurst: 'skGlass', flare: 'skGlass', ult: 'skGlass' },
-    eos: { draw: 'skBreath', iai: 'skTorn', ult: 'skBreath' },
+    vesper: { swOpen: 'skTorn', swDuet: 'skTear', xClose: 'skWet', xCut: 'skTorn', xLast: 'skTear', flare: 'skTear', ult: 'skTear' },
+    aster: { pRush: 'skWet', pBlow: 'skCrunch', slam: 'skCrunch', flare: 'skCrunch', ult: 'skCrunch' },
+    lune: { kyRoll: 'skWet', kyLoose: 'skTorn', kyTick: 'skChip', kyOut: 'skGlass', kyMoon: 'skGlass', moonSnap: 'skGlass', moonPop: 'skChip', moonBurst: 'skGlass', flare: 'skGlass', ult: 'skGlass' },
+    eos: { greatRip: 'skTorn', oweTear: 'skTorn', reckSplit: 'skTear', reckForge: 'skWet', swOpen: 'skTorn', swDuet: 'skTorn', greatSwing: 'skWet', oweHold: 'skTorn', owePay: 'skTorn', reckSwing: 'skBreath', reckClear: 'skTorn', draw: 'skBreath', iai: 'skTorn', ult: 'skBreath' },
   };
   SK.play = function (name, opts, h) {
     const layer = SK.on(h) ? (OWN[h.id] || {})[name] || COMMON[name] : null;

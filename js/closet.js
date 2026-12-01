@@ -104,8 +104,11 @@
   }
   function strike(h, a) {
     const bow = a.kind === 'shot';
-    G.skins.play(bow ? (a.heavy ? 'arrowHeavy' : 'arrow') : a.heavy || h.heavy ? 'slash3' : 'slash', null, h);
-    if (bow) {
+    G.skins.play(a.yumi != null ? 'kyLoose' : a.great ? 'greatSwing' : bow ? (a.heavy ? 'arrowHeavy' : 'arrow') : a.heavy || h.heavy ? 'slash3' : 'slash', a.yumi != null ? { k: a.yumi } : null, h);
+    if (a.yumi != null) { // (v3.4a: the yumi's, grown with its draw)
+      st.shots.push({ yumi: true, k: a.yumi, full: a.heavy, sp: 1, vort: 0, x: st.x + 40, y: st.y - 50, vx: 1300, vy: 0, t: 0, life: 0.4 });
+      G.costumeFx('shot', st.x + 24, st.y - 50, 0, h);
+    } else if (bow) {
       st.shots.push({ arrow: true, heavy: a.heavy, x: st.x + 24, y: st.y - 38, ox: st.x, oy: st.y - 38, vx: a.heavy ? 1500 : 1300, vy: 0, t: 0, life: 0.3, hit: new Set() });
       G.costumeFx('shot', st.x + 24, st.y - 38, 0, h);
     } else G.costumeFx('hit', st.x + 62 * h.reach, st.y - 34, 0, h);

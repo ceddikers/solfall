@@ -119,6 +119,7 @@ G.i18n.add({
   'Nothing here needs cleansing': '浄化が必要なものはない',
   'The fire is warm': '焚き火が暖かい',
   'Spoils cannot be banished': '戦利品は追放できない',
+  'These cannot be banished': 'ここの恩恵は追放できない',
   'No banish left this run': 'このランではもう追放できない',
   '{0} banished': '{0}を追放した',
   'He helps you up. The doorway closes behind you.': 'オーレルが手を貸し、立たせてくれた。背後で扉が閉じる。',
@@ -205,6 +206,7 @@ G.i18n.add({
   'The Shade': '影',
   // over the altars, and the top of the view
   'THE SPOILS': '戦利品',
+  'THE SWITCH SLOT': '持ち替えの枠',
   'THE OFFERING': '供物',
   '{0}  ·  CHOOSE ONE MORE': '{0}  ·  もうひとつ選ぶ',
   '{0}  ·  CHOOSE TWO': '{0}  ·  ふたつ選ぶ',

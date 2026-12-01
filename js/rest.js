@@ -12,7 +12,7 @@
   const RW = 3820, WALL_L = 120, WALL_R = RW - 110, PAD = 48;
   const ARCH_X = 210, FIRE_X = 600, MERCH_X = 850, ALTAR_X = 1090, STONE_X = 1400, FOUNT_X = 1610, EVENT_X = 2360, PORTAL_X = 2680, PORTAL_GAP = 192, SEVENTH_X = 3560;
   const FORK_X = 1900, WAY_GAP = 92, FOG_X = 2090; // (v3.2a) the fork, its two waystones, and where the mist stands
-  const TAG_COL = { movement: '127,227,176', weapon: '255,186,92', starlight: '150,225,255', survival: '255,154,166', risk: '255,96,56', pair: '255,210,122', relic: '255,224,138', corrupted: '235,30,80', duo: '255,170,220' };
+  const TAG_COL = { movement: '127,227,176', weapon: '255,186,92', starlight: '150,225,255', survival: '255,154,166', risk: '255,96,56', switch: '196,170,255', pair: '255,210,122', relic: '255,224,138', corrupted: '235,30,80', duo: '255,170,220' };
   // (a hero's own boons are in the hero's colour)
   const colOf = (b) => (b.tag === 'Signature' ? G.hero().col : b.set ? G.SETS[b.set].col : TAG_COL[b.tag.toLowerCase()] || '255,214,140');
   const BLOOD = '235,30,80';
@@ -112,7 +112,7 @@
     if (i < 0) { REST.turn = null; return; }
     const ids = offer.map((b) => b.id), from = G.boonDef(offer[i].from);
     let mask = from && !ids.includes(from.id) ? from : null;
-    if (!mask) mask = G.pick(G.BOONS.filter((b) => !b.heroes && !ids.includes(b.id)));
+    if (!mask) mask = G.pick(G.BOONS.filter((b) => !b.heroes && !ids.includes(b.id) && G.boonOpen(b)));
     REST.turn = { i, mask, t: -1, done: false, cracks: null };
   }
   function startTurn() {
@@ -185,7 +185,7 @@
 
   REST.enter = function () {
     REST.t = 0; REST.taken = -1; REST.near = null; REST.msgT = 0;
-    REST.taken2 = -1; REST.extra = false; REST.awakeT = -1;
+    REST.taken2 = -1; REST.extra = false; REST.awakeT = -1; REST.newT = 0;
     enterFork();
     G.finals.enterRoad(); // (v3.3d)
     // (v2.9k) the merchant's stock, once for each road (a run continued keeps the road's own)
@@ -229,9 +229,10 @@
   }
 
   // A set's third boon opens its crown: the hero is lit with the set's colour, and the road says so.
+  // (was: the crowns open before, R.crownSets())
   function crowned(was) {
-    const cs = R().crownSet();
-    if (!cs || cs === was) return;
+    const cs = R().crownSets().find((s) => !was.includes(s));
+    if (!cs) return;
     const p = P(), S = G.SETS[cs];
     G.sets.reset(); // (a new crown starts empty)
     G.audio.play('crownTaken');
@@ -243,16 +244,15 @@
   // (v2.6c) Two boons each of two sets wake their duo: the two sets' lights wind round the hero.
   // A swap that breaks it puts it to sleep, and the road says that too.
   function duoed(was) {
-    const d = R().duo(), p = P();
-    if (d === was) return;
-    if (!d) { G.audio.play('uiMove'); say(G.T('Your duo {0} goes quiet', was.name)); return; }
+    const now = R().duos(), p = P(), woke = now.filter((d) => !was.includes(d)), slept = was.filter((d) => !now.includes(d));
+    if (!woke.length) { if (slept.length) { G.audio.play('uiMove'); say(G.T('Your duo {0} goes quiet', slept.map((d) => d.name).join(' + '))); } return; }
     G.audio.play('crownTaken');
-    for (const s of d.of) {
+    for (const s of new Set(woke.flatMap((d) => d.of))) { // (v3.4g: one boon can wake two)
       const c = G.SETS[s].col;
       F.ring(p.x, p.y - 40, { r0: 10, r1: 170, life: 0.6, color: c, width: 5 });
       F.burst(p.x, p.y - 40, { n: 16, color: c, speed: [40, 240], life: [0.6, 1.2], size: [2, 4], grav: -160, wob: 120, jitter: 20 });
     }
-    say(G.T('Duo: {0}', d.name));
+    say(G.T('Duo: {0}', woke.map((d) => d.name).join(' + ')));
   }
 
   // ------------------------------------------------------------------ the relic awakens (v2.6a)
@@ -298,8 +298,9 @@
     const p = P(), run = R();
     if (s.id === 'boon') {
       if (turning(s.i)) { startTurn(); return; } // (nothing can be taken while it turns)
+      if (REST.t < REST.newT) return; // (v3.4g: the next offering has only just come)
       if (mineI(s.i) || closed()) { G.audio.play('uiMove'); say(mineI(s.i) ? G.T('Yours for the run') : G.T('One each rest')); return; }
-      const b = run.offer[s.i], c = colOf(b), crownWas = run.crownSet(), duoWas = run.duo();
+      const b = run.offer[s.i], c = colOf(b), crownWas = run.crownSets(), duoWas = run.duos();
       if (b.relicReward) run.extraRelics.push(b.id); else run.take(s.i);
       if (REST.taken < 0) REST.taken = s.i; else REST.taken2 = s.i;
       retake();
@@ -311,6 +312,13 @@
       say(run.replaced ? G.T('{0} (for {1})', b.name, run.replaced.name) : b.name);
       crowned(crownWas);
       duoed(duoWas);
+      // (v3.4g) the Switch offering taken: the road's own takes its place, and one is taken from that as ever
+      if (run.offerKind === 'switch') {
+        run.rollOffer(((run.merch && run.merch.boons) || []).map((id) => G.boonDef(id)));
+        REST.taken = REST.taken2 = -1; REST.newT = REST.t + 0.7; cardFor = null;
+        for (const a of altars()) F.ring(a.x, FLOOR - 104, { r0: 60, r1: 12, life: 0.5, color: '236,233,244', width: 3 });
+        initTurn();
+      }
     } else if (s.id === 'stone') {
       if (run.reroll()) {
         G.audio.play('uiSelect'); G.audio.play('whoosh'); F.shake(4);
@@ -377,7 +385,7 @@
     const run = R();
     if (turning(s.i)) { startTurn(); return; }
     if (mineI(s.i) || closed()) { G.audio.play('uiMove'); return; }
-    if (run.offerKind !== 'boon') { G.audio.play('empty'); say(G.T('Spoils cannot be banished')); return; }
+    if (run.offerKind !== 'boon') { G.audio.play('empty'); say(run.offerKind === 'switch' ? G.T('These cannot be banished') : G.T('Spoils cannot be banished')); return; }
     if (run.banishes <= 0) { G.audio.play('empty'); say(G.T('No banish left this run')); return; }
     const old = run.offer[s.i], cy = FLOOR - 104, wasCursed = !!old.cursed;
     const nb = run.banish(s.i);
@@ -395,7 +403,7 @@
   // shade that wants a duel. Never the same one two roads running.
   const EVENT_CHANCE = 0.55;
   const EV_COL = { fortune: '214,170,255', smith: '255,170,90', pledge: '235,30,80', duel: '170,160,210' };
-  REST.ev = null; REST.taken2 = -1; REST.extra = false;
+  REST.ev = null; REST.taken2 = -1; REST.extra = false; REST.newT = 0;
   // (with the altar's pledge made, a second boon may be taken from the offering)
   const mineI = (i) => REST.taken === i || REST.taken2 === i;
   const closed = () => REST.taken >= 0 && !(REST.extra && REST.taken2 < 0);
@@ -448,7 +456,7 @@
     const run = R();
     if (G.debug.event) return makeEvent(G.debug.event);
     if (champDoor()) return makeEvent('champion');
-    if (run.runWon() || run.offerKind !== 'boon' || Math.random() >= EVENT_CHANCE) return null;
+    if (run.runWon() || run.offerKind === 'relic' || Math.random() >= EVENT_CHANCE) return null;
     const kinds = ['fortune', 'smith', 'pledge', 'duel'].filter((k) => k !== run.lastEvent && (k !== 'smith' || run.temperable().length));
     return makeEvent(G.pick(kinds));
   }
@@ -519,7 +527,7 @@
       if (p.maxHp <= 2) { G.audio.play('empty'); say(G.T('You have too little to give')); return; }
       run.bonusHp = (run.bonusHp || 0) - 1;
       const names = [];
-      for (let i = 0; i < 2; i++) { const was = run.crownSet(), dw = run.duo(), b = run.freeBoon(); if (b) { names.push(b.name); crowned(was); duoed(dw); } }
+      for (let i = 0; i < 2; i++) { const was = run.crownSets(), dw = run.duos(), b = run.freeBoon(); if (b) { names.push(b.name); crowned(was); duoed(dw); } }
       if (!names.length) names.push(G.T('+{0} Motes', G.motes.add(60)));
       got = names.join('  +  ');
       G.audio.play('shatter'); G.audio.play('segment'); F.shake(6); F.flash(c, 0.12, 0.25);
@@ -577,7 +585,7 @@
     ev.done = true; ev.pick = c.i;
     for (const k of ev.cards) k.flip = k === c ? 0.001 : -0.25 - 0.15 * Math.abs(k.i - c.i); // (the others turn a moment later)
     let got = '', col = EV_COL.fortune;
-    if (c.what === 'boon') { const was = run.crownSet(), dw = run.duo(), b = run.freeBoon(); if (b) { got = b.name; col = colOf(b); crowned(was); duoed(dw); } else c.what = 'shards'; }
+    if (c.what === 'boon') { const was = run.crownSets(), dw = run.duos(), b = run.freeBoon(); if (b) { got = b.name; col = colOf(b); crowned(was); duoed(dw); } else c.what = 'shards'; }
     if (c.what === 'curse') { const b = run.freeCurse(); if (b) { got = b.name; col = BLOOD; } else c.what = 'shards'; }
     if (c.what === 'shards') { G.motes.add(30); got = G.T('+{0} Motes', 30); col = G.motes.COL; }
     retake();
@@ -995,7 +1003,7 @@
     el.querySelector('.cname').textContent = b.name;
     el.querySelector('.cdesc').innerHTML = G.ui.esc(b.desc) + (own && !mine ? G.T(' You hold {0}.', own) : '') + (mine || b.relicReward ? '' : G.ui.deltaNote(b) + G.ui.pairNote(b) + G.ui.setNote(b))
       + (b.cursed ? '<span class="bane">' + G.ui.esc(b.bane) + '</span>' : '');
-    const pad = G.input.device === 'gamepad', canBan = !b.relicReward && G.run.banishes > 0;
+    const pad = G.input.device === 'gamepad', canBan = G.run.offerKind === 'boon' && G.run.banishes > 0;
     el.querySelector('.cuse').textContent = mine ? G.T('Yours for the run') : closed() ? G.T('You have taken one')
       : G.T('{0}  take it', pad ? 'LB' : G.input.label('heal')) + (canBan ? G.T('   ·   {0}  banish ({1} left)', pad ? 'Back' : G.input.label('taunt'), G.run.banishes) : '');
   }
@@ -1758,8 +1766,8 @@
       text(ctx, name.toUpperCase(), s.x, FLOOR - s.top, s.id === 'boon' ? 11 : 12, col, mine ? 0.95 : dim ? 0.3 : 0.6);
     }
     if (seen(ALTAR_X, 200) && altars().length && !(near && near.id === 'boon') && !paint.covers(box, ALTAR_X, FLOOR - 200)) {
-      const what = run.offerKind === 'relic' ? G.T('THE SPOILS') : G.T('THE OFFERING');
-      text(ctx, closed() ? what : REST.taken >= 0 ? G.T('{0}  ·  CHOOSE ONE MORE', what) : REST.extra ? G.T('{0}  ·  CHOOSE TWO', what) : G.T('{0}  ·  CHOOSE ONE', what), ALTAR_X, FLOOR - 200, 12, closed() ? '236,233,244' : paint.GOLD, closed() ? 0.55 : 0.6 + 0.25 * Math.sin(REST.t * 3));
+      const what = run.offerKind === 'relic' ? G.T('THE SPOILS') : run.offerKind === 'switch' ? G.T('THE SWITCH SLOT') : G.T('THE OFFERING');
+      text(ctx, closed() ? what : run.offerKind === 'switch' ? G.T('{0}  ·  CHOOSE ONE', what) : REST.taken >= 0 ? G.T('{0}  ·  CHOOSE ONE MORE', what) : REST.extra ? G.T('{0}  ·  CHOOSE TWO', what) : G.T('{0}  ·  CHOOSE ONE', what), ALTAR_X, FLOOR - 200, 12, closed() ? '236,233,244' : paint.GOLD, closed() ? 0.55 : 0.6 + 0.25 * Math.sin(REST.t * 3));
     }
     if (run.fork && run.fork.kinds.length && seen(FORK_X, 200) && !(near && near.id === 'way') && !paint.covers(box, FORK_X, FLOOR - 282)) {
       text(ctx, fogged() ? G.T('THE FORK  ·  CHOOSE A WAY') : G.T('THE FORK'), FORK_X, FLOOR - 282, 12, fogged() ? paint.GOLD : '236,233,244', fogged() ? 0.6 + 0.25 * Math.sin(REST.t * 3) : 0.55);

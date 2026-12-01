@@ -213,7 +213,8 @@
     const r = R(), ids = (r.offer || []).map((b) => b.id);
     const pool = G.BOONS.filter((b) => G.boon(b.id) < b.max && !ids.includes(b.id) && (!b.heroes || b.heroes.includes(r.hero)) && G.boonOpen(b)
       && b.id !== 'glass' && !b.cursed && !b.pair && !(r.banned || []).includes(b.id));
-    const boons = G.shuffle(pool.slice()).slice(0, 2).map((b) => b.id);
+    let sw = r.offer ? r.offer.some((b) => b.sw) : false; // (v3.4e: one boon for changing weapon on a road at most)
+    const boons = G.shuffle(pool.slice()).filter((b) => !b.sw || (!sw && (sw = true))).slice(0, 2).map((b) => b.id);
     const items = G.shuffle(G.ITEMS.map((i) => i.id)).slice(0, 2);
     r.merch = { boons, items, sold: [] };
     return r.merch;
@@ -225,7 +226,8 @@
     out.push({ kind: 'mend', name: G.T('Mending'), desc: G.T('One more health for the rest of the run.'), price: MO.mendCost(), why: mends >= MO.MENDS ? G.T('Twice a run') : '' });
     m.boons.forEach((id, i) => {
       const b = G.boonDef(id), sold = m.sold.includes('b' + i);
-      out.push({ kind: 'boon', i, id, name: b.name, desc: b.desc, price: MO.BOON_PRICE, sold, why: sold ? G.T('Sold') : G.boon(id) >= b.max ? G.T('You hold all of it') : '' });
+      const w = G.boonWeapon(b);
+      out.push({ kind: 'boon', i, id, name: b.name + (w ? ' · ' + w : ''), desc: b.desc, price: MO.BOON_PRICE, sold, why: sold ? G.T('Sold') : G.boon(id) >= b.max ? G.T('You hold all of it') : '' });
     });
     m.items.forEach((id, i) => {
       const it = itemById[id], sold = m.sold.includes('i' + i);

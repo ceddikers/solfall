@@ -52,7 +52,7 @@
       'hint', 'lowhp', 'lbTop', 'lbBot', 'diffNote', 'bestLine', 'ver', 'deadLead', 'deadFill', 'deadStats',
       'pauseBoons', 'boons', 'trial', 'winOver', 'winPick', 'winCards', 'heroName', 'heroCards', 'relicCards', 'relicOver',
       'deadTip', 'winStats', 'winBest', 'gradeLetter', 'gradeTitle', 'gradeSub', 'stage',
-      'practiceOver', 'keyList', 'resetItem', 'movesOver', 'movesTitle', 'movesBody', 'movesFoot', 'ult', 'ultFill', 'ultKey', 'crown', 'crownFill', 'crownName', 'crownKey', 'flow', 'flowRank', 'flowFill', 'omen', 'shardCount', 'shrineLead', 'shrineList', 'shrineTrophies', 'rerollItem', 'featsLead', 'featsBody', 'featsTabs', 'helpBody', 'helpTabs', 'fountainLead', 'fountainList', 'smithLead', 'smithList', 'merchLead', 'merchList', 'items', 'item0', 'item1', 'item2', 'motes', 'moteCount', 'continueItem', 'quickItem', 'deadRecap', 'winRecap', 'dailyItem', 'journalTabs', 'journalBody']) el[id] = $(id);
+      'practiceOver', 'keyList', 'resetItem', 'movesOver', 'movesTitle', 'movesBody', 'movesFoot', 'ult', 'ultFill', 'ultKey',  'flow', 'flowRank', 'flowFill', 'omen', 'shardCount', 'shrineLead', 'shrineList', 'shrineTrophies', 'rerollItem', 'featsLead', 'featsBody', 'featsTabs', 'helpBody', 'helpTabs', 'fountainLead', 'fountainList', 'smithLead', 'smithList', 'merchLead', 'merchList', 'items', 'item0', 'item1', 'item2', 'motes', 'moteCount', 'continueItem', 'quickItem', 'deadRecap', 'winRecap', 'dailyItem', 'journalTabs', 'journalBody']) el[id] = $(id);
     el.segs = Array.from(document.querySelectorAll('#ember .seg'));
     el.bbar = document.querySelector('.bbar');
     el.bname = document.getElementById('bname');
@@ -359,7 +359,7 @@
   };
   U.showMerchant = function () { U.fillMerchant(); U.show('merchant', true); };
   function merchBuy(i) {
-    const R = G.run, crownWas = R.crownSet(), duoWas = R.duo();
+    const R = G.run, crownWas = R.crownSets(), duoWas = R.duos();
     const row = G.motes.buy(i);
     if (!row) { G.audio.play('empty'); return; }
     G.rest.bought(row, crownWas, duoWas);
@@ -428,7 +428,7 @@
     { name: G.T('Boons'), lead: G.T('Everything that grows your hero during a run.'), words: [
       [G.T('Pair'), G.T('A gold boon offered only once you hold both of the two boons it joins. A card that would open one says so.')],
       [G.T('Redraw, banish'), G.T('Each run has one redraw of the offering, at the standing stone (the Shrine sells more), and, once the Shrine sells you Banishment, a banish: at a plinth, the flourish key strikes that boon from the run and draws another in its place.')],
-      [G.T('Sets and duos'), G.T('Ember, Storm, Tide and Gloam boons each fill a slot: Strike, Special, Dash, Mend or Jump. Three of one set open its crown; two each of two sets wake their duo, which works for as long as both sets stay slotted.')],
+      [G.T('Sets and duos'), G.T('Ember, Storm, Tide and Gloam boons each fill a slot: Strike, Special, Dash, Mend or Jump. Three of one set open its crown; two each of two sets wake their duo, which works for as long as both sets stay slotted. A hero with a second weapon also has a Switch slot, so two crowns can be open: {0} uses one, {1} changes which.', G.input.label('crown'), G.input.label('crownSwap'))],
       [G.T('Corrupted boon'), G.T('A crimson boon, far stronger than the rest, with a drawback written under it. Once a boss has fallen, one sometimes takes a card\u2019s place.')],
       [G.T('Cleansing Fountain'), G.T('At the crossroads. Spend Motes to purge a corrupted boon\u2019s drawback and keep the rest of it. Each use in a run costs twice the last.')],
     ] },
@@ -548,7 +548,8 @@
       [G.T('Special'), G.T('{0} or {1}', '<kbd>' + G.T('Right click') + '</kbd>', k('flare')), h.how.special + G.T(' Costs one Starlight.')],
       [G.T('Mend'), G.T('hold {0}', k('heal')), G.T('Stand still and hold: one Starlight becomes one health.')],
       [G.T('Dawnbreak'), G.T('{0} or middle click', k('ult')), h.how.ult + G.T(' Fills as you deal damage. Nothing can hurt you while it plays.')],
-      ...(G.run.crownSet() ? [[G.T('Crown'), k('crown'), G.T('{0}: {1}', G.SETS[G.run.crownSet()].crown, G.SETS[G.run.crownSet()].crownDesc)]] : []),
+      ...G.run.crownSets().map((s) => [G.T('Crown'), k('crown'), G.T('{0}: {1}', G.SETS[s].crown, G.SETS[s].crownDesc)]),
+      ...(G.run.crownSets().length > 1 ? [[G.T('Change crown'), k('crownSwap'), G.T('Choose which crown to use. Both work with either weapon.')]] : []),
       ...(G.FORMS[G.run.hero] && G.formOpen(G.run.hero) ? [[G.T('Swap weapon'), k('swap'), G.T('Change to your other weapon where you stand. You keep your health, Starlight and Dawnbreak.')]] : []),
       [G.T('Flourish'), k('taunt'), G.T('A short salute that raises Flow and Dawnbreak, three times as much during a boss attack. Getting hit ends it.')],
       [G.T('Items'), k('item1') + ' ' + k('item2'), G.T('Use what you hold. Bought from the road merchant with Motes.')],
@@ -566,7 +567,7 @@
     U.show('practice', true);
   };
   // ---- Settings, Controls: choose a row, then press the key it should use
-  const ACTIONS = { left: G.T('Move left'), right: G.T('Move right'), up: G.T('Aim up'), down: G.T('Aim down, drop'), jump: G.T('Jump'), attack: G.T('Attack'), dash: G.T('Dash'), flare: G.T('Special'), heal: G.T('Mend, use'), ult: G.T('Dawnbreak'), crown: G.T('Crown'), swap: G.T('Swap weapon'), taunt: G.T('Flourish'), moves: G.T('Moves list'), retry: G.T('Skip the road, try again'), item1: G.T('Item 1'), item2: G.T('Item 2'), item3: G.T('Item 3') };
+  const ACTIONS = { left: G.T('Move left'), right: G.T('Move right'), up: G.T('Aim up'), down: G.T('Aim down, drop'), jump: G.T('Jump'), attack: G.T('Attack'), dash: G.T('Dash'), flare: G.T('Special'), heal: G.T('Mend, use'), ult: G.T('Dawnbreak'), crown: G.T('Crown'), crownSwap: G.T('Change crown'), swap: G.T('Swap weapon'), taunt: G.T('Flourish'), moves: G.T('Moves list'), retry: G.T('Skip the road, try again'), item1: G.T('Item 1'), item2: G.T('Item 2'), item3: G.T('Item 3') };
   U.fillKeys = function () {
     Array.from(el.keyList.children).forEach((row) => {
       const a = (row.dataset.act || '').slice(4);
@@ -603,7 +604,7 @@
     H.mend = null;
     const pad = G.input.device === 'gamepad';
     if (el.ultKey) el.ultKey.innerHTML = pad ? '<kbd>RT</kbd>' : '<kbd>' + G.input.label('ult') + '</kbd>';
-    if (el.crownKey) el.crownKey.innerHTML = pad ? '<kbd>LT</kbd>' : '<kbd>' + G.input.label('crown') + '</kbd>';
+    H.csel = null; // (the crowns' keys are drawn with them)
     if (el.item0) { el.item0.querySelector('kbd').textContent = pad ? 'L3' : G.input.label('item1'); el.item1.querySelector('kbd').textContent = pad ? 'R3' : G.input.label('item2'); el.item2.querySelector('kbd').textContent = pad ? 'Back' : G.input.label('item3'); } // (v2.9k; v3.0d: a third)
   };
   function buy(i) {
@@ -651,8 +652,8 @@
       ? '<h3>' + G.T('{0}’s run · {1}', G.hero().name, G.diff().name) + '</h3>' + omens
         + (relic ? '<p><b>' + esc(G.relics.title(relic.id)) + '</b> ' + G.relics.html(relic.id, { next: true }) + '</p>' : '')
         + (G.run.extraRelics || []).map((id) => G.relicDef(id)).filter(Boolean).map((r) => '<p><b>' + esc(G.relics.title(r.id)) + '</b> ' + G.relics.html(r.id) + ' <i>' + (r.id === 'hilt' ? G.T('(his gift, for this run)') : G.T('(from a corrupted portal)')) + '</i></p>').join('')
-        + (G.run.crownSet() ? '<p class="crownline" style="--tagc:' + G.SETS[G.run.crownSet()].css + '"><b>' + G.T('Crown · {0}', G.SETS[G.run.crownSet()].crown) + '</b> ' + esc(G.SETS[G.run.crownSet()].crownDesc) + '</p>' : '')
-        + (G.run.duo() ? '<p class="crownline" style="--tagc:#ffaadc"><b>' + G.T('Duo · {0}', esc(G.run.duo().name)) + '</b> <i>' + G.run.duo().of.map((s) => G.SETS[s].name).join(' + ') + G.T('.') + '</i> ' + esc(G.run.duo().desc) + '</p>' : '')
+        + G.run.crownSets().map((s) => '<p class="crownline" style="--tagc:' + G.SETS[s].css + '"><b>' + G.T('Crown · {0}', G.SETS[s].crown) + '</b> ' + esc(G.SETS[s].crownDesc) + '</p>').join('')
+        + G.run.duos().map((d) => '<p class="crownline" style="--tagc:#ffaadc"><b>' + G.T('Duo · {0}', esc(d.name)) + '</b> <i>' + d.of.map((s) => G.SETS[s].name).join(' + ') + G.T('.') + '</i> ' + esc(d.desc) + '</p>').join('')
         + held.map((h) => '<p' + (h.def.cursed ? ' class="cursed"' : '') + '><b>' + h.def.name + (h.n > 1 ? ' ×' + h.n : '') + '</b> ' + (h.def.set ? '<i>' + G.SETS[h.def.set].name + ' · ' + G.SLOT_NAMES[h.def.slot] + G.T('.') + '</i> ' : '') + esc(h.def.desc) + U.pairNote(h.def)
           + (h.def.cursed ? (G.bane(h.def.id) ? '<span class="bane">' + esc(h.def.bane) + '</span>' : ' <i>' + G.T('(cleansed)') + '</i>') : '') + '</p>').join('')
       : '';
@@ -697,8 +698,8 @@
     const relicTip = (r) => tip(G.T('{0}: {1}', G.relics.title(r.id), G.relics.html(r.id, { next: true })));
     el.boons.innerHTML = (relic ? '<span class="t-relic"' + relicTip(relic) + '>' + esc(G.relics.title(relic.id)) + '</span>' : '')
       + (R.extraRelics || []).map((id) => G.relicDef(id)).filter(Boolean).map((r) => '<span class="t-relic"' + relicTip(r) + '>' + esc(G.relics.title(r.id)) + '</span>').join('')
-      + (R.duo() ? '<span class="t-duo"' + tip(G.T('Duo: {0} ({1}). {2}', R.duo().name, R.duo().of.map((s) => G.SETS[s].name).join(' + '), R.duo().desc)) + '>' + G.T('Duo · {0}', esc(R.duo().name)) + '</span>' : '')
-      + (R.crownSet() ? '<span class="t-crown" style="--tagc:' + G.SETS[R.crownSet()].css + '"' + tip(G.T('Crown: {0}. {1}', G.SETS[R.crownSet()].crown, G.SETS[R.crownSet()].crownDesc)) + '>' + G.T('Crown · {0}', esc(G.SETS[R.crownSet()].crown)) + '</span>' : '')
+      + R.duos().map((d) => '<span class="t-duo"' + tip(G.T('Duo: {0} ({1}). {2}', d.name, d.of.map((s) => G.SETS[s].name).join(' + '), d.desc)) + '>' + G.T('Duo · {0}', esc(d.name)) + '</span>').join('')
+      + R.crownSets().map((s) => '<span class="t-crown" style="--tagc:' + G.SETS[s].css + '"' + tip(G.T('Crown: {0}. {1}', G.SETS[s].crown, G.SETS[s].crownDesc)) + '>' + G.T('Crown · {0}', esc(G.SETS[s].crown)) + '</span>').join('')
       + R.held().map((h) => '<span class="t-' + h.def.tag.toLowerCase() + (h.def.cursed && !G.bane(h.def.id) ? ' clean' : '') + '"'
         + tip(G.T('{0}: {1}', h.def.name + (h.n > 1 ? ' ×' + h.n : '') + (h.def.set ? G.T(' ({0} · {1})', G.SETS[h.def.set].name, G.SLOT_NAMES[h.def.slot]) : ''), h.def.desc) + (h.def.cursed ? (G.bane(h.def.id) ? G.T(' Bane: {0}', h.def.bane) : G.T(' (cleansed)')) : ''))
         + '>' + h.def.name + (h.n > 1 ? ' \u00d7' + h.n : '') + '</span>').join('');
@@ -855,17 +856,28 @@
     if (ult !== H.ult) { H.ult = ult; el.ultFill.style.width = ult + '%'; }
     const rdy = ult >= 100 && !P.dead;
     if (rdy !== H.ready) { H.ready = rdy; el.ult.classList.toggle('ready', rdy); }
-    // the crown, once a set has opened one
-    const crn = G.state === 'hub' ? null : G.run.crownSet();
-    if (crn !== H.cset) {
-      H.cset = crn; H.cfill = -1;
-      el.crown.classList.toggle('off', !crn);
-      if (crn) { el.crownName.textContent = G.SETS[crn].crown.toUpperCase(); el.crown.style.setProperty('--ccol', G.SETS[crn].css); }
+    // the crowns, once a set has opened one (v3.4h: two at most; the one chosen is lit and shows the key that uses
+    // it, the other the key that changes to it)
+    const crns = G.state === 'hub' ? [] : G.run.crownSets(), sel = crns.length ? G.run.crownSet() : null;
+    if (crns.join() !== H.cset || sel !== H.csel) {
+      const pad = G.input.device === 'gamepad';
+      H.cset = crns.join(); H.csel = sel; H.cfill = [];
+      ['crown', 'crown2'].forEach((id, i) => {
+        const bar = $(id), s = crns[i];
+        bar.classList.toggle('off', !s);
+        if (!s) return;
+        bar.querySelector('.elabel').textContent = G.SETS[s].crown.toUpperCase(); bar.style.setProperty('--ccol', G.SETS[s].css);
+        bar.classList.toggle('sel', crns.length > 1 && s === sel); bar.classList.toggle('other', s !== sel);
+        bar.querySelector('.ckey').innerHTML = '<kbd>' + (s === sel ? (pad ? 'LT' : G.input.label('crown')) : pad ? 'D-PAD ↓' : G.input.label('crownSwap')) + '</kbd>';
+      });
     }
-    if (crn) {
-      const cf = Math.round(G.run.crown * 100);
-      if (cf !== H.cfill) { H.cfill = cf; el.crownFill.style.width = cf + '%'; el.crown.classList.toggle('ready', cf >= 100); }
-    }
+    crns.forEach((s, i) => {
+      const cf = Math.round((G.run.crowns[s] || 0) * 100);
+      if (cf === H.cfill[i]) return;
+      H.cfill[i] = cf;
+      const bar = $(i ? 'crown2' : 'crown');
+      bar.querySelector('.ubar i').style.width = cf + '%'; bar.classList.toggle('ready', cf >= 100);
+    });
     const FL = G.flow;
     if (FL.rank !== H.frank) {
       if (FL.rank > H.frank && H.frank >= 0) retrigger(el.flowRank, 'pop');
@@ -954,8 +966,8 @@
       html += '<p class="rline">' + G.T('{0} · {1} damage this run', won ? (won === 1 ? G.T('{0} trial won', won) : G.T('{0} trials won', won)) : G.T('No trial won'), all) + '</p>';
       if (rt && (!ft || ft[0] !== rt[0])) html += hurtMost(R.stats.taken, true); // (only when it is not this fight's)
       html += '<p class="rbuild">' + (relic ? '<span class="t-relic">' + esc(G.relics.title(relic.id)) + '</span>' : '')
-        + (R.crownSet() ? '<span style="--tagc:' + G.SETS[R.crownSet()].css + '">' + G.T('Crown · {0}', esc(G.SETS[R.crownSet()].crown)) + '</span>' : '')
-        + (R.duo() ? '<span class="t-duo">' + G.T('Duo · {0}', esc(R.duo().name)) + '</span>' : '')
+        + R.crownSets().map((s) => '<span style="--tagc:' + G.SETS[s].css + '">' + G.T('Crown · {0}', esc(G.SETS[s].crown)) + '</span>').join('')
+        + R.duos().map((d) => '<span class="t-duo">' + G.T('Duo · {0}', esc(d.name)) + '</span>').join('')
         + held.map((h) => '<span class="t-' + h.def.tag.toLowerCase() + '">' + esc(h.def.name) + (h.n > 1 ? ' ×' + h.n : '') + '</span>').join('') + '</p>';
     }
     return html;
@@ -1013,26 +1025,27 @@
   };
   // A set boon's card: its set and slot on the tag line; under the text, the set's rule, what it
   // would push out of its slot, and how near it brings the crown.
-  U.boonTag = (b) => (b.set ? (G.ja ? G.SETS[b.set].name : b.tag) + ' · ' + G.SLOT_NAMES[b.slot] : b.duo ? G.T('Duo · {0}', b.of.map((s) => G.SETS[s].name).join(' + ')) : G.T(b.tag)); // (the tag itself stays English: it is a class name)
+  U.boonTag = (b) => (b.set ? (G.ja ? G.SETS[b.set].name : b.tag) + ' · ' + G.SLOT_NAMES[b.slot] : b.duo ? G.T('Duo · {0}', b.of.map((s) => G.SETS[s].name).join(' + ')) : G.T(b.tag) + (G.boonWeapon(b) ? ' · ' + G.boonWeapon(b) : '')); // (v3.4e: and the weapon it is for) (the tag itself stays English: it is a class name)
   U.setNote = function (b) {
     if (!b.set || G.boon(b.id)) return '';
     const R = G.run, S = G.SETS[b.set], old = R.slots()[b.slot];
     const n = R.setCount(b.set) + (old && G.boonDef(old).set === b.set ? 0 : 1);
     return '<span class="setrule">' + esc(S.rule) + '</span>'
       + (old ? '<span class="setswap">' + G.T('Replaces {0}.', esc(G.boonDef(old).name)) + '</span>' : '')
-      + (old && R.crownSet() && R.crownSet() !== b.set && G.boonDef(old).set === R.crownSet() ? '<span class="setswap">' + G.T('Your crown {0} goes dark.', esc(G.SETS[R.crownSet()].crown)) + '</span>' : '')
-      + '<span class="setcrown">' + (n >= 3 ? (R.crownSet() === b.set ? G.T('Keeps the crown {0}.', esc(S.crown)) : G.T('Opens the crown {0}.', esc(S.crown)))
+      + (old && G.boonDef(old).set !== b.set && R.setCount(G.boonDef(old).set) === 3 ? '<span class="setswap">' + G.T('Your crown {0} goes dark.', esc(G.SETS[G.boonDef(old).set].crown)) + '</span>' : '')
+      + '<span class="setcrown">' + (n >= 3 ? (R.crownSets().includes(b.set) ? G.T('Keeps the crown {0}.', esc(S.crown)) : G.T('Opens the crown {0}.', esc(S.crown)))
         : G.T('{0} of 3 toward the crown {1}.', n, esc(S.crown))) + '</span>'
       + U.duoNote(b);
   };
   // (v2.6c) what a set boon does to the duo: wakes one, or puts the one you have to sleep
   U.duoNote = function (b) {
-    const R = G.run, old = R.slots()[b.slot], now = R.duo();
-    const after = R.duoOf((s) => R.setCount(s) + (s === b.set ? 1 : 0) - (old && G.boonDef(old).set === s ? 1 : 0));
-    if (after && after !== now) return '<span class="setcrown duonote">' + G.T('Wakes the duo {0}: {1}', esc(after.name), esc(after.desc)) + '</span>';
-    if (now && after !== now) return '<span class="setswap">' + G.T('Your duo {0} goes quiet.', esc(now.name)) + '</span>';
+    const R = G.run, old = R.slots()[b.slot], now = R.duos();
+    const after = R.duosOf((s) => R.setCount(s) + (s === b.set ? 1 : 0) - (old && G.boonDef(old).set === s ? 1 : 0));
+    const note = after.filter((d) => !now.includes(d)).map((d) => '<span class="setcrown duonote">' + G.T('Wakes the duo {0}: {1}', esc(d.name), esc(d.desc)) + '</span>').join('')
+      + now.filter((d) => !after.includes(d)).map((d) => '<span class="setswap">' + G.T('Your duo {0} goes quiet.', esc(d.name)) + '</span>').join('');
+    if (note) return note;
     // (v2.7a) no duo yet: how near this brings the nearest one that has this set in it
-    if (!now && !(old && G.boonDef(old).set === b.set)) {
+    if (!now.length && !(old && G.boonDef(old).set === b.set)) {
       const cnt = (s) => R.setCount(s) + (s === b.set ? 1 : 0) - (old && G.boonDef(old).set === s ? 1 : 0);
       const near = G.DUOS.filter((d) => d.of.includes(b.set) && cnt(b.set) <= 2)
         .map((d) => ({ d, other: d.of.find((s) => s !== b.set) })).sort((x, y) => cnt(y.other) - cnt(x.other))[0];
@@ -1153,8 +1166,8 @@
     $('endRoad').innerHTML = road.join('');
     const relic = G.relicDef(R.relic), held = R.held();
     $('endBuild').innerHTML = (relic ? '<span class="t-relic">' + esc(G.relics.title(relic.id)) + '</span>' : '')
-      + (R.crownSet() ? '<span style="--tagc:' + G.SETS[R.crownSet()].css + '">' + G.T('Crown · {0}', esc(G.SETS[R.crownSet()].crown)) + '</span>' : '')
-      + (R.duo() ? '<span class="t-duo">' + G.T('Duo · {0}', esc(R.duo().name)) + '</span>' : '')
+      + R.crownSets().map((s) => '<span style="--tagc:' + G.SETS[s].css + '">' + G.T('Crown · {0}', esc(G.SETS[s].crown)) + '</span>').join('')
+      + R.duos().map((d) => '<span class="t-duo">' + G.T('Duo · {0}', esc(d.name)) + '</span>').join('')
       + held.map((h) => '<span class="t-' + h.def.tag.toLowerCase() + '">' + esc(h.def.name) + (h.n > 1 ? ' ×' + h.n : '') + '</span>').join('');
     const un = [];
     if (res.solFirst) un.push(G.T('Dawn at the Vigil: the camp wakes up to morning.'));

@@ -3,7 +3,7 @@
 
 const G = window.G = {};
 
-G.VERSION = '3.3d';
+G.VERSION = '3.4h';
 G.bgK = 1; // how many pixels per unit the painted backdrops are kept at (set in game.js, resize)
 G.W = 1280;          // logical view size
 G.H = 720;
@@ -213,9 +213,19 @@ G.ascOf = (hero) => (G.ascMemo || (G.ascMemo = G.store.load('asc', {}) || {}))[h
 G.ASC_UNLOCKS = [null, 'costume', 'relic', 'slot', 'boon', 'aura'];
 G.ascBest = (hero) => G.ascOf(hero).best || 0;
 // (v3.0e) boons built on a weapon or special a hero's second form does not have are not offered with it
-G.BOON_NEED = { split: 'lance', pinlance: 'lance', twinstar: 'lance', aftershock: 'starfall', starborn: 'starfall', quiver: 'burst', harvest: 'burst', hanging: 'draw', secondsun: 'draw', fault: 'charge', unbroken: 'charge' };
-G.heroCan = (need) => { const h = G.hero(); return need === 'draw' ? !!h.draw : need === 'charge' ? !!h.heavy : h.special === need; };
-G.boonOpen = (b) => (!b.asc || G.ascBest(G.run.hero) >= b.asc) && (!G.BOON_NEED[b.id] || G.heroCan(G.BOON_NEED[b.id]));
+G.BOON_NEED = { split: 'lance', pinlance: 'lance', twinstar: 'lance', aftershock: 'starfall', starborn: 'starfall', quiver: 'burst', harvest: 'burst', hanging: 'draw', secondsun: 'draw', drift: 'moonlit', second: 'guard', patient: 'guard', fault: 'charge', unbroken: 'charge' };
+// (v3.4e) with the second weapon unlocked, what either weapon can do counts: the two are changed between in a fight
+G.formCan = (h, need) => (need === 'draw' ? !!h.draw : need === 'charge' ? !!h.heavy : h.special === need);
+G.bothForms = (id) => { const h = G.HEROES.find((z) => z.id === id); return G.FORMS[id] && G.formOpen(id) ? [h, Object.assign({}, h, G.FORMS[id], { form: true })] : [G.hero()]; };
+G.heroCan = (need) => G.bothForms(G.run.hero).some((h) => G.formCan(h, need));
+// the weapon a boon is for, named on its card once there are two to choose from ('' for any other boon)
+G.boonWeapon = (b) => {
+  const need = G.BOON_NEED[b.id], two = G.bothForms(G.run.hero);
+  if (!need || two.length < 2) return '';
+  const h = two.find((z) => G.formCan(z, need));
+  return !h ? '' : h.form ? h.formName : G.T(h.weapon);
+};
+G.boonOpen = (b) => (!b.sw || (!!G.FORMS[G.run.hero] && G.formOpen(G.run.hero))) && (!b.asc || G.ascBest(G.run.hero) >= b.asc) && (!G.BOON_NEED[b.id] || G.heroCan(G.BOON_NEED[b.id]));
 G.heroTitle = (h) => (G.ascBest(h.id) >= 5 ? G.T('The Unfallen') : h.title);
 // the difficulties this hero can choose (the Brazier steps through them)
 G.diffChoices = (hero) => { const out = [0, 1, 2], o = G.ascOf(hero).open; for (let n = 1; n <= o; n++) out.push(2 + n); return out; };

@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.3d.
+Version 3.4h.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -32,7 +32,8 @@ then open http://localhost:8321. There is no build step and no dependency.
 | Special (costs one Starlight segment) | L or V, or right click (at the cursor) | Y |
 | Mend one health (costs one segment) | hold E while standing | LB |
 | Dawnbreak (when its bar is full) | Q or I, or middle click | RT |
-| Crown (once three boons of one set are held, when its bar is full) | F or U | LT |
+| Crown (once three boons of one set are held, when its bar is full) | R or U | LT |
+| Change crown (with two open) | F | d-pad down |
 | Swap weapon (once a hero has a second) | G | d-pad up |
 | Flourish (a salute that leaves you open) | T | Back |
 | Use item 1 / item 2 (bought from the road merchant) | 1 / 2 | press the left / right stick |
@@ -44,12 +45,12 @@ then open http://localhost:8321. There is no build step and no dependency.
 | Use something in the camp | E or F, or Enter | LB |
 
 Keyboard keys can be changed in Settings, Controls: choose an action, press the key it should use. A key
-does one thing, so it is taken from whatever had it. Prompts in the game follow your bindings. The mouse
+does one thing, so it is taken from whatever had it. The exception is R: Crown and Retry can share a key. Prompts in the game follow your bindings. The mouse
 and gamepad are fixed.
 
 | | | |
 |---|---|---|
-| Retry (works the moment you fall) | R | |
+| Retry (from a second after you fall) | R | |
 
 ## The Vigil (new in v0.9a)
 
@@ -117,6 +118,312 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## Lune's yumi: the first of the second-weapon playstyles (v3.4a)
+
+Each second weapon is getting something to build up and spend, as the first weapons have. Lune's is below; Vesper's,
+Aster's and Eos's follow it. Boons for them are still to be planned.
+
+Lune's **Moon Yumi** replaces the Moon Crossbow (whoever had the crossbow has the yumi). Asked for: "a long range
+playstyle with big attacks", an arrow that grows with the charge, that passes through the boss and does more the
+longer it is inside, with a vortex; "distance and charge length are most vital". Code: "the yumi" in `js/player.js`
+(numbers: `KY_` in its constants), drawing and sounds in `js/kyudo.js`.
+
+- **Drawing.** Hold the attack: 1.4 s to the full, and it can be held there. The arrow grows all the way. She cannot
+  walk or jump while drawing. **Dashing keeps the draw** (it does not grow during the dash; let go mid-dash and it is
+  loosed at its end). Being hit loses it. In the air she falls as usual. A hold under 0.2 s is a quick shot for 9
+  that passes through nothing.
+- **The roll** (asked: "a repositioning roll"). With the string drawn, a dash on the ground is a roll: about 210 px
+  in 0.36 s (a dash is 150 in 0.16), quick at first, and she comes up kneeling with the draw kept. It is covered for
+  0.32 s; used over and over that is 46% of the time, against a dash's 48%. The bow stays level while she turns round it.
+  She then faces the way she was aiming, and the key held to roll does not turn her until it is pressed again. In the
+  air, or with nothing drawn, it is the ordinary dash. Rolling off a ledge ends the roll.
+- **Kneeling** (asked, with a photograph of kyudo archers). Standing, the bow is carried tipped, clear of the floor.
+  She kneels to draw, and its foot rests on the floor. What can hit her does not change, but the arrow leaves her
+  lower (35 px up, not 51).
+- **Boring through.** A drawn arrow hits once on its way in (12 to 38 by charge), then slows and hurts every 0.07 s
+  while any of it is inside (4 to 8 each, at most 3 to 14 times). At the full, about 8 ticks on the Assassin, 9 on
+  the Knight and 14 on the Leviathan.
+- **Distance** multiplies all of it: x0.65 within 140 px, x1 at 420, x1.3 from 800. Long Reach counts her as 30%
+  further off. A full draw does 70 to 138 to the Knight and 95 to 188 to the Leviathan, near to far.
+- **It is one blow.** Starlight (6 to 26), stagger, boons, relics and the recap answer the way in, once. The ticks go
+  through as `info.tick`. With `info.inside` a guard cannot turn them (a boss can guard the way in, and then nothing
+  follows). The Gloam mark strengthens only the way in.
+- **Moonlit Arrow** (the special, one Starlight): her next drawn arrow is bigger, does 25% more, goes slower inside
+  and can tick five more times. It earns no Starlight back. A quick shot does not use it, and it can be used mid-draw.
+- **Drifting Step**, a new Signature boon: she can walk slowly while drawing (she stands up to do it).
+
+**Weapon swap keeps what you built up.** Notches, Heat and the enchantment are kept for 8 seconds while the other
+weapon is out (`STASH` in player.js); a thrown lance and stuck arrows are lost, unless she has Crossed Stars or Moonthread (v3.4e).
+
+**Balance** (`tools/clear-page.js`, every boss at Standard trials I, III and V, 105 fights each). The bot was taught
+the bow: keep far back, full draws, dash rather than let go. The yumi won 50%, then 40% once she knelt, with 45 and 44 damage
+a second and about 6 hits taken. Its numbers were the same both times, so some of that gap may be chance. The moonbow
+won 55% with 48, and 5.7 hits. The yumi is weakest against what chases her down: no wins against Kairo, and one or
+none against the Wolf. With the roll it won 35% over 210 fights, hit 6.6 times a fight (covered for a dash's
+0.24 s it won 27% of 105 and was hit 7.7 times). Those are from before its damage went up: see "How strong the second weapons are" below.
+
+**Checked** (`tools/kyudo-check.js`): 43 rules of the draw, dash, roll, kneel, enchantment, swap and single blow; stills of
+all of it in and out of the corrupted skin; and that the skin leaves a Lune fight exactly as it was.
+
+## Vesper's Crosscut (v3.4b)
+
+The twin blades. Cut the foe from one side, then from the other within 4 s, and the two cuts close into an **X** that
+stays on it. The next cut starts a new half, so three X's (the most) take three changes of side. Dashing through
+does nothing by itself: the cut has to land. X's last 8 s after the last cut.
+
+**Crossing Stars** (24 a crescent) sets off every X if a crescent lands: 16 each, and 20 more with all three. The whole special
+does 48, 64, 80 or 116 with none to three. If both crescents miss or are guarded, the X's stay.
+
+## Aster's Combinations (v3.4c)
+
+The gauntlets. The last three punches that landed are lit as arrows over her head: forward, up or down. They go out
+7 s after the last. **Meteor Fist** depends on them:
+
+| Lit | Meteor Fist |
+|---|---|
+| fewer than three | the burst, 56; nothing lit is spent |
+| mostly forward | a lunge, 86 |
+| mostly up | a rising uppercut, 86 |
+| mostly down | a slam, 86 |
+| one of each | all three in a row: 40, 40, 80 |
+
+None of them protects her. Dashing or being hit ends them.
+
+## Eos's greatsword and Owed Blows (v3.4d)
+
+The **Dawn Greatsword** replaces the naginata (whoever had the naginata has it). Asked for: "giant sword with long,
+slow, attacks" and "some sort of creative system around it". The sheathed blade keeps Still Point. Code: "Eos's Owed
+Blows" in `js/player.js` (numbers: `OWE_`, `RECK_`, `GREAT_SLOW`), drawing and sounds in `js/forms.js`.
+
+- **Swings.** A chop (40), a level sweep (43) and a rising cut (93), with wind-ups of 0.28, 0.28 and 0.4 s. He walks
+  at 30% speed until the swing is over. He can dash out of a wind-up. **Once the blade moves he cannot dash or jump** until
+  just after the cut. There is no charge, and no thrust out of a dash. Each hit earns twice the usual Starlight, to match slower swings.
+- **Owed Blows.** A hit during a wind-up neither stops the swing nor costs health yet: it becomes a glowing crack in
+  the sword, two at most. A third is an ordinary hit, and what is owed stays owed. Each held hit protects him for
+  0.7 s. It still counts as a hit for the recap, no-hit feats and the Journal. Wardstone, Ward Charm and dashing come first.
+- **The time.** Everything is due 6 s after the first crack. Over his head are one shard per point of health owed
+  and a line that shortens. The time runs on after a weapon swap. It waits during scenes, Dawnbreak, Reckoning and
+  whenever the foe cannot be hurt. If the foe falls, nothing is owed.
+- **Paying** takes all of it at once, with no knockback. It can kill, and Second Dawn, Borrowed Time, Phoenix Feather
+  and Phoenix Ash answer it as they would a hit (`fell()`).
+- **Reckoning** (the special, one Starlight): a great chop for 55, and 55 more for each crack. **Damage a main part and he
+  owes nothing. Miss, or be guarded, and he pays at once.** Its 0.5 s wind-up can hold a hit too. If he dashes out of the
+  wind-up or is knocked out of it, the Starlight comes back and he still owes.
+- **Poses** run into each other (`greatEase`): the blade always goes over the top, never through the floor, and turns
+  over for the rising cut. He has his own idle move with it.
+- Second Light and Patient Blade need Still Point, so they do nothing with this sword. Since v3.4e they can still be
+  offered, on a card that names the sheathed blade. Dawn Scabbard still works, on every second finisher.
+
+### How strong the second weapons are (v3.4d)
+
+Asked for: second weapons "stronger in general", then "maybe 10%", to encourage switching between the two. The aim is
+**about 10% more damage a second than the first weapon**. Only damage was changed, most of it in each weapon's payoff.
+Bots, every boss at Standard trials I, III and V, 105 fights for each weapon:
+
+| Hero | First weapon | Second, before | Second, now | Damage against the first |
+|---|---|---|---|---|
+| Vesper | 62.2 a second, won 64% | 63.9, 69% | 66.6, 58% | +7% |
+| Aster | 57.7, 68% | 53.0, 61% | 61.2, 72% | +6% |
+| Lune | 49.0, 50% | 42.0, 39% | 53.4, 38% | +9% |
+| Eos | 55.5, 62% | 53.0, 53% | 61.0, 61% | +10% |
+
+- Two runs of 105 can differ by several points. Aster with nearly the same numbers (jab 10, cross 11, haymaker 27, and
+  Meteor Fist about 4% stronger) got +14%. Runs of 42 were far worse (48% and 67% wins for Eos), so use 100 or more.
+- **Lune** now does more damage but wins no more: she still loses to what chases her down (no wins against Kairo, 7%
+  against the Wolf and the Warden). That is about staying alive, not damage.
+- **Eos** held 289 blows, cleared 229 and paid for 50. About one Reckoning in five missed. The old naginata, over 105
+  fights, had 64 a second and won 66%.
+- The bots did not switch weapons here. For that, see v3.4e below.
+
+**Checked** (`tools/forms-check.js`, `part=vesper|aster|eos`): the rules above by real button presses, including
+swapping, guards, toppled foes, walls and owed damage that kills. Also stills in and out of the corrupted skins
+(`shot=`), the Wardrobe preview, and that a skin leaves each hero's test fight exactly as it was. **Not checked:** the
+sounds by ear, how it feels to play, and the Japanese by a reader of it.
+
+## Boons for switching weapons (v3.4e)
+
+Asked for: boons that encourage switching, which "should only unlock after unlocking secondary weapons". They are offered
+only to a hero whose second weapon is unlocked (`sw: true` in `G.BOONS`, checked by `G.boonOpen`), at most one to an
+offer. None of them gives any safety. Code: `swapHit`, `swapForm`, `swapStep` and `swapSpecial` in `js/player.js` (numbers: `SW_`,
+`FORGE_HEAT`, `THREAD_K`, `STEEL_N`).
+
+**A ready switch:** land a finisher, a special or a full draw of the yumi, and the next switch is ready. With a boon
+that uses it, the weapon glows. Switching uses it up. A late arrow or crescent counts for the weapon that loosed it.
+
+| Boon | Who | What it does |
+|---|---|---|
+| Opening Blow | all | after a ready switch, the next hit does 20 more |
+| Handover | all | a ready switch with a full build-up: a special within 4 s does 60% more, once every 8 s |
+| Duet | all | a finisher, special or full draw with each weapon within 6 s: 30 more |
+| Quick Change | all | once a swing lands, its rest can be cut short by switching. Not a draw, Meteor Fist, a committed greatsword, or a Reckoning that has not landed |
+| Trade Wind | all | a ready switch gives a quarter of a Starlight segment |
+| Long Memory | all | build-up is kept for 16 s, not 8. What Eos owes is still due in 6 |
+| Crossed Stars | Vesper | her lance and X's stay when she switches; flying to the lance sets off every X |
+| Forge Fists | Aster | Meteor Fist with three punches lit heats the maul by 3; one of each direction fills it |
+| Moonthread | Lune | stuck arrows stay when she switches; a full draw of the yumi bursts them all, for 50% more |
+| Paid in Steel | Eos | each crack a Reckoning clears becomes two notches |
+
+**A full build-up** is the lance with five cuts or three X's (Vesper), full Heat or three lit punches (Aster), twelve
+stuck arrows or an enchanted arrow (Lune), and a full sheath or two cracks (Eos).
+
+- **Boons for either weapon** are offered once the second is unlocked, on the road and by the merchant. A card for only
+  one of them names it (`G.boonWeapon`).
+- **Switching** keeps what is already in the air or going off, and a press made slightly early is remembered.
+  Moonthread's burst and the X's set off by the flight do not set off boons that answer a special.
+- The mask's boon at a rest did not check what was unlocked. It does now.
+
+### How strong switching is
+
+**These numbers are from v3.4e, at 30 for Opening Blow and 40 for Duet, before the Switch slot.** They are 20 and 30 now: see
+"How strong switching is now", under v3.4g.
+
+The aim: without these boons, switching about equals the second weapon alone; with them, good switching is 10 to 15%
+ahead of either weapon. Bots, every boss at Standard trials III and V, 224 fights for each cell (damage a second, wins).
+Every fight has the same number of boons: two at trial III and four at trial V. The switching boons replace ordinary ones.
+"Chosen" is Opening Blow, Duet, then the hero's own (the third only fits at trial V). "Random" is the hero's own
+and up to two others at random.
+
+| Hero | First weapon | Second | Switching, none of these boons | Chosen | Random | Chosen, against the better weapon |
+|---|---|---|---|---|---|---|
+| Vesper | 67.8, 58% | 67.7, 63% | 68.9, 60% | 77.2, 66% | 63.0, 54% | **+14%** |
+| Aster | 59.3, 58% | 65.8, 64% | 64.2, 61% | 64.0, 63% | 56.4, 62% | -3% |
+| Lune | 52.8, 45% | 59.9, 45% | 52.2, 44% | 53.5, 40% | 48.0, 38% | -11% |
+| Eos | 59.0, 59% | 61.8, 56% | 61.5, 60% | 64.3, 61% | 55.0, 53% | +4% |
+
+- **Without them, the aim is met** for Vesper, Aster and Eos (98 to 102% of the second weapon). Lune is at 87%.
+- **With them, only Vesper meets it.** Random ones do worse than switching with ordinary boons, for every hero.
+- One ordinary boon is worth about 7% (an estimate: taking two away at trial III and three at trial V cost 16 to 24%). At
+  40 and 60, Opening Blow or Duet alone was worth 18 to 25% to every hero, and the chosen boons put Vesper 25% ahead.
+  They went back to 30 and 40. As they help everyone alike, changing only their numbers cannot close the gap between heroes.
+- The heroes' own boons added almost nothing as first made (2% at most). Forge Fists went from 2 Heat to 3,
+  Moonthread to 50% more and Paid in Steel from one notch to two. What that adds to the chosen boons was not measured apart.
+- Handover went from 40% to 60%. With Trade Wind and the hero's own boon it had added 1 to 7%. The bot plays it poorly, so this needs
+  a playtest. Trade Wind is as it was, since Starlight also mends.
+- The bot plans its switches (`tools/clear-rates.js`: `swap`, `sw`, `pick`), but it is not a good player, least of all
+  at moving between Lune's two ranges. Runs of 224 can still differ by a few points. The order in `pick` matters: at
+  trial III only the first two fit.
+
+**Checked:** the rules above by real button presses (`forms-check.js`, `part=switch`), stills of the effects, and that the
+corrupted skins leave each hero's fight exactly as it was. **Not checked:** the sounds by ear, how it feels to
+play, and the Japanese by a reader of it.
+
+## The greatsword's weight (v3.4f)
+
+Asked: does it have "that wow factor that the katana has with its animations?" The katana is silence, speed and one cut.
+This is strain, impact and ruin: movement, darkness and broken stone rather than bright light. **It is only drawn:
+damage, reach, the timing of every hit and what protects him are as they were.** Code: `js/greatsword.js` (the floor, air, darkness and
+sounds), `greatBody`, `greatWin` and `greatDraw` in `js/player.js`, and `FM.greatsword` in `js/forms.js`.
+
+- **The swings.** His feet are planted, his body twists, and the blade drags him after it. The chop bites into the
+  floor and is wrenched out, the sweep drives air and dust ahead of it, and the rising cut tears up a furrow. The swing is
+  drawn a little ahead of its blow (`greatWin`), so that the freeze finds the blade in the foe.
+- **A held hit** freezes on the sword. Its force bursts out behind him and his feet skid (he is only drawn moved), and
+  then the crack tears through the metal.
+- **The sword.** One crack opens a glowing split. Two break it into four heavy pieces held by glowing threads, which strain
+  as the time runs down.
+- **Reckoning.** With no cracks, a heavy chop. With one, the sword opens as it falls and the floor splits under the
+  foe. With two, the arena darkens, the music drops and the pieces make one enormous broken blade. It lands, and 0.3 s later
+  the air and the floor tear open. Slabs and stones heave up, hang and crash down, and the pieces fly back into a whole sword.
+- **A miss** with cracks has no such end. The pieces snap back into him as he pays, and the sword is whole.
+- **What it must not hide.** The darkness and the tear are drawn behind the foe, its attacks and the hero. The great blade is
+  never drawn farther forward than he can reach, so as it lands it is shorter than when raised, but just as thick.
+- **The corrupted skin** has black roots and torn strands between the pieces, and the split bleeds violet.
+
+**Checked:** every move frame by frame (`tools/forms-check.js`, `shot=motion&move=`), with the main ones in the corrupted skin
+too. All 174 of the rule checks there were then passed (`forms-check.js` and `kyudo-check.js`). When the animations were added, a scripted 24-second
+fight that switches weapons came out exactly as before for each hero, with the skin and without. (Aster's and Lune's
+changed later, with the boon numbers above.)
+**Not checked:** how it feels in motion, and the sounds by ear.
+
+## The Switch slot (v3.4g)
+
+Asked for: "you can add switch as a new slot, opening up the possibility for two crowns, giving switches an element?
+after unlocking second weapon for that character". Set boons have a sixth slot, **Switch**, for a hero whose second
+weapon is unlocked. Each set has one boon for it. It works on a **ready switch** (v3.4e) and protects no one. Nothing
+happens to a toppled foe. What it passes takes 0.2 s to fly to the foe (`S.switched` in `js/sets.js`, `PASS_`).
+
+| Set | Boon | On a ready switch |
+|---|---|---|
+| Ember | Passing Flame | sets two embers |
+| Storm | Crosscurrent | a bolt for 24 |
+| Tide | Turning Tide | soaks twice |
+| Gloam | Second Shadow | the dark mark returns at once |
+
+- **The Switch offering.** On the road after trial I, three of the four stand on the plinths first. Take one, and the road's
+  own offering takes their place, to take one from as ever. The other offerings can hold them too, but still never more than
+  one boon for switching each. Only set boons use slots and every boon still costs a pick, so this is one extra pick
+  (a run has seven before its last fight). It cannot be redrawn or banished, and a daily trial has none. (`R.swDue`, `R.rollSwitch`)
+- **Duos.** The rule is as it was: a duo is on while two boons of each of its sets are slotted. With six slots,
+  2 + 2 + 2 wakes **three duos** with no crown, and 3 + 3 has one duo.
+- In the corrupted skins, what is passed is black, edged in violet.
+
+### How strong switching is now
+
+Tested as in v3.4e (every boss at Standard trials III and V, 224 fights a cell, damage a second and wins), with one
+difference: **the switching columns also have a Switch boon at random, over the same boons as the others**, as the Switch
+offering gives. A hero who keeps to one weapon gets that offering too, but cannot make use of it.
+
+| Hero | Better weapon alone | Switching, ordinary boons | Chosen, at 30 and 40 | **Chosen, at 20 and 30 (now)** | Now, against the better weapon |
+|---|---|---|---|---|---|
+| Vesper | 67.8 | 74.4, 67% | 87.8, 68% | **81.6, 67%** | **+20%** |
+| Aster | 65.8 | 70.4, 64% | 75.5, 65% | **68.5, 68%** | +4% |
+| Lune | 59.9 | 56.5, 45% | 58.0, 45% | **55.7, 42%** | -7% |
+| Eos | 61.8 | 72.3, 70% | 74.9, 65% | **69.9, 65%** | +13% |
+
+- **The aim (10 to 15% ahead) is met for Eos only.** Vesper is still over it. Aster is short of it, and Lune is behind
+  her yumi alone (5% ahead of her moonbow alone).
+- The extra Switch boon alone adds 8 to 18% to switching with ordinary boons.
+- **Opening Blow and Duet** went from 30 and 40 to 20 and 30, as Vesper was 30% ahead. They were not lowered again: with the same extra
+  boon, the chosen ones now do 10% more than ordinary ones for Vesper, but 1 to 3% **less** for Aster, Lune and
+  Eos (near enough to be chance). So the bots give those three no clear reason to take them.
+- What is left is the heroes' own difference, which shared numbers cannot close. Ways to: a limit on how often
+  Opening Blow and Duet can be used (Vesper switches most), or stronger boons of their own for Aster and Lune. Neither has been done or agreed.
+
+## Two crowns (v3.4h)
+
+With three boons in each of two sets, **both crowns are open**, and both work with either weapon. (A first idea gave each
+weapon one of them: "well the crowns are related to the boons, no?")
+
+- **R uses the chosen crown and F changes which that is** ("f switches r uses"). On a pad, LT and d-pad down. Changing spends
+  nothing and can be done at any moment of a fight. With one crown, R uses it and F does nothing.
+- **Each has its own charge**, filled by its own set. The chosen bar is marked and lit, and shows R when it is full.
+  The other stands back and shows F. A new crown starts empty, and one that is lost is emptied.
+- While Thunderstep is going, R is its next streak, whichever crown is chosen.
+- **R is also Retry and the road's skip.** They can share it because a crown is only used in a fight. Retry does nothing for the
+  first second after a fall, so a press meant for a crown cannot start a new run.
+- **Saved keys:** if the crown was first on F, it moves to R (or to another of its keys, if R is in use) and F changes
+  crowns. Otherwise no saved key moves, and changing crowns takes F or a spare key. An action whose keys are all taken now gets a
+  spare one. (Before, Retry could be left with none.)
+- **Saved runs** from before keep their crown's charge.
+- Code: `R.crownSets`, `R.crownSet` (the chosen one), `R.crowns` and `R.duos` in `js/run.js`; `S.turnCrown` and `S.tryCrown` in
+  `js/sets.js`; `share` in `js/input.js`.
+
+**How strong two crowns are.** Bots switching weapons, every boss at Standard trial VI, all four heroes, relic
+fully awakened, 672 fights for each build and 112 for each pair. Both builds have six set boons, one in the Switch slot, and a duo:
+`build=pair` is 3 + 3, and `build=one` is 3 + 2 + 1.
+
+| | One crown | Two crowns |
+|---|---|---|
+| **All** | 96.9 a second, won 68%, hit 4.8 times | **103.7 (+7%), 70%, 4.5** |
+| Ember + Storm | 89.9, 56% | 93.0, 62% |
+| Ember + Tide | 96.9, 74% | 93.0, 68% |
+| Ember + Gloam | 105.3, 65% | 121.8 (+16%), 72% |
+| Storm + Tide | 89.4, 72% | 100.6 (+13%), 76% |
+| Storm + Gloam | 101.4, 66% | 111.6 (+10%), 67% |
+| Tide + Gloam | 98.8, 73% | 102.2, 76% |
+
+Two crowns are a little stronger and no safer to speak of, so they charge as fast as one does. **The bot uses each as soon
+as it is full.** It never saves two to use together, so planned pairs (Undertow, then Nightfall) need a playtest.
+
+**Checked** (`tools/forms-check.js`, `part=crowns`): 45 rules, most by real button presses: the slot, each boon and hero,
+the offering on the road, both crowns and their charges, three duos, the keys and rebinding, and saved runs, old and new.
+Five more (`part=oldkeys`) load the game afresh with keys saved by older versions. All 224 rule checks pass. The
+scripted fights came out as before when these were added, with the skins and without. (They changed later, with
+Opening Blow and Duet, and are still the same with the skins and without.) Also stills
+of the four effects in and out of the corrupted skin, the two bars, the Switch offering and the Controls screen (its rows
+are closer together, so that one more fits). **Not checked:** a real gamepad, the sounds by ear, how it feels to play, and
+the Japanese by a reader of it.
 
 ## The Wardrobe and the corrupted skins (v3.3b)
 
@@ -314,7 +621,7 @@ thing in the fight, and those two are in its bag twice.
 **Aspects explained.** The first portal that shows an aspect says "An aspect: another colour, and some
 different moves", once. Help has a line about aspects. A portal is tinted with its aspect's colour.
 
-**Keys.** Crown is F (U also works). Swap weapon is G. Flourish is T. The moves list (Tab), the Flourish and
+**Keys.** Crown is F (U also works; since v3.4h Crown is R, and F changes crowns). Swap weapon is G. Flourish is T. The moves list (Tab), the Flourish and
 "skip the road, try again" (R) can now be rebound in Settings, Controls, with the rest. On a gamepad, D-pad up
 swaps weapon and D-pad down skips the road (outside menus). How to play lists all of them.
 
@@ -587,7 +894,7 @@ burns in the fight and says so on its name card. Weapon changes are not drawn ye
 what differ. `js/aspects.js`.
 
 **Weapon swap.** G changes to your hero's other weapon where you stand, in a fight or on the road. You keep your
-health, Starlight and Dawnbreak; notches, heat and stuck arrows are let go. It only works for a hero whose
+health, Starlight and Dawnbreak; a thrown lance and stuck arrows are lost, unless she has Crossed Stars or Moonthread (v3.4e). Since v3.4, what each weapon builds up is kept for 8 seconds, and what Eos owes is still due. It only works for a hero whose
 second weapon is unlocked (Sol beaten with them). Flourish is on T only now.
 
 **More to spend Sunshards on.** Three new rows at the Shrine: Pilgrim's Purse (start a run with 20, 40, 60
@@ -599,7 +906,7 @@ eight rows, so Prospector had never been showing; it does now.
 - The opening road names the first boss before you choose the boon.
 - A boon's card shows what its number becomes ("Weapon damage: +25% → +50%") for the boons that are one number.
 - Hold R on the road, once the offering is taken, to skip ahead to the fork or the portals.
-- The Crown is on F (it was U). Mend is on E only.
+- The Crown is on F (it was U; since v3.4h it is R, and F changes crowns). Mend is on E only.
 - Each boss already had a walk-in; its name card now carries the aspect and "Roused".
 - A portal burns in its aspect's colour.
 - Fixed: Kairo had been fighting in the Warden's arena since v2.9p (a code note had swallowed his theme). He is back in
@@ -1007,7 +1314,7 @@ Not played by a person yet, and the numbers (16, 44, 0.18 s, 7 s) are first gues
 Asked: "run a full boss balance check across merciless on each boss", then that Lune's right click could be
 "detonating arrows that are stuck on a boss" ("feels weak"), and "boss tuning probably needs it".
 
-**Lune: the Moon Burst replaces the Moon Volley** (the bow only; the crossbow keeps Triple Bolt).
+**Lune: the Moon Burst replaces the Moon Volley** (the bow only).
 - Every arrow that hits stays in the foe where it struck: up to 12 at once, each for 6 seconds. They ride the
   foe as it moves and turns, and the point of light at the nock beats faster in an arrow's last second and a half.
 - Right click sets them all off, one after another in the order they went in: 6 each, 12 for a piercing arrow.
@@ -1171,6 +1478,9 @@ Playtest checklist:
 - Health bought from the merchant should be gone at the start of the next run.
 
 ## Weapon forms: a second weapon for each hero (v3.0e)
+
+(v3.4: all four play differently now, as described near the top. Lune's crossbow and Eos's naginata are gone. This
+section is how they were in v3.0e.)
 
 Part 4 of the plan. Asked for "a new weapon each". Beating Sol with a hero unlocks their second weapon. Take it from
 the **weapon rack** in the yard, next to the sparring post. The rack glows once a weapon is waiting; use it again to

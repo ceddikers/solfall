@@ -214,7 +214,7 @@
   // a blow landed (sets.js S.hit: 'light', 'finisher', or 'special' once a cast)
   RL.hit = function (kind) {
     if (!fighting()) return;
-    if (kind === 'finisher' && G.relic('scabbard') && !G.hero().draw && ++st.scabN % 2 === 0) RL.drew(); // (v3.0e: with the naginata, every second finisher)
+    if (kind === 'finisher' && G.relic('scabbard') && !G.hero().draw && ++st.scabN % 2 === 0) RL.drew(); // (with Eos's second weapon, every second finisher)
     // (v3.0d) the heroes' own relics: a free lance (North Star), a Starfall (Meteor Heart)
     if (kind === 'finisher' && (G.relic('northstar') || G.relic('meteor'))) {
       st.finN++;

@@ -40,6 +40,22 @@
 //          properly (Vesper cuts her planted lance to five before she flies, Aster saves Starfall for a
 //          hot maul, Eos meets the boss's own swings with Still Point: guard = how long before the blow
 //          the guard goes up, and how far that wanders; a late guard is the perfect one)
+// (v3.4a) forms: [false, true] to start() plays every fight with the first weapon and with the second; the rows of
+// bySkill() then name the weapon. With the yumi it keeps well back, draws to the full, dashes out of trouble with
+// the string drawn, lets go early when it has to jump, and enchants an arrow when it has Starlight to spare.
+// (v3.4b, c) With the twin blades it changes sides to close an X (dashing through, or walking round) and keeps Crossing
+// Stars for two or more. With the gauntlets it mixes in punches upward when the foe is tall enough, hops to punch down
+// now and then, and keeps Meteor Fist for three lit punches.
+// (v3.4e) swap: [false, true] plays every fight on one weapon and changing between them (rows then end in ~): it changes
+// once it has landed a finisher, special or full draw, with nothing about to land, and (v3.4f) when it is worth it: once
+// what the weapon builds up is spent, or to go back for what the other has built up before it fades, or sooner with
+// boons that pay for a change. It never drops a planted lance or stuck arrows, and with Handover it carries one full
+// build-up into the other's special. sw: n gives n boons for changing weapon (the hero's own first) in place of as many
+// of the others, never more boons than the other fights have (so none at trial 1); without it there are none.
+// (v3.4g) plus: true adds a Switch boon at random to every fight, over what the others have, as the Switch offering does.
+// (v3.4h) build: 'pair' gives every fight two crowns (three boons each of a duo's two sets, one of the six in the Switch
+// slot), and build: 'one' the same six slots with one crown and a duo (three, two, and a Switch boon of a third set), to
+// compare. With two crowns it uses the one that is ready, changing to it first.
 // These are a model, not a measurement of people: read the levels against each other.
 (function () {
   'use strict';
@@ -148,6 +164,25 @@
     }
     guarding = !!(SK && SK.guard && H.special === 'guard' && P.ember >= C.SEG && !(P.inv > 0));
     const ds = dangers(B);
+    if (st.swap) {
+      st.swT = (st.swT || 0) + D;
+      const CS = CLEAR.sw = CLEAR.sw || { t: 0, n: 0 };
+      CS.t += D;
+      const near = ds.some((d) => Math.abs(P.x - d[0]) < d[1] + 120 && d[2] < 0.5);
+      const id = H.id, two = !!H.form, bn = (k) => G.boon(k), stuck = id === 'lune' && !two ? P.stuckN() : 0;
+      const spend = P.ember >= C.SEG && ((P.cross && P.cross.n >= 3 && two) || (P.punch && P.punch.list.length >= 3) || (P.heat >= C.HEAT_MAX) || P.moon || P.reck || (stuck >= 8 && !bn('swthread')));
+      // what a change would throw away, whether what this weapon builds up is spent, and what the other has waiting
+      const lost = (id === 'vesper' && !two && P.pin && !bn('swcross')) || (stuck > 2 && !bn('swthread')) || (two && P.debt && bn('swsteel'));
+      const spent = id === 'vesper' ? (two ? !P.cross || !P.cross.n : true) : id === 'aster' ? (two ? !P.punch || !P.punch.list.length : P.heat <= 1)
+        : id === 'lune' ? (two ? !P.moon : stuck <= 2 || stuck >= 8) : two ? !P.debt : !P.sheath;
+      const full = id === 'vesper' ? (two ? !!P.cross && P.cross.n >= C.CROSS_MAX : !!P.pin && P.pin.n >= C.PIN_MAX) : id === 'aster' ? (two ? !!P.punch && P.punch.list.length >= 3 : P.heat >= C.HEAT_MAX)
+        : id === 'lune' ? (two ? !!P.moon : stuck >= C.STUCK_MAX) : two ? !!P.debt && P.debt.list.length >= C.OWE_MAX : P.sheath >= C.SHEATH_COMBOS;
+      const v = P.stash && P.stash.t > 0 ? P.stash.v : null, waits = !!v && ((v.cross && v.cross.n > 0) || (v.punch && v.punch.list && v.punch.list.length > 0) || v.heat > 1 || v.sheath > 0 || v.moon);
+      const back = waits && P.stash.t < 2.2, pays = bn('swopen') || bn('swtrade') || (bn('swduet') && P.sw.duet && P.sw.duet.form === two);
+      const hand = bn('swhand') && P.sw.cd <= 0 && full && P.ember >= C.SEG && (waits || id === 'lune' || id === 'vesper');
+      I.pressed.swap = !!(P.ready && st.swT > (id === 'lune' ? 4 : 2.5) && !near && !lost && (hand || (!spend && !(H.draw && P.sheath >= 3 && !back) && (spent || back || pays))));
+      if (st.swForm !== !!H.form) { if (st.swForm != null) { CS.n++; st.swT = 0; lift('attack'); } st.swForm = !!H.form; }
+    }
     let lo = WL, hi = WR;
     if (G.bounds) { lo = G.bounds.l + 8; hi = G.bounds.r - 8; }
     let jump = false, stayDown = false, high = false;
@@ -284,8 +319,9 @@
       if (sx != null) { const d = sx - P.x; hold(d < -12, d > 12); return; }
     }
     // ---- what to go for
-    const tg = B.active && !B.invuln ? pickTarget(B) : (B.toppled ? pickTarget(B) : null);
-    const bow = H.weapon === 'bow';
+    const bow = H.weapon === 'bow', yu = H.weapon === 'yumi';
+    let tg = B.active && !B.invuln ? pickTarget(B) : (B.toppled ? pickTarget(B) : null);
+    if (yu && B.active && !B.invuln) tg = B.targets().find((t) => t.kind === 'core') || tg; // (from out there she shoots the Warden's eye, not a hand)
     const reach = bow ? 150 : H.heavy ? 92 : 74;
     let edge = 1e9, vgap = 1e9, half = 0;
     if (tg) {
@@ -301,15 +337,35 @@
     const segs = Math.floor(P.ember / C.SEG);
     const low = P.hp <= Math.max(2, P.maxHp - 3) && P.hp < P.maxHp;
     const bossNear = tg ? edge < 170 && vgap < 120 : false;
-    const healing = low && segs >= 1 && !danger && soonest > P.healTime + 0.25 && !bossNear && !charging && P.onGround && !G.bane('hollow');
+    const owes = H.weapon === 'greatsword' && P.debt; // (v3.4d: what is owed is cleared before anything is mended)
+    if (H.weapon === 'greatsword') { // (what became of the blows held: CLEAR.owe)
+      const O = CLEAR.owe = CLEAR.owe || { held: 0, clear: 0, paid: 0, down: 0, reck: 0, miss: 0 }, n = P.debt ? P.debt.list.length : 0;
+      if (n > (st.on || 0)) O.held += n - (st.on || 0);
+      if (!n && st.on) { const k = P.hp < st.ohp ? 'paid' : B.toppled || B.dead || !G.canHurt() ? 'down' : 'clear'; O[k] += st.on; }
+      if (P.reck && P.reck !== st.ork) { st.ork = P.reck; O.reck++; st.orl = false; }
+      if (st.ork && !st.orl) { if (st.ork.landed) st.orl = true; else if (!P.reck) { st.orl = true; O.miss++; } }
+      st.on = n; st.ohp = P.hp;
+    }
+    const healing = low && segs >= (owes ? 2 : 1) && !danger && soonest > P.healTime + 0.25 && !bossNear && !charging && P.onGround && !G.bane('hollow');
 
     // ---- movement
     let goal = null;
     if (danger) goal = nearestSafe(ds, lo, hi);
     else if (healing) goal = null;
-    else if (tg && !charging) {
+    else if (yu && tg && !charging) {
+      // the yumi: well back, on the side with more room; once she is there she stands and draws
+      if (!P.kyu && edge < 380) {
+        const side = edge > 60 ? (P.x >= tg.cx ? 1 : -1) : (hi - tg.cx > tg.cx - lo ? 1 : -1), want = G.clamp(tg.cx + side * (half + 600), lo, hi);
+        if (Math.abs(want - P.x) > 40 && pathClear(P.x, want, ds)) goal = want;
+      }
+    } else if (tg && !charging) {
       // stand at a little under reach from its edge, on the side we are on; switch sides if cornered
       let side = P.x >= tg.cx ? 1 : -1;
+      const X = H.weapon === 'twin' ? P.cross : null;
+      if (X && X.open > 0.3 && X.side === side && X.n < 3) {
+        const far = tg.cx - side * (half + 50);
+        if (far > lo && far < hi && !unsafe(far, ds)) { side = -side; if (edge < 70 && half < 70 && P.dashCd <= 0 && P.onGround) st.dashDir = side; }
+      }
       const dist = half + reach * (bow ? 0.75 : 0.55);
       let want = tg.cx + side * dist;
       if (want < lo || want > hi) { side = -side; want = tg.cx + side * dist; }
@@ -335,13 +391,21 @@
     if (goal != null && !st.over && danger) {
       const soon = ds.filter((d) => Math.abs(P.x - d[0]) < d[1]).reduce((m, d) => Math.min(m, d[2]), 9);
       const need = Math.abs(goal - P.x) / 300;
-      if (soon < need + 0.06 && soon < 0.3) st.dashDir = G.sign(goal - P.x) || 1;
+      if ((soon < need + 0.06 || P.kyu) && soon < 0.3) st.dashDir = G.sign(goal - P.x) || 1;
     }
+    // (with the string drawn, what she would jump she dashes through)
+    if (P.kyu && jump && P.dashCd <= 0 && (P.onGround || P.airDashes > 0)) { st.dashDir = st.dashDir || (tg && Math.abs(tg.cx - P.x) < 260 ? (hi - P.x > P.x - lo ? 1 : -1) : G.sign(P.x - (lo + hi) / 2) * -1 || 1); jump = false; high = false; }
     if (st.noDash) st.dashDir = 0;
     if (st.dashDir) { hold(st.dashDir < 0, st.dashDir > 0); press('dash'); st.dashDir = 0; } else lift('dash');
 
+    // Aster's gauntlets: a hop over it now and then, for a punch down
+    if (H.weapon === 'gauntlet' && P.fistKind && tg && !danger && !healing && !charging && !stayDown && !perch) {
+      const L = P.punch ? P.punch.list : [];
+      st.hopCd = (st.hopCd || 0) - D;
+      if (P.onGround && edge < 40 && tg.cy - (tg.hh || 0) > FLOOR - 190 && L.length >= 2 && !L.slice(-2).includes('down') && st.hopCd <= 0 && soonest > 0.8) { jump = true; high = true; st.hopCd = 2.5; }
+    }
     // a target overhead and close: jump up to it
-    if (tg && !danger && !healing && P.onGround && edge < reach && tg.cy < P.y - 120 && vgap > 30) jump = true;
+    if (tg && !yu && !danger && !healing && P.onGround && edge < reach && tg.cy < P.y - 120 && vgap > 30) jump = true;
     // (v2.6f) play to the set, as a person building one would: a jump boon pays on a jump beside the foe
     // (the landing for Cinderfall and Splashdown, a jump in the air over it for Skybreak, a blow from the
     // air while the dark mark is up for Nightglide)
@@ -353,6 +417,7 @@
     }
 
     if (stayDown) jump = false;
+    const letGo = P.kyu && (jump || (danger && soonest < 0.25 && P.dashCd > 0.05 && P.dashT <= 0)); // (a dash keeps the draw; only with none to hand does she let go and run)
     // (a fresh press every time: one held over from the last jump would not count)
     if (jump && P.onGround) { I.pressed.jump = true; I.down.jump = true; st.second = false; }
     else if (high && !P.onGround && P.vy > -260 && P.vy < 60 && P.airJumps > 0 && !st.second) { lift('jump'); st.second = true; }
@@ -385,11 +450,29 @@
     if (wait || idle) inReach = false;
     // the Champion's guard (all four dark, standing still): a blow on his front is turned, so wait it out
     if (B.guardOn && (P.x - b.x) * b.face > -6) inReach = false;
-    if (H.draw && st.draws && !cutting && !wait && !idle && eosDraw(st, tg, edge, vgap, inReach, danger || charging, soonest, aimAt)) {
+    if (yu) {
+      // (what became of its shots: CLEAR.yumi)
+      const Y = CLEAR.yumi = CLEAR.yumi || { t: 0, draw: 0, idle: 0, n: 0, hit: 0, full: 0, k: 0, ticks: 0, mult: 0, cut: 0 };
+      Y.t += D; if (P.kyu) Y.draw += D; else if (danger || charging) Y.idle += D;
+      for (const s of G.shots) if (s.yumi && !s._y) { s._y = true; Y.n++; Y.k += s.k; if (s.full) Y.full++; (st.ys = st.ys || []).push(s); }
+      if (st.ys) st.ys = st.ys.filter((s) => { if (G.shots.includes(s)) return true; if (s.struck) { Y.hit++; Y.ticks += s.n; Y.mult += s.mult; } return false; });
+      if (st.kyWas && !P.kyu && I.down.attack) Y.cut++; // (lost without being let go: hit, or a scene)
+      st.kyWas = !!P.kyu;
+      const gap = tg ? Math.abs(tg.cx - P.x) : 0;
+      if (tg) { const l = gap / 1600; aimAt(tg.cx + (tg.ref && tg.ref.vx || 0) * l * 0.5, tg.cy); I.aim.attack = true; }
+      if (P.kyu) { if (letGo || !tg || P.kyu.t > C.KY_FULL * 1.02 + (st.kyWait || 0)) { lift('attack'); st.kyWait = Math.random() * 0.15; } }
+      else if (tg && !wait && !idle && !danger && !charging && !jump && goal == null && P.atkCd <= 0 && P.dashT <= 0 && !(B.guardOn && (P.x - b.x) * b.face > -6)) press('attack');
+      else lift('attack');
+    } else if (H.draw && st.draws && !cutting && !wait && !idle && eosDraw(st, tg, edge, vgap, inReach, danger || charging, soonest, aimAt)) {
       // (Eos's string and draw: eosDraw below)
     } else if (cutting || inReach) {
       if (cutting) aimAt(cutting.x, cutting.y); else aimAt(tg.cx, G.clamp(P.y - 36, tg.cy - (tg.hh || tg.r || 0) * 0.7, tg.cy + (tg.hh || tg.r || 0) * 0.7));
       I.aim.attack = true;
+      if (H.weapon === 'gauntlet' && P.fistKind && tg && !cutting) {
+        const L = P.punch ? P.punch.list : [], top = tg.cy - (tg.hh || tg.r || 0);
+        if (!P.onGround && P.y < top + 30 && Math.abs(P.x - tg.cx) < half + 20) aimAt(P.x, P.y + 200);
+        else if (top < P.y - 80 && !L.slice(-2).includes('up') && Math.abs(P.x - tg.cx) < half + 34) aimAt(P.x, P.y - 300);
+      }
       if (H.draw) { // Eos: a string of taps
         if (st.tap) lift('attack'); else press('attack');
         st.tap = !st.tap;
@@ -399,15 +482,21 @@
     // ---- special, Dawnbreak, crown
     // (v2.6f) with Gloam, the special waits for the dark mark (it deals double), and goes at once when it is up
     const gl = G.run.setCount && G.run.setCount('gloam') > 0, markUp = gl && !!sst.mark;
-    if (tg && !danger && segs >= (markUp ? 1 : P.hp < P.maxHp || gl ? 2 : 1) && H.special !== 'guard') {
+    if (tg && !danger && segs >= (markUp || owes || (st.swap && P.sw.hand > 0) ? 1 : P.hp < P.maxHp || gl ? 2 : 1) && H.special !== 'guard') {
       // (v3.1f) Lune's Moon Burst: at any range, once eight arrows stand in the foe (or some are about to fall out)
-      let ok = H.special === 'burst' ? P.stuckN() >= 8 || (P.stuckN() >= 3 && G.stuck.some((a) => a.life - a.t < 0.5))
+      let ok = H.special === 'moonlit' ? !P.moon : H.special === 'burst' ? P.stuckN() >= 8 || (P.stuckN() >= 3 && G.stuck.some((a) => a.life - a.t < 0.5))
         : H.special === 'lance' ? vgap < 200 : H.special === 'starfall' ? edge < 60 && vgap < 60 : edge < 140 && vgap < 120;
       // (v3.1k) the loop played properly: a planted lance is left in until it is charged; Starfall waits for a hot maul
       const proper = SK && SK.kit >= 2;
       if (proper && H.special === 'lance' && P.pin) ok = false;
       if (proper && H.special === 'starfall' && (P.heat || 0) < 5 && segs < P.segs) ok = false;
-      if (idle) ok = false;
+      if (H.weapon === 'twin' && G.forms) ok = ok && !!P.cross && (P.cross.n >= 3 || (P.cross.n >= 1 && segs >= P.segs)); // (G.forms: only where there are X's and lit punches)
+      if (H.weapon === 'gauntlet' && P.fistKind) ok = ok && (P.fistKind() !== 'plain' || segs >= P.segs);
+      if (H.weapon === 'greatsword') ok = edge < 80 && vgap < 60 && P.onGround && (!!P.debt || segs >= P.segs); // (v3.4d: to clear what is owed, or with Starlight to spare)
+      if (idle && !owes) ok = false;
+      // (v3.4f: with Crossed Stars, the lance is flown to for the X's; Handover is not let go to waste)
+      if (st.swap && G.boon('swcross') && P.pin && H.special === 'lance') ok = (P.cross && P.cross.n >= 2) || P.pin.n >= C.PIN_MAX || P.pin.t < 1;
+      if (st.swap && P.sw.hand > 0 && P.sw.hand < 1.2 && H.special !== 'lance') ok = ok || (edge < 80 && vgap < 60);
       if (ok && (st.flareCd || 0) <= 0) { aimAt(tg.cx, tg.cy); I.aim.flare = true; I.pressed.flare = true; st.flareCd = 0.8; }
     }
     // Vesper's flight, played properly: once the lance has its five cuts, or is about to fade (it costs nothing)
@@ -415,6 +504,12 @@
     st.flareCd = (st.flareCd || 0) - D;
     I.pressed.ult = !!(tg && P.ult >= 100 && !B.toppled);
     I.pressed.crown = !!(tg && edge < 300);
+    { // (v3.4h) of two crowns, the one that is ready
+      const R = G.run, list = R.crownSets ? R.crownSets() : [], on = list.length > 1 && R.crownSet(), stepping = G.sets.state().step;
+      I.pressed.crownSwap = !!(on && !stepping && !(R.crowns[on] >= 1) && list.some((s) => s !== on && R.crowns[s] >= 1));
+      if (I.pressed.crownSwap) I.pressed.crown = false;
+      if (I.pressed.crown && on && R.crowns[on] >= 1 && !stepping && P.stun <= 0) CLEAR.crowns = (CLEAR.crowns || 0) + 1;
+    }
   }
 
   // Eos (v2.9c): whole strings up close until the sheath is full; then one press is the full draw, let go
@@ -457,14 +552,23 @@
   function fight(job) {
     const R = G.run;
     G.settings.hero = job.hero; G.settings.difficulty = job.diff;
+    G.settings.form = { [job.hero]: !!job.form };
     G.debug.boss = job.boss; G.debug.forceAttack = ''; G.debug.god = !!job.god;
     for (const k in I.down) I.down[k] = false;
     R.reset();
-    if (job.build === 'duo') {
+    if (job.build === 'pair' || job.build === 'one') {
+      const rel = R.rollRelics();
+      R.relic = rel.length ? G.pick(rel).id : null; R.awake = job.awake == null ? 3 : job.awake;
+      const d = G.DUOS[job.duo % G.DUOS.length], main = d.of[job.flip ? 1 : 0], side = d.of[job.flip ? 0 : 1], third = G.pick(G.SET_IDS.filter((s) => !d.of.includes(s)));
+      const slots = G.shuffle(G.SLOTS.filter((s) => s !== 'switch')), give = (set, slot) => R.grant(G.BOONS.find((b) => b.set === set && b.slot === slot));
+      for (let i = 0; i < 5; i++) give(i < 3 ? main : side, slots[i]);
+      give(job.build === 'pair' ? side : third, 'switch');
+      R.beaten = G.shuffle(G.BOSS_IDS.filter((id) => id !== job.boss)).slice(0, job.trial - 1);
+    } else if (job.build === 'duo') {
       const rel = R.rollRelics();
       R.relic = rel.length ? G.pick(rel).id : null; R.awake = job.awake == null ? 3 : job.awake;
       const d = G.DUOS[job.duo % G.DUOS.length], main = d.of[job.flip ? 1 : 0], side = d.of[job.flip ? 0 : 1];
-      const slots = G.shuffle(G.SLOTS.slice());
+      const slots = G.shuffle(G.SLOTS.filter((s) => s !== 'switch'));
       for (let i = 0; i < 5; i++) { const set = i < 3 ? main : side; R.grant(G.BOONS.find((b) => b.set === set && b.slot === slots[i])); }
       R.beaten = job.boss === 'champion' ? G.BOSS_IDS.slice() : G.shuffle(G.BOSS_IDS.filter((id) => id !== job.boss)).slice(0, job.trial - 1);
     } else if (job.boons) {
@@ -475,13 +579,25 @@
       // (the Champion is met on the road after a trial is won: one more boss beaten than his trial number's road)
       for (let t = 1; t < job.trial + (job.boss === 'champion' ? 1 : 0); t++) {
         R.beaten.push(others[(t - 1) % others.length]);
+        R.banned = G.BOONS.filter((b) => b.sw).map((b) => b.id);
         const offer = R.rollOffer();
         if (offer && offer.length) R.take(Math.floor(Math.random() * offer.length));
         R.lastOmens = [];
       }
     }
+    if (job.boons && !job.build) { // (v3.4e: how many boons for changing weapon)
+      const pool = G.shuffle(G.BOONS.filter((b) => b.sw && !b.heroes)), own = G.BOONS.filter((b) => b.sw && b.heroes && b.heroes.includes(job.hero));
+      // (pick: these boons, in this order, 'own' being the hero's; a name that is no boon only takes one away: the control)
+      const want = job.pick ? job.pick.map((k) => (k === 'own' ? own[0] : G.BOONS.find((b) => b.id === k) || null)) : own.concat(pool).slice(0, job.sw || 0);
+      for (const b of want.slice(0, R.order.length)) {
+        const old = R.order.find((id) => !G.boonDef(id).sw);
+        if (old) { R.order.splice(R.order.indexOf(old), 1); R.boons[old] = Math.max(0, (R.boons[old] || 1) - 1); if (!R.boons[old]) delete R.boons[old]; }
+        if (b) R.grant(b);
+      }
+    }
+    if (job.plus) R.grant(G.pick(G.BOONS.filter((b) => b.slot === 'switch'))); // (v3.4g: the Switch offering's, which takes the place of none)
     if (job.relic !== undefined) R.relic = job.relic || null; // (v2.9f: a relic chosen for the test, or none)
-    if (job.awake != null && job.build !== 'duo') R.awake = job.awake; // (the relic's stage, if asked for)
+    if (job.awake != null && !job.build) R.awake = job.awake; // (the relic's stage, if asked for)
     R.trial = job.trial; R.current = job.boss;
     // (v2.6f) the Champion as he is met: his duel is fought clean (no omens), and his doorway opens only on
     // the roads after trials II to V, so his health and pace are never past trial V's. champMax: true
@@ -489,7 +605,7 @@
     if (job.boss === 'champion' && !job.champMax) { R.champFight = true; R.trial = Math.min(job.trial, 5); }
     G.startFight();
     SK = job.skill ? SKILLS[job.skill] : null;
-    const B = G.boss, st = { draws: job.draws };
+    const B = G.boss, st = { draws: job.draws, swap: !!job.swap };
     let t = 0, hits = 0, cause = {};
     P.tryHit = function (dmg, srcX, src) {
       const before = P.hp, r = realHit.call(P, dmg, srcX, src);
@@ -521,7 +637,7 @@
     P.tryHit = realHit; SK = null; guarding = false;
     const killer = lost ? Object.keys(cause).sort((a, b2) => cause[b2] - cause[a])[0] : '';
     return {
-      boss: job.boss, hero: job.hero, trial: job.trial, skill: job.skill || '', dmg: Math.round(P.stats.dmg), guards: st.guards || 0, flights: st.flights || 0, won, timeout: !won && !lost,
+      boss: job.boss, hero: job.hero, trial: job.trial, form: !!job.form, swap: !!job.swap, skill: job.skill || '', dmg: Math.round(P.stats.dmg), guards: st.guards || 0, flights: st.flights || 0, won, timeout: !won && !lost,
       time: +G.time.toFixed(1), phase: maxPhase, bossLeft: B.maxHp ? +(B.hp / B.maxHp).toFixed(2) : 0,
       hpLeft: P.hp, maxHp: P.maxHp, hits, killer, cause, omens: (R.omens || []).slice(), boons: R.order.slice(), relic: R.relic,
       duo: R.duo && R.duo() ? R.duo().id : null, crown: R.crownSet ? R.crownSet() : null, awake: R.awake || 0,
@@ -553,7 +669,8 @@
       o = o || {};
       if (running) return 'already running';
       const keys = Object.keys(localStorage).filter((k) => k.startsWith('solfall.'));
-      saved = { ls: {}, freeze: G.debug.freeze, boss: G.debug.boss, hero: G.settings.hero, diff: G.settings.difficulty };
+      saved = { ls: {}, freeze: G.debug.freeze, boss: G.debug.boss, hero: G.settings.hero, diff: G.settings.difficulty, form: G.settings.form, formOpen: G.formOpen };
+      if (o.forms) G.formOpen = () => true;
       for (const k of keys) saved.ls[k] = localStorage.getItem(k);
       G.debug.freeze = true;
       const bosses = o.bosses || G.BOSS_IDS.slice(), heroes = o.heroes || G.HEROES.map((h) => h.id);
@@ -561,8 +678,8 @@
       const runs = o.runs || 10;
       queue = []; results = []; errors.length = 0;
       // interleaved, so a partial run already covers every cell a little
-      for (let r = 0; r < runs; r++) for (const boss of bosses) for (const [hi, hero] of heroes.entries()) for (const trial of trials) for (const skill of (o.skills || [undefined]))
-        queue.push({ boss, hero, trial, skill, diff: o.difficulty == null ? 1 : o.difficulty, maxT: o.maxT || 420, boons: o.boons !== false, god: !!o.god, draws: o.draws !== false, champMax: !!o.champMax,
+      for (let r = 0; r < runs; r++) for (const boss of bosses) for (const [hi, hero] of heroes.entries()) for (const trial of trials) for (const skill of (o.skills || [undefined])) for (const form of (o.forms || [!!(G.settings.form || {})[hero]])) for (const swap of (o.swap || [false]))
+        queue.push({ boss, hero, trial, skill, form, diff: o.difficulty == null ? 1 : o.difficulty, maxT: o.maxT || 420, boons: o.boons !== false, god: !!o.god, draws: o.draws !== false, swap, sw: o.sw || 0, pick: o.pick || null, plus: !!o.plus, champMax: !!o.champMax,
           build: o.build, awake: o.awake, relic: o.relic, duo: r, flip: (r + hi) % 2 === 1 });
       CLEAR.total = queue.length;
       running = true; started = performance.now();
@@ -578,7 +695,7 @@
       if (!saved) return;
       for (const k of Object.keys(localStorage)) if (k.startsWith('solfall.') && !(k in saved.ls)) localStorage.removeItem(k);
       for (const k in saved.ls) localStorage.setItem(k, saved.ls[k]);
-      G.debug.freeze = saved.freeze; G.debug.boss = saved.boss; G.debug.god = false; G.settings.hero = saved.hero; G.settings.difficulty = saved.diff;
+      G.debug.freeze = saved.freeze; G.debug.boss = saved.boss; G.debug.god = false; G.settings.hero = saved.hero; G.settings.difficulty = saved.diff; G.settings.form = saved.form; G.formOpen = saved.formOpen;
       for (const k in I.down) I.down[k] = false;
       I.aim.attack = false; I.aim.flare = false;
       saved = null;
@@ -587,8 +704,8 @@
     // (v3.1k) by level of play and hero: fights, win rate, damage a second while the fight ran, damage dealt, blows taken
     bySkill() {
       const out = [];
-      for (const sk of [...new Set(results.map((r) => r.skill))]) for (const he of [...new Set(results.map((r) => r.hero))].concat(['all'])) {
-        const rs = results.filter((r) => r.skill === sk && (he === 'all' || r.hero === he));
+      for (const sk of [...new Set(results.map((r) => r.skill))]) for (const he of [...new Set(results.map((r) => r.hero + (r.form ? '+2' : '') + (r.swap ? '~' : '')))].concat(['all'])) {
+        const rs = results.filter((r) => r.skill === sk && (he === 'all' || r.hero + (r.form ? '+2' : '') + (r.swap ? '~' : '') === he));
         if (!rs.length) continue;
         const sum = (f) => rs.reduce((a, r) => a + f(r), 0);
         out.push({ skill: sk, hero: he, n: rs.length, win: Math.round(100 * sum((r) => (r.won ? 1 : 0)) / rs.length), dps: +(sum((r) => r.dmg) / Math.max(1, sum((r) => r.time))).toFixed(1),

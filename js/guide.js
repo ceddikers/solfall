@@ -110,6 +110,7 @@
       [G.T('Mend (hold)'), k('heal'), 'LB'],
       [G.T('Dawnbreak'), k('ult'), 'RT'],
       [G.T('Crown'), k('crown'), 'LT'],
+      [G.T('Change crown'), k('crownSwap'), G.T('D-pad down')],
       [G.T('Items'), k('item1') + ' ' + k('item2'), 'L3 R3'],
       [G.T('Use, in camp'), k('heal'), 'LB'],
       [G.T('Your moves'), G.T('hold {0}', '<kbd>Tab</kbd>'), ''],

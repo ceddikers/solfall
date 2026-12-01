@@ -25,6 +25,38 @@
     BURST_DMG: [6, 12],            // what each one bursts for: an arrow, a piercing arrow
     BURST_GAP: 0.05,               // the bursts run along the arrows in the order they went in
     ARROW_GAIN: 6, ARROW_GAIN_HEAVY: 12, // Starlight per arrow hit: less than a melee hit
+    // (v3.4a) Lune's yumi (her second weapon). Holding the attack draws it: KY_FULL seconds to the full, and a hold
+    // under KY_TAP is a quick weak shot. A drawn arrow hits once on its way in (KY_IN), then slows and bores through,
+    // hurting once every KY_GAP for as long as any of it is inside (KY_TICK each, KY_MAX times at most). Each pair is
+    // for the shortest draw and the full one. How far it flew before it struck multiplies all of it (KY_FAR: pairs
+    // of distance and multiple). KY_BORE: its speed inside. The most ticks
+    // are only for a long way through (a full draw gives a thin foe about 8, a broad one all 14). Under the Moonlit
+    // Arrow: KY_MOON times the damage, KY_MOON_SLOW times as fast inside, and up to KY_MOON_N more ticks.
+    KY_FULL: 1.4, KY_TAP: 0.2, KY_TAP_DMG: 9, KY_IN: [12, 38], KY_TICK: [4, 8], KY_MAX: [3, 14], KY_GAP: 0.07,
+    KY_BORE: [620, 300], KY_FAR: [[140, 0.65], [420, 1], [800, 1.3]], KY_MOON: 1.25, KY_MOON_N: 5, KY_MOON_SLOW: 0.72, KY_GAIN: [6, 26], KY_WALK: 0.3,
+    // With the string drawn, a dash on the ground is a roll (asked: "a repositioning roll"): further and slower than
+    // a dash, quick at first. It is covered but for its very end (ROLL_IFR; at a dash's 0.24 s the bot was hit coming
+    // out of it, and won 27%, not 40%). Rolled over and over that covers 46% of the time, a dash 48%. ROLL_V: its
+    // speed, first and last.
+    ROLL_T: 0.36, ROLL_IFR: 0.32, ROLL_V: [760, 440],
+    // (v3.4b) Vesper's Crosscut (twin blades): a cut that lands leaves half an X on the foe; one from its other side
+    // within CROSS_T closes it, up to CROSS_MAX, kept CROSS_KEEP seconds after the last cut. A crescent of Crossing
+    // Stars (CROSS_ARC each) that lands sets them off: CROSS_DMG each, and CROSS_FULL more when there were three.
+    CROSS_T: 4, CROSS_KEEP: 8, CROSS_MAX: 3, CROSS_ARC: 24, CROSS_DMG: 16, CROSS_FULL: 20, CROSS_GAP: 0.1,
+    // (v3.4c) Aster's Combinations (gauntlets): the last three punches to land are lit for PUNCH_T seconds. Three of
+    // them make Meteor Fist another blow: FIST_DMG by kind (all: the lunge, the uppercut and the slam in one).
+    PUNCH_T: 7, FIST_DMG: { plain: 56, side: 86, up: 86, down: 86, all: [40, 40, 80] }, FIST_R: 150,
+    // (v3.4d) Eos's Owed Blows (greatsword): a blow taken while a swing is wound up does not stop it and costs nothing
+    // yet. Up to OWE_MAX are held, all due OWE_T seconds after the first. Reckoning (its wind-up, the cut, the whole of
+    // it: RECK_T) deals RECK_DMG[0] and [1] more for each; landing clears them, missing makes them due at once.
+    OWE_MAX: 2, OWE_T: 6, RECK_DMG: [55, 55], RECK_T: [0.5, 0.16, 1.05],
+    GREAT_SLOW: 0.3, // how fast he moves through a swing
+    // (v3.4e) boons for changing weapon. SW_OPEN: Opening Blow. SW_HAND: Handover's multiple, how long it waits for a
+    // special, and how long before it can come again. SW_DUET: its blow, and the time between the two. SW_TRADE: Trade
+    // Wind's share of a segment. SW_LONG: Long Memory, in place of STASH_T. FORGE_HEAT: Forge Fists. THREAD_K:
+    // Moonthread, next to a Moon Burst. STEEL_N: Paid in Steel's notches for each crack.
+    SW_OPEN: 20, SW_HAND: [1.6, 4, 8], SW_DUET: [30, 6], SW_TRADE: 0.25, SW_LONG: 16, FORGE_HEAT: 3, THREAD_K: 1.5, STEEL_N: 2,
+    STASH_T: 8,                          // (v3.4a) how long what one weapon built up is kept while the other is out
     BOW_SLOW: 0.6,                       // Lune's speed while she is drawing and loosing
     STARFALL_DMG: 42, STARFALL_R: 165, // (v2.4c: 46)
     // (v1.7b: 0.9 s for +80% and a wave of 20. At 1.05 s for +50% and a wave of 14, holding the smash
@@ -64,8 +96,8 @@
   // The active hero and its two light colours; set in P.reset.
   let H = G.HEROES[0], STAR = H.col, HOT = H.hot;
   // (v3.0e) the second weapons move like one the game already has: the twin blades, the gauntlets and the
-  // naginata swing like the sword, the crossbow shoots like the bow. Each is drawn as itself (weapon()).
-  const WBASE = { twin: 'sword', gauntlet: 'sword', naginata: 'sword', crossbow: 'bow' };
+  // greatsword swing like the sword (it has poses of its own); the yumi is carried like the bow. Each is drawn as itself (weapon()).
+  const WBASE = { twin: 'sword', gauntlet: 'sword', greatsword: 'sword', yumi: 'bow' };
   const wk = (h) => WBASE[h.weapon] || h.weapon;
 
   // (v3.3b) the hero's own sounds: a skin puts a layer on a few of them (skins.js)
@@ -101,7 +133,7 @@
       dashCdMax: C.DASH_CD * (G.boon('twin') ? 0.7 : 1) * G.relics.dashCdK() * (G.boon('voidstep') ? 0.5 : 1),
       dashHit: new Set(), dawnUsed: false, borrowUsed: false,
       ward: G.relic('ward'), hitCount: 0, plunge: false, afterT: 0, afterScale: 1,
-      jumpBuf: 0, atkBuf: 0, dashBuf: 0, flareBuf: 0, wardT: 0,
+      jumpBuf: 0, atkBuf: 0, dashBuf: 0, flareBuf: 0, swapBuf: 0, wardT: 0,
       dashT: 0, dashCd: 0, dashDir: 1, iframes: 0, pdDone: false, ghostT: 0, drawIfr: 0,
       charm: false, // (v2.9k: a Ward Charm used: motes.js)
       sheath: 0, strung: 0, // (v2.9a: Eos's full strings toward an open stance, and the cuts of this string that landed)
@@ -112,6 +144,10 @@
       squash: 0, runT: 0, stepN: 0, skidT: 0, hurtFlash: 0, emberFlash: 0,
       ult: 0, ulting: false, vanish: false, seq: null, shroudT: 0,
       flT: 0, flCd: 0, flBrazen: false, lifts: 0,
+      ready: false, sw: { open: 0, hand: 0, cd: 0, on: 0, used: -1, duet: null, rest: 0 }, // (v3.4e: changing weapon)
+      debt: null, reck: null, // (v3.4d: what Eos owes, and the Reckoning under way)
+      cross: null, xgo: null, punch: null, rush: null, // (v3.4b, c: Vesper's X's and their going off; Aster's lit punches and the blow they make)
+      roll: null, kyu: null, moon: false, moonN: -1, stash: null, // (v3.4a) the yumi's draw, its enchantment (and the cast that laid it), and what the weapon put away had built up
       cast: null, // a special's body motion: Vesper's throw, Lune's release, Aster's slam (see castPose)
       recov: null, // how the weapon comes back to rest after the last attack (see recoverPose)
       fidget: null, idleT: 0, idleNext: 4, // (v2.6f) standing still: what the hero does with their hands (fidgetPose)
@@ -134,18 +170,103 @@
 
   // (v3.2f) Change weapon where she stands, in a fight or on the road (asked: "pressing a button in a fight changing
   // weapon sound sick"). The hero is made over in the other form and keeps her place, health, Starlight and
-  // Dawnbreak; what belonged to the weapon put away (notches, heat, arrows in the foe) is let go. Health is never
+  // Dawnbreak. What the weapon put away had built up (STASH: notches, heat, the yumi's enchantment, X's, lit punches) is kept for
+  // STASH_T seconds and is there again if it is taken back up in time (v3.4a); what is out in the world (arrows in
+  // the foe, a thrown lance) is let go. Health is never
   // gained by it: a form with more only raises the top. Only for a hero whose second weapon is unlocked.
   const SWAP_KEEP = ['x', 'y', 'vx', 'vy', 'facing', 'onGround', 'plat', 'coyote', 'hp', 'ember', 'ult', 'inv', 'iframes', 'pdDone', 'dashCd', 'airJumps', 'airDashes',
-    'dawnUsed', 'borrowUsed', 'ward', 'wardT', 'charm', 'hitCount', 'hiltT', 'hiltUsed', 'hiltN', 'wraps', 'wrapsHit', 'stats', 'healLock', 'shroudT', 'scarf'];
+    'dawnUsed', 'borrowUsed', 'ward', 'wardT', 'charm', 'hitCount', 'hiltT', 'hiltUsed', 'hiltN', 'wraps', 'wrapsHit', 'stats', 'healLock', 'shroudT', 'scarf', 'debt',
+    'sw', 'castN', 'xgo', 'owed', 'hush', 'maels', 'hangs', 'faults', 'stars']; // (debt: what Eos owes is still due, whichever weapon he holds)
+  const STASH = ['sheath', 'heat', 'moon', 'moonN', 'cross', 'punch'];
+  const stashT = () => (G.boon('swlong') ? C.SW_LONG : C.STASH_T); // (Long Memory)
+  // everything the weapon in hand can build up, built up
+  function fullUp() {
+    if (H.id === 'vesper') return H.form ? !!P.cross && P.cross.n >= C.CROSS_MAX : !!P.pin && P.pin.n >= C.PIN_MAX;
+    if (H.id === 'aster') return H.form ? !!P.punch && P.punch.list.length >= 3 : P.heat >= C.HEAT_MAX;
+    if (H.id === 'lune') return H.form ? !!P.moon : P.stuckN() >= C.STUCK_MAX;
+    return H.form ? !!P.debt && P.debt.list.length >= C.OWE_MAX : P.sheath >= C.SHEATH_COMBOS;
+  }
+  // put into what the other weapon will have when it is taken up
+  function bank(k, n, max) {
+    if (!P.stash) P.stash = { t: 0, v: {} };
+    P.stash.t = stashT();
+    P.stash.v[k] = Math.min(max, (P.stash.v[k] || 0) + n);
+    snd('swBank');
+    G.fx.burst(P.x, P.y - 36, { n: 10, color: GOLD, kind: 'spark', speed: [40, 180], life: [0.4, 0.8], size: [1.6, 3], grav: -160 });
+    G.fx.ring(P.x, P.y - 34, { r0: 54, r1: 12, life: 0.35, color: GOLD, width: 3 });
+  }
+  // Quick Change: the rest of a swing whose blow has landed can be left. Never a draw (it carries him) or Meteor Fist,
+  // and never while the greatsword is still committed, or before a Reckoning is settled.
+  const quick = (a) => !!G.boon('swquick') && a.met && a.swung && a.kind !== 'draw' && !a.rush && !(a.great && a.t < a.a1 + 0.06) && !(P.reck && !P.reck.landed);
+  // an extra blow of a boon's
+  function swapBlow(n, t, x, y) {
+    const B = G.boss;
+    if (B.toppled || B.dead || B.dying || !G.canHurt()) return false;
+    return !!B.damage(Math.round(n * G.dmgMult()), t, { x, y, heavy: true, dir: G.sign(x - P.x) || P.facing, set: true, src: 'Switching' });
+  }
+  // Every blow that lands (sets.js). A finisher, a special or a full draw makes a change of weapon "ready". A shot
+  // counts for the weapon that loosed it, though the other may be in hand by the time it lands.
+  let shotForm = null;
+  P.swapHit = function (kind, t, x, y) {
+    if (!G.FORMS[H.id] || !G.formOpen(H.id)) return;
+    const S = P.sw, big = kind !== 'light', form = shotForm == null ? !!H.form : shotForm, here = form === !!H.form;
+    if (here && P.atk && P.atk.swung) P.atk.met = true;
+    if (here && big && !P.ready) { P.ready = true; if (swapWants()) { snd('swReady'); G.fx.glint(P.x + P.facing * 16, P.y - 40, 22, HOT, 0.2); } }
+    if (here && t && S.open > 0) {
+      S.open = 0;
+      if (swapBlow(C.SW_OPEN, t, x - 26, y - 30)) { snd('swOpen'); cutFx(x, y, P.facing * 0.5, 230, 8, GOLD, HOT, 0.26); G.fx.shake(4); G.fx.burst(x, y, { n: 8, color: GOLD, kind: 'spark', speed: [160, 520], life: [0.12, 0.35], size: [1.6, 3] }); }
+    }
+    if (big && t && G.boon('swduet') && S.rest <= 0) {
+      if (S.duet && S.duet.form !== form) {
+        S.duet = null; S.rest = 0.3;
+        if (swapBlow(C.SW_DUET[0], t, x + 30, y - 12)) {
+          snd('swDuet'); for (const s of [-0.5, 0.5]) cutFx(x, y, s, 300, 8, s < 0 ? STAR : GOLD, HOT, 0.32);
+          G.fx.stop(0.05); G.fx.shake(6); G.fx.ripple(x, y, 160, 0.3, 0.7);
+        }
+      } else S.duet = { form, t: C.SW_DUET[1] };
+    }
+  };
+  // any boon held that a ready change would feed (the glow is only shown then)
+  const swapWants = () => !!(G.boon('swopen') || G.boon('swhand') || G.boon('swtrade') || G.sets.passSet());
+  function swapStep(dt) {
+    const S = P.sw;
+    S.hand = Math.max(0, S.hand - dt); S.cd = Math.max(0, S.cd - dt); S.rest = Math.max(0, S.rest - dt);
+    if (!P.moon) S.on = Math.max(0, S.on - dt); // (it waits for the arrow the Moonlit Arrow is for)
+    if (S.duet && (S.duet.t -= dt) <= 0) S.duet = null;
+  }
+  // a special is used: Handover goes into it
+  function swapSpecial() {
+    const S = P.sw;
+    S.on = 0; S.used = -1;
+    if (S.hand > 0) { S.hand = 0; S.on = 3; S.used = P.castN; snd('swHand'); G.fx.ring(P.x, P.y - 34, { r0: 70, r1: 14, life: 0.3, color: GOLD, width: 5 }); }
+  }
   P.swapForm = function () {
     const id = G.run.hero;
     if (!G.FORMS[id] || !G.formOpen(id)) return false;
+    const ready = P.ready && G.canHurt(), full = ready && fullUp(), both = G.boon('swcross'), thread = G.boon('swthread');
+    for (const s of G.shots) if (s.form == null) s.form = !!H.form;
+    // what is in the air goes on (but for a thrown lance), and so does what is already going off
+    const shots = G.shots.filter((s) => both || !s.lance || s.wave), burst = P.burst, stuck = G.stuck.filter((a) => thread || a.going);
+    const live = both ? { pin: P.pin, cross: P.cross } : null; // (Crossed Stars: both stay in the foe)
     G.settings.form = Object.assign({}, G.settings.form || {}, { [id]: !G.formOn(id) }); G.saveSettings();
     const was = {};
     for (const k of SWAP_KEEP) was[k] = P[k];
+    const back = P.stash && P.stash.t > 0 ? P.stash.v : null, away = { t: stashT(), v: {} };
+    for (const k of STASH) away.v[k] = P[k];
     P.reset();
-    Object.assign(P, was);
+    Object.assign(P, was, back, live);
+    if (live) { away.v.cross = null; if (P.cross) P.cross.t = Math.max(P.cross.t, stashT()); }
+    P.stash = away;
+    G.shots.push(...shots); G.stuck.push(...stuck); P.burst = burst;
+    for (const a of G.stuck) if (!a.going) a.life = a.t + Math.max(C.STUCK_LIFE * (G.boon('quiver') ? 2 : 1), stashT()); // (Moonthread)
+    if (ready) {
+      const S = P.sw;
+      if (G.boon('swopen')) S.open = 1;
+      if (G.boon('swtrade')) { P.ember += C.SEG * C.SW_TRADE; P.emberFlash = 1; }
+      if (full && G.boon('swhand') && S.cd <= 0) { S.hand = C.SW_HAND[1]; S.cd = C.SW_HAND[2]; }
+      if (swapWants()) snd('swGo');
+      G.sets.switched(); // (v3.4g: the Switch slot)
+    }
     P.hp = Math.min(P.hp, P.maxHp); P.ember = Math.min(P.ember, C.SEG * P.segs); P.airJumps = Math.min(P.airJumps, P.maxAir); P.airDashes = Math.min(P.airDashes, P.maxDash);
     P.swapCd = 1.2; P.atkCd = 0.18; P.squash = -0.12;
     G.ui.buildHp(P.maxHp); G.ui.buildRun();
@@ -224,7 +345,7 @@
       const g = P.grabbed;
       if (g.mash) { if (I.pressed.attack) g.presses = (g.presses || 0) + 1; if (I.pressed.ult && P.ult >= 100) g.ult = true; }
       P.x = g.x; P.y = g.y; P.vx = 0; P.vy = 0; P.onGround = g.y >= FLOOR - 1; P.plat = null;
-      P.atk = null; P.cast = null; P.dashT = 0; P.healT = 0; P.drawT = 0; P.plunge = false; P.hold = null; P.flT = 0; P.recov = null;
+      P.atk = null; P.cast = null; P.dashT = 0; P.healT = 0; P.drawT = 0; P.plunge = false; P.rush = null; P.hold = null; P.kyu = null; P.flT = 0; P.recov = null;
       if (g.face) P.facing = g.face;
       P.inv = Math.max(P.inv, 0.05);
       return;
@@ -243,6 +364,7 @@
     P.dashCd = Math.max(0, P.dashCd - dt);
     P.atkCd = Math.max(0, P.atkCd - dt);
     // a dash does not use up the combo window, so you can dodge and still land the finisher
+    if (P.dashT <= 0) P.roll = null;
     if (P.dashT <= 0) { P.comboT = Math.max(0, P.comboT - dt); P.sinceDash += dt; }
     // Buffered presses do not run down during a dash, so anything pressed mid-dash
     // comes out the moment the dash ends instead of being dropped.
@@ -250,6 +372,7 @@
       P.jumpBuf = Math.max(0, P.jumpBuf - dt);
       P.atkBuf = Math.max(0, P.atkBuf - dt);
       P.flareBuf = Math.max(0, P.flareBuf - dt);
+      P.swapBuf = Math.max(0, P.swapBuf - dt);
     }
     P.dashBuf = Math.max(0, P.dashBuf - dt);
     P.dropT = Math.max(0, P.dropT - dt);
@@ -273,7 +396,7 @@
     if (P.plunge) P.iframes = Math.max(P.iframes, 0.1);
 
     const ctl = G.playerControl();
-    const free = !P.plunge && !(P.cast && !P.cast.thrown) && P.drawT <= 0; // nothing else can be started mid-plunge, mid-throw or mid-draw
+    const free = !P.plunge && !(P.cast && !P.cast.thrown) && P.drawT <= 0 && !P.rush; // nothing else can be started mid-plunge, mid-throw or mid-draw
     let mx = ctl ? I.axisX() : 0;
     if (P.cast && P.cast.kind === 'guard' && !P.cast.thrown) mx = 0; // Still Point: he stands his ground
     const up = ctl && I.down.up, down = ctl && I.down.down;
@@ -282,6 +405,7 @@
       if (I.pressed.attack) P.atkBuf = C.BUFFER;
       if (I.pressed.dash) P.dashBuf = C.BUFFER;
       if (I.pressed.flare) P.flareBuf = C.BUFFER;
+      if (I.pressed.swap) P.swapBuf = C.BUFFER; // (v3.4e: so a press a moment early still changes weapon)
       // holding the button keeps the combo going
       // (not for Eos: for her a held button is the stance)
       if (I.down.attack && P.atkCd <= 0 && !H.draw) P.atkBuf = Math.max(P.atkBuf, 0.03);
@@ -292,14 +416,14 @@
     P.flCd = Math.max(0, P.flCd - dt);
     if (P.flT > 0) {
       P.flT += dt; mx = 0;
-      P.jumpBuf = P.atkBuf = P.dashBuf = P.flareBuf = 0;
+      P.jumpBuf = P.atkBuf = P.dashBuf = P.flareBuf = P.swapBuf = 0;
       if (G.state === 'fight' && G.boss.attackName && !G.boss.staggered) P.flBrazen = true;
       if (Math.random() < dt * 50) {
         G.fx.spawn({ x: P.x + P.facing * 8 + G.rand(-10, 10), y: P.y - 96 + G.rand(-10, 10), vx: G.rand(-40, 40), vy: -G.rand(20, 120), life: G.rand(0.3, 0.7), size: G.rand(1.6, 3.2), color: Math.random() < 0.5 ? HOT : STAR, wob: 60, rot: G.rand(0, 6) });
       }
       if (!P.onGround || P.stun > 0) P.flT = 0;
       else if (P.flT >= C.FLOURISH_T) flourished();
-    } else if (ctl && I.pressed.taunt && !(G.state === 'fight' && I.device === 'gamepad' && G.motes.items().length > 2) && free && P.onGround && P.dashT <= 0 && !P.atk && !P.hold && P.stun <= 0 && P.healT === 0) {
+    } else if (ctl && I.pressed.taunt && !(G.state === 'fight' && I.device === 'gamepad' && G.motes.items().length > 2) && free && P.onGround && P.dashT <= 0 && !P.atk && !P.hold && !P.kyu && P.stun <= 0 && P.healT === 0) {
       if (P.flCd > 0) { snd('empty'); }
       else {
         P.flT = 0.0001; P.flBrazen = false; mx = 0;
@@ -310,7 +434,7 @@
 
     // --- mend: hold to spend one segment of Starlight for health
     if (!I.down.heal) P.healLock = false;
-    const wantHeal = ctl && I.down.heal && !P.healLock && P.flT === 0 && !P.hold && !G.bane('hollow'); // (Hollow Crown: no mending)
+    const wantHeal = ctl && I.down.heal && !P.healLock && P.flT === 0 && !P.hold && !P.kyu && !G.bane('hollow'); // (Hollow Crown: no mending)
     if (wantHeal && free && P.onGround && P.dashT <= 0 && !P.atk && P.stun <= 0 && P.hp < P.maxHp && P.ember >= C.SEG) {
       if (P.healT === 0) snd('healStart');
       P.healT += dt;
@@ -342,20 +466,22 @@
     }
 
     // --- dash
-    if (P.dashBuf > 0 && !P.plunge && P.drawT <= 0 && P.dashT <= 0 && P.dashCd <= 0 && P.stun <= 0 && (P.onGround || P.airDashes > 0)) {
+    const committed = !!(P.atk && P.atk.great && P.atk.swung && P.atk.t < P.atk.a1 + 0.06); // (v3.4d: the greatsword, once it moves)
+    if (P.dashBuf > 0 && !committed && !P.plunge && P.drawT <= 0 && P.dashT <= 0 && P.dashCd <= 0 && P.stun <= 0 && (P.onGround || P.airDashes > 0)) {
       P.dashBuf = 0;
-      P.dashT = C.DASH_T; P.dashDir = mx || P.facing; P.facing = P.dashDir;
+      P.roll = P.kyu && P.onGround ? { t: 0, face: P.facing, thud: false } : null;
+      P.dashT = P.roll ? C.ROLL_T : C.DASH_T; P.dashDir = mx || P.facing; P.facing = P.dashDir;
       G.costumeFx('dash', P.x, P.y - 24, P.dashDir > 0 ? Math.PI : 0); // (v2.8a: a costume's own burst)
-      P.iframes = C.IFRAME; P.pdDone = false;
+      P.iframes = P.roll ? C.ROLL_IFR : C.IFRAME; P.pdDone = false;
       if (!P.onGround) P.airDashes--;
       G.relics.dashed(); // (Cinder Pelt, Quicksilver: relics.js)
       if (G.bane('voidstep') && G.state === 'fight') G.hexes.scar(P.x); // Void Step's bane (hexes.js)
       if (P.cast && !P.cast.thrown && P.cast.kind === 'lance') throwLance(P.cast);
       if (P.cast && !P.cast.thrown && P.cast.kind === 'arc') throwArc(P.cast);
       P.cast = null;
-      P.atk = null; P.healT = 0; P.ghostT = 0; P.dashHit.clear();
-      snd('dash');
-      G.fx.burst(P.x, P.y - 22, { n: 8, color: STAR, speed: [80, 300], angle: P.dashDir > 0 ? Math.PI : 0, spread: 0.9, life: [0.15, 0.4], kind: 'spark', size: [2, 3] });
+      P.atk = null; P.rush = null; P.healT = 0; P.ghostT = 0; P.dashHit.clear();
+      snd(P.roll ? 'kyRoll' : 'dash');
+      if (!P.roll) G.fx.burst(P.x, P.y - 22, { n: 8, color: STAR, speed: [80, 300], angle: P.dashDir > 0 ? Math.PI : 0, spread: 0.9, life: [0.15, 0.4], kind: 'spark', size: [2, 3] });
       // the push-off: dust thrown back along the ground, or a ring of air
       G.fx.kick(P.dashDir * 3.5, 0);
       if (P.onGround) G.fx.dust(P.x - P.dashDir * 6, P.y, 5, { dir: -P.dashDir, speed: [60, 280], size: [6, 12], up: 40 });
@@ -363,7 +489,11 @@
     }
 
     // --- horizontal movement
-    if (P.plunge) {
+    if (P.rush && (!ctl || P.stun > 0)) P.rush = null;
+    if (P.rush) {
+      const p = P.rush.list[0];
+      P.vx = p.vx; P.vy = p.vy;
+    } else if (P.plunge) {
       P.vx = 0;
     } else if (P.drawT > 0) {
       // Eos's draw: she is carried along the line she aimed down, through whatever stands on it
@@ -387,8 +517,17 @@
     } else if (P.dashT > 0) {
       P.dashT -= dt;
       P.vx = P.dashDir * C.DASH_SPEED; P.vy = 0;
+      if (P.roll) {
+        const r = P.roll;
+        r.t += dt;
+        if (!P.onGround) P.dashT = 0; // off a ledge: the roll is over and she falls
+        else P.vx = P.dashDir * G.lerp(C.ROLL_V[0], C.ROLL_V[1], G.clamp(r.t / C.ROLL_T, 0, 1));
+        if (!r.thud && r.t > C.ROLL_T * 0.42) { r.thud = true; G.fx.dust(P.x, P.y, 5, { dir: -P.dashDir, speed: [50, 210], size: [5, 10], up: 30 }); G.fx.kick(0, 1.2); } // over her shoulder
+      }
       P.ghostT -= dt;
-      if (P.ghostT <= 0) {
+      if (P.roll) {
+        if (P.ghostT <= 0) { P.ghostT = 0.05; G.sets.trail(P.x); G.fx.dust(P.x - P.dashDir * 12, P.y, 1, { dir: -P.dashDir, speed: [30, 110], size: [4, 8], a: 0.3 }); }
+      } else if (P.ghostT <= 0) {
         P.ghostT = 0.05; P.ghosts.push({ x: P.x, y: P.y, f: P.facing, life: 0.26 });
         if (P.onGround) G.sets.trail(P.x); // Ashen Trail
         for (let i = 0; i < 3; i++) {
@@ -398,7 +537,9 @@
       }
       if (G.boon('comet') || G.boon('voidstep') || G.relics.dashCut()) cometStep();
       if (P.dashT <= 0) {
-        P.vx = P.dashDir * P.run * (mx === P.dashDir ? 1 : 0.6); P.dashCd = P.dashFree ? 0 : P.dashCdMax * G.relics.dashEndK(); P.dashFree = false; P.sinceDash = 0;
+        P.vx = P.dashDir * (P.roll && P.onGround && P.kyu ? 36 : P.run * (mx === P.dashDir ? 1 : 0.6)); // (out of a roll she comes up kneeling)
+        if (P.roll && P.kyu) { P.facing = P.roll.face; P.kyu.turn = P.dashDir; if (P.onGround) snd('step'); } // (and turned back the way she was aiming: see yumi)
+        P.dashCd = P.dashFree ? 0 : P.dashCdMax * G.relics.dashEndK(); P.dashFree = false; P.sinceDash = 0;
         if (P.onGround) G.fx.dust(P.x + P.dashDir * 10, P.y, 3, { dir: P.dashDir, speed: [50, 190], size: [5, 9], up: 26 });
       }
     } else if (P.stun > 0) {
@@ -407,7 +548,8 @@
     } else {
       // firing the bow slows her, so shooting and dodging cannot both be done at full speed
       // (and holding the stance slows Eos to a walk)
-      const target = mx * P.run * (P.atk && P.atk.kind === 'shot' ? C.BOW_SLOW : P.atk && P.atk.hold > 0 && !P.atk.swung ? 0.3 : P.hold && P.focus > 0.12 ? C.STANCE_SLOW : 1);
+      // (the yumi roots her while it is drawn; with Drifting Step she can creep)
+      const target = mx * P.run * (P.kyu ? (G.boon('drift') ? C.KY_WALK : 0) : P.atk && P.atk.great && P.atk.t < P.atk.a1 ? C.GREAT_SLOW : P.atk && P.atk.kind === 'shot' ? C.BOW_SLOW : P.atk && P.atk.hold > 0 && !P.atk.swung ? 0.3 : P.hold && P.focus > 0.12 ? C.STANCE_SLOW : 1);
       // (on a frozen floor, G.slick, everyone does: far less grip to start, stop or turn with; platforms stay dry)
       const grip = P.onGround && !P.plat ? 1 - 0.8 * G.slick : 1;
       const acc = (P.onGround ? C.ACC_G : C.ACC_A) * (H.accel || 1) * grip * dt; // the heavy hero takes longer to start and stop
@@ -418,11 +560,11 @@
       }
       if (P.vx < target) P.vx = Math.min(target, P.vx + acc);
       else if (P.vx > target) P.vx = Math.max(target, P.vx - acc);
-      if (mx && !P.atk) P.facing = mx;
+      if (mx && !P.atk && !P.kyu) P.facing = mx; // (with the yumi drawn, her aim turns her)
     }
 
     // --- jump
-    if (P.jumpBuf > 0 && free && P.dashT <= 0 && P.stun <= 0) {
+    if (P.jumpBuf > 0 && free && !committed && P.dashT <= 0 && P.stun <= 0 && !P.kyu) {
       if (down && P.plat && P.onGround) {
         P.dropT = 0.24; P.onGround = false; P.plat = null; P.coyote = 0; P.jumpBuf = 0; P.y += 3;
       } else if (P.onGround || P.coyote > 0) {
@@ -447,7 +589,7 @@
     if (P.plunge) {
       P.vy = 1750;
       if (Math.random() < 0.8) G.fx.spawn({ x: P.x + G.rand(-8, 8), y: P.y - 30, vx: G.rand(-30, 30), vy: -200, life: 0.3, size: 7, color: STAR });
-    } else if (P.dashT <= 0 && P.drawT <= 0) {
+    } else if (P.dashT <= 0 && P.drawT <= 0 && !P.rush) {
       // a little hang at the top of a held jump, and a slightly quicker fall
       const hang = !P.onGround && Math.abs(P.vy) < 110 && ctl && I.down.jump ? 0.55 : 1;
       P.vy = Math.min(C.MAXFALL, P.vy + C.GRAV * hang * (P.vy > 0 ? 1.1 : 1) * dt);
@@ -526,8 +668,10 @@
     }
 
     // --- weapon
+    if (P.rush) rushStep(dt);
     const charging = P.atk && P.atk.canCharge && !P.atk.swung;
     if (H.draw) stance(dt, ctl, mx, up, down, free);
+    else if (H.weapon === 'yumi') yumi(dt, ctl, mx, up, down, free);
     else if (P.atkBuf > 0 && free && P.atkCd <= 0 && P.dashT <= 0 && P.stun <= 0 && P.healT === 0 && !charging) {
       P.atkBuf = 0; P.cast = null;
       if (P.wraps > 0 && G.state === 'fight') wrapsBlink(); // Sparring Wraps (Kairo's trophy)
@@ -546,8 +690,9 @@
         charge(a, dt);
       } else a.t += dt;
       if (!a.swung && a.t >= a.a0) { a.swung = true; if (a.kind === 'shot') loose(a); else swing(a); }
+      if (a.great && !a.bit && a.t >= a.a0 + 0.05) { a.bit = true; G.great.bite(a, P); } // (v3.4f: where the blade meets the floor)
       if (a.kind === 'draw') sweepCut(a);
-      else if (a.kind !== 'shot' && a.t >= a.a0 && a.t <= a.a1) checkHits(a);
+      else if (a.kind !== 'shot' && !a.rush && a.t >= a.a0 && a.t <= a.a1) checkHits(a);
       if (a.t >= a.dur) { P.atk = null; P.recov = recoverOf(a); if (a.kind === 'draw') drawn(a); }
     }
     // the way back to rest: only ever a picture, it never holds a button back
@@ -563,7 +708,7 @@
     // (v2.6f) idle: after a few seconds standing still, the hero does something of their own with their
     // weapon (fidgetPose), then again every so often. Anything they do cuts it short.
     const still = P.onGround && Math.abs(P.vx) < 12 && !P.atk && !P.cast && !P.recov && P.dashT <= 0 && P.healT <= 0
-      && P.stun <= 0 && P.flT <= 0 && !P.hold && !P.plunge && P.drawT <= 0;
+      && P.stun <= 0 && P.flT <= 0 && !P.hold && !P.kyu && !P.plunge && P.drawT <= 0;
     if (!still) { P.idleT = 0; P.fidget = null; }
     else if (P.fidget) {
       const f = P.fidget;
@@ -574,27 +719,32 @@
     // --- Dawnbreak: the ultimate, when its meter is full
     if (ctl && I.pressed.ult && free && P.stun <= 0 && G.flow.tryUlt()) return;
     // --- the crown: a set's own move, once three of its boons are held (sets.js)
+    if (I.pressed.crownSwap) G.sets.turnCrown(); // (v3.4h: which crown; it can be chosen at any moment)
     if (ctl && I.pressed.crown && free && P.stun <= 0 && P.dashT <= 0) G.sets.tryCrown();
     if (P.swapCd > 0) P.swapCd -= dt;
-    if (ctl && I.pressed.swap && free && P.stun <= 0 && P.dashT <= 0 && !P.atk && !P.cast && !P.hold && !(P.swapCd > 0)) P.swapForm();
+    if (P.stash && (P.stash.t -= dt) <= 0) P.stash = null;
+    if (ctl && P.swapBuf > 0 && free && P.stun <= 0 && P.dashT <= 0 && (!P.atk || quick(P.atk)) && !P.cast && !P.hold && !P.kyu && !(P.swapCd > 0)) P.swapForm();
     // --- (v2.9k) the two consumables, on 1 and 2 (motes.js); not mid-dash or reeling
     if (ctl && P.stun <= 0 && P.dashT <= 0) { if (I.pressed.item1) G.motes.use(0); if (I.pressed.item2) G.motes.use(1); if (I.pressed.item3 && G.motes.items().length > 2) G.motes.use(2); } // (v3.0d: a third, from Ascension +3)
 
     // --- special: costs one segment of Starlight
-    if (P.flareBuf > 0 && free && P.dashT <= 0 && P.stun <= 0 && P.healT === 0) {
+    if (P.flareBuf > 0 && free && !committed && !P.reck && P.dashT <= 0 && P.stun <= 0 && P.healT === 0) {
       P.flareBuf = 0;
-      if (H.special === 'lance' && P.pin) startFlight(); // (v3.1k) a lance is out: the special is the flight to it, and costs nothing
+      if (H.special === 'lance' && P.pin) { swapSpecial(); startFlight(); } // (v3.1k) a lance is out: the special is the flight to it, and costs nothing
+      else if (P.ember >= C.SEG && H.special === 'moonlit' && P.moon) snd('tink'); // (v3.4a: the next arrow is enchanted already: not spent)
       else if (P.ember >= C.SEG && (H.special !== 'burst' || (!P.burst && P.stuckN()))) {
         P.ember -= C.SEG; P.stats.lances++; P.castN++; // (castN tells one special from the next: sets.js)
+        swapSpecial(); // (v3.4e: Handover)
         G.costumeFx('special', P.x, P.y - 34);
         const d = aim(mx, up, down, I.aim.flare);
         if (H.special === 'lance') castLance(d.x, d.y);
         else if (H.special === 'starfall') castStarfall();
         else if (H.special === 'arc') castArc(d.x, d.y);
         else if (H.special === 'guard') castGuard();
+        else if (H.special === 'reckon') castReck(d.x); // (v3.4d: Reckoning)
         else if (H.special === 'cross') { castArc(d.x, d.y); P.cast.cross = true; } // (v3.0e: Crossing Stars)
         else if (H.special === 'fist') { castArc(d.x, d.y); P.cast.fist = true; P.cast.wind = 0.1; } // (v3.0e: Meteor Fist)
-        else if (H.special === 'bolts') castBolts(d.x, d.y); // (v3.0e: Triple Bolt)
+        else if (H.special === 'moonlit') enchant(); // (v3.4a: Moonlit Arrow)
         else {
           castBurst();
           if (G.boon('harvest') && (P.harvestN = (P.harvestN || 0) + 1) % 3 === 0) { P.ember += C.SEG; P.emberFlash = 1; snd('segment'); } // (v3.0d: Harvest Moon)
@@ -625,17 +775,17 @@
 
   // Combo step for this attack: 0 and 1 are the quick hits, 2 is the finisher.
   function nextStep(counts) {
-    if (!counts) { if (P.comboT > 0) P.comboT = 0.62; return -1; } // a bounce keeps the chain alive
+    if (!counts) { if (P.comboT > 0) P.comboT = H.weapon === 'greatsword' ? 1.4 : 0.62; return -1; } // a bounce keeps the chain alive
     const n = H.chain || 3;
     const idx = (P.comboT > 0 && P.combo >= 0) ? (P.combo + 1) % n : 0;
-    P.combo = idx; P.comboT = idx === n - 1 ? 0 : 0.62 + (H.heavy ? 0.3 : 0);
+    P.combo = idx; P.comboT = idx === n - 1 ? 0 : 0.62 + (H.weapon === 'greatsword' ? 0.8 : H.heavy ? 0.3 : 0);
     return idx;
   }
   const weaponMult = (heavy) => (1 + 0.25 * G.boon('keen')) * G.dmgMult() * (heavy ? G.relics.finisherK() : 1)
     * (heavy && G.boon('dayedge') ? 1.6 : 1) // Edge of Day (a pair)
     * (G.boon('bloodedge') ? 1.6 : 1); // Bloodied Edge (corrupted)
   const haste = () => (1 - 0.18 * G.boon('quick')) * (G.boon('feral') ? 0.74 : 1);
-  const spec = () => G.relics.specK() * G.sets.specMult(); // the Magus's Prism strengthens every special (and Shadow Star)
+  const spec = () => G.relics.specK() * G.sets.specMult() * (P.sw.on > 0 ? C.SW_HAND[0] : 1); // the Magus's Prism strengthens every special (and Shadow Star)
 
   // ---------------------------------------------------------------- melee (sword, maul)
   function startSwing(mx, up, down) {
@@ -658,10 +808,11 @@
     // the maul: its first swing is a wide sweep in front of her; its smash can be held and charged
     const sweep = !!H.heavy && !heavy && kind === 'side', canCharge = !!H.heavy && heavy && kind !== 'down';
     // a slash thrown straight out of a dash becomes a thrust: more damage, more reach
-    const thrust = kind === 'side' && P.sinceDash < 0.2;
+    const great = H.weapon === 'greatsword'; // (too heavy to thrust out of a dash)
+    const thrust = kind === 'side' && P.sinceDash < 0.2 && !great;
     const base = kind === 'down' ? H.down : st.dmg;
     P.atk = {
-      kind, idx, heavy, thrust, t: 0, dur: st.dur, a0: st.wind, a1: st.wind + st.act,
+      kind, idx, heavy, thrust, great, flat: great && kind === 'side' && idx === 1, t: 0, dur: st.dur, a0: st.wind, a1: st.wind + st.act,
       hit: new Set(), dir: P.facing, swung: false, quake: false, sweep, canCharge, hold: 0, charge: 0,
       dmg: Math.round(base * (thrust ? 1.4 : 1) * weaponMult(heavy)),
     };
@@ -678,6 +829,7 @@
       thrust: a.thrust || (H.weapon === 'gauntlet' && a.kind === 'side' && !a.heavy), // (v3.0e: a jab or a cross is a straight punch of light)
       reach: (1 + 0.25 * G.boon('reach')) * H.reach * (1 + 0.25 * a.charge), thick: H.thick * (1 + 0.5 * a.charge),
     };
+    if (a.great) { sl.flat = !!a.flat; sl.rev = a.heavy && !a.reck && a.kind === 'side'; sl.dur *= 1.25; sl.dim = a.reck && a.owed ? (a.owed > 1 ? 0.06 : 0.3) : a.heavy ? 0.5 : 0.7; } // (v3.4d: the sweep lies flat; the last cut rises)
     P.slashes.push(sl);
     // (v3.0e) the twin blades: the second sword cuts the other way a moment behind, so every cut is a cross
     if (H.weapon === 'twin' && a.kind !== 'down' && !sl.thrust) P.slashes.push(Object.assign({}, sl, { rev: true, t: t0 - 0.05, reach: sl.reach * 0.86, thick: sl.thick * 0.8 }));
@@ -719,16 +871,16 @@
   }
 
   function swing(a) {
+    if (a.reck) reckSwing(a);
     hiltEcho(a.dir, a.dmg);
-    // (v3.0e) the naginata's finisher sends a short crescent of light on past the blade
-    if (H.weapon === 'naginata' && a.heavy && a.kind === 'side') G.shots.push({ wave: true, arc: true, big: 1.1, x: P.x + a.dir * 70, y: P.y - 34, vx: a.dir * C.ARC_SPEED * 0.8, vy: 0, t: 0, life: 0.3, hit: new Set(), dmg: Math.round(20 * weaponMult(true)) });
     if (a.canCharge) {
       // a charged smash hits up to half again as hard and reaches further
       if (a.charge > 0) a.dmg = Math.round(a.dmg * (1 + C.CHARGE_DMG * a.charge));
       slashArc(a, 0);
       P.atkCd = Math.max(P.atkCd, (H.combo[2].cd - H.combo[2].wind) * haste());
     }
-    snd(a.heavy || wk(H) === 'maul' ? 'slash3' : 'slash');
+    snd(a.reck ? 'reckSwing' : a.great ? 'greatSwing' : a.heavy || wk(H) === 'maul' ? 'slash3' : 'slash');
+    if (a.great) G.great.swing(a, P); // (v3.4f: greatsword.js)
     // flecks of light thrown off the blade, and a lean into the blow
     const ang = swingAng(a), reach = H.reach * (a.heavy ? 1.2 : 1);
     G.fx.burst(P.x + Math.cos(ang) * 44 * reach, P.y - 30 + Math.sin(ang) * 44 * reach, {
@@ -793,6 +945,7 @@
   function atkBoxes(a) {
     const main = atkBox(a);
     if (a.kind !== 'side' || a.thrust) return [main];
+    if (a.flat) return [{ cx: P.x + a.dir * 72, cy: P.y - 34, hw: 78 * (1 + 0.25 * G.boon('reach')), hh: 40 }]; // (v3.4d: the greatsword's sweep, wide and flat)
     const R = (a.heavy ? 102 : 70) * (1 + 0.25 * G.boon('reach')) * H.reach * (1 + 0.25 * (a.charge || 0));
     const x0 = 6 + R * (a.heavy ? -0.2 : 0.25), x1 = 6 + R * 0.95, ext = R * (a.heavy ? 0.95 : 0.9);
     const hw = (x1 - x0) / 2, cx = P.x + a.dir * (x0 + hw);
@@ -874,24 +1027,28 @@
         const c = contact(hb, t);
         // a riposte or a sunder makes this blow worth more (see moments.js)
         const em = G.moments.strike(a.heavy);
-        const res = G.boss.damage(Math.round(a.dmg * em.mult), t, { x: c.x, y: c.y, heavy: a.heavy || a.thrust, finisher: a.heavy || em.mult > 1, dir: a.dir, poise: H.poise });
+        const res = G.boss.damage(Math.round(a.dmg * em.mult), t, { x: c.x, y: c.y, heavy: a.heavy || a.thrust, finisher: a.heavy || em.mult > 1, dir: a.dir, poise: H.poise * (a.reck ? 1.5 : 1), src: a.reck ? 'Special' : null });
         if (res) {
-          P.gain(a.heavy ? C.GAIN_HEAVY : C.GAIN_HIT);
-          G.sets.hit(a.heavy ? 'finisher' : 'light', t, c.x, c.y);
+          if (a.reck) reckLanded(a, t, c); else P.gain(a.great ? (a.heavy ? C.GAIN_HEAVY * 2 : C.GAIN_HIT * 2) : a.heavy ? C.GAIN_HEAVY : C.GAIN_HIT); // (v3.4d: as much Starlight a second as a quicker weapon)
+          G.sets.hit(a.reck ? 'special' : a.heavy ? 'finisher' : 'light', t, c.x, c.y, a.reck ? a.cast : undefined);
           if (a.flick && !a.banked) { a.banked = true; P.strung = Math.min(3, (P.strung || 0) + 1); sheathUp(); } // (v3.1e: every cut that lands is a notch) // Eos: (v2.9e) a string whose finisher lands puts one in the sheath
           if (a.heavy && !a.thrust && G.boon('stars')) finisherLanded(t, c);
+          if (H.weapon === 'twin' && !a.crossed) { a.crossed = true; crossCut(t, a); } // (v3.4b: Crosscut)
+          if (H.weapon === 'gauntlet' && !a.loaded) { a.loaded = true; loadPunch(a.kind); } // (v3.4c: Combinations)
           if (P.pin && P.pin.id === t.id && !a.pinned) { a.pinned = true; pinCharge(); } // (v3.1k: Vesper's Tethered Lance)
           if (H.special === 'starfall' && !a.heated) { a.heated = true; heatUp((a.charge || 0) >= 1 ? 3 : 1); } // (v3.1k: Aster's Heat)
           // the freeze, the shake and the kick all scale with the blow; the maul's are heavier
           G.fx.stop((a.heavy ? 0.11 : a.thrust ? 0.06 : 0.032 * H.thick) + 0.07 * (a.charge || 0) + (a.sweep ? 0.02 : 0));
           G.fx.shake((a.heavy ? 9 : a.thrust ? 4.5 : 1.8 * H.thick) + 7 * (a.charge || 0) + (a.sweep ? 2 : 0));
-          G.fx.hit(c.x, c.y, swingAng(a), { heavy: a.heavy, thrust: a.thrust, power: 0.8 + 0.2 * H.thick, col: a.heavy ? GOLD : STAR, hot: HOT });
+          G.fx.hit(c.x, c.y, swingAng(a), { heavy: a.heavy, thrust: a.thrust, power: a.great ? (a.reck && a.owed ? 0.4 : a.heavy ? 0.72 : 0.9) : 0.8 + 0.2 * H.thick, col: a.heavy ? GOLD : STAR, hot: HOT });
           if (a.heavy) {
             // the finisher lands with a gold burst so it reads as the big hit
             G.fx.punch(0.016);
             if ((a.charge || 0) >= 1 || em.mult > 1) G.fx.impact(c.x, c.y, 0.06);
-            G.fx.ring(c.x, c.y, { r0: 8, r1: 92, life: 0.28, color: GOLD, width: 6 });
-            G.fx.burst(c.x, c.y, { n: 8, color: GOLD, speed: [160, 620], life: [0.15, 0.45], kind: 'spark', size: [2.5, 4.5] });
+            if (!(a.reck && a.owed)) { // (v3.4f: there it is the stone that breaks, not light)
+              G.fx.ring(c.x, c.y, { r0: 8, r1: 92, life: 0.28, color: GOLD, width: 6 });
+              G.fx.burst(c.x, c.y, { n: 8, color: GOLD, speed: [160, 620], life: [0.15, 0.45], kind: 'spark', size: [2.5, 4.5] });
+            }
           }
           snd(a.heavy ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
           P.squash = Math.min(P.squash, a.heavy ? -0.1 : -0.05); // pressed into the blow for the length of the freeze
@@ -975,6 +1132,207 @@
       G.fx.kick(-a.dx * 3, -a.dy * 3);
       G.fx.ring(P.x + a.dx * 22, P.y - 38 + a.dy * 22, { r0: 4, r1: 34, life: 0.2, color: GOLD, width: 4 });
       if (G.boon('crescent')) wave(P.x + a.dx * 30, P.y - 38 + a.dy * 30, a.dx, a.dy);
+    }
+  }
+
+  // ---------------------------------------------------------------- the yumi (v3.4a)
+  // Asked: "a kyudo bow ... a long range playstyle with big attacks", "the more you charge up, the larger the
+  // arrow gets", "the longer the arrow is in the boss, the more ticks of damage", "distance and charge length are
+  // most vital", "no movement for charge but a boon gives slow movement", "you can dash and keep the charge".
+  // P.kyu: { t: how long it has been drawn (a dash holds it where it is), dx, dy: the aim }
+  const yumiK = (q) => G.clamp(q.t / C.KY_FULL, 0, 1);
+  // She kneels to draw (past a tap) and stays down a moment after it: on the ground, and still. It changes how she
+  // is drawn and how high the arrow leaves her; what can hit her stays as it is.
+  function kneeling(s) {
+    if (!s.onGround || s.dash || s.dashT > 0 || Math.abs(s.vx) > 40 || s.stun > 0) return false;
+    if (s.kyu) return s.kyu.t >= C.KY_TAP;
+    if (s.atk) return !!(s.atk.yumi > 0 && s.atk.kneel);
+    return !!(s.recov && s.recov.kind === 'zan' && s.recov.kneel && s.recov.t < s.recov.dur * 0.42);
+  }
+  const yumiY = (q) => P.y - (kneeling(P) ? G.lerp(51, 35, G.clamp((q.t - C.KY_TAP) / 0.25, 0, 1)) : 51);
+  function yumi(dt, ctl, mx, up, down, free) {
+    const I = G.input, q = P.kyu;
+    if (!q) {
+      if (P.atkBuf > 0 && free && P.atkCd <= 0 && P.dashT <= 0 && P.stun <= 0 && P.healT === 0 && P.flT === 0 && !P.atk) {
+        P.atkBuf = 0; P.cast = null; P.recov = null;
+        if (P.wraps > 0 && G.state === 'fight') wrapsBlink(); // Sparring Wraps (Kairo's trophy)
+        const d = aim(mx, up, down, I.aim.attack, true);
+        P.kyu = { t: 0, dx: d.x, dy: d.y, cue: 0 };
+      }
+      return;
+    }
+    P.atkBuf = 0;
+    if (!ctl || !free || P.stun > 0 || P.healT > 0 || P.flT > 0) { P.kyu = null; return; }
+    if (P.roll && P.roll.t > C.ROLL_T * 0.5) q.re = 0.2; // the string was eased for the roll, and is drawn back after it (only how it looks)
+    if (P.dashT > 0) return; // the dash carries the draw as it is, and a button let go in it looses after it
+    if (q.re > 0) q.re = Math.max(0, q.re - dt);
+    // the way held to roll does not turn her aim round as well, until it is let go
+    if (q.turn) { if (mx === q.turn) mx = 0; else q.turn = 0; }
+    const d = aim(mx, up, down, I.aim.attack, true);
+    q.dx = d.x; q.dy = d.y;
+    if (!I.down.attack) { looseYumi(q); return; }
+    const was = yumiK(q);
+    q.t += dt / haste();
+    const k = yumiK(q), hx = P.x + q.dx * (34 + 30 * k), hy = yumiY(q) + q.dy * (34 + 30 * k);
+    // the foot of the bow comes down onto the floor
+    if (!q.set && q.t >= 0.56 && kneeling(P)) { q.set = true; snd('step'); G.fx.dust(P.x + P.facing * 12, P.y, 3, { speed: [20, 90], size: [3, 7], up: 16, a: 0.3 }); }
+    else if (q.set && !kneeling(P)) q.set = false;
+    if (!q.cue && q.t >= C.KY_TAP) { q.cue = 1; snd('kyDraw'); }
+    if (k >= 1 && was < 1) {
+      snd('kyFull');
+      G.fx.ring(hx, hy, { r0: 46, r1: 8, life: 0.28, color: P.moon ? HOT : GOLD, width: 3 });
+      if (P.onGround) G.fx.dust(P.x, P.y, 4, { speed: [40, 160], size: [4, 8], up: 20, a: 0.3 });
+    }
+    // the air is drawn in towards the head, harder the fuller it is
+    if (q.t >= C.KY_TAP && Math.random() < dt * (14 + 40 * k)) {
+      const a = Math.random() * G.TAU, r = 26 + 50 * k;
+      G.fx.spawn({ kind: 'spark', x: hx + Math.cos(a) * r, y: hy + Math.sin(a) * r, vx: -Math.cos(a) * r * 5 - Math.sin(a) * r * 3, vy: -Math.sin(a) * r * 5 + Math.cos(a) * r * 3, life: 0.18, size: 1 + 1.2 * k, color: k >= 1 && !P.moon ? GOLD : STAR });
+    }
+  }
+
+  function looseYumi(q) {
+    const k = yumiK(q), tap = q.t < C.KY_TAP, full = k >= 1, moon = P.moon && !tap, mix = (p) => G.lerp(p[0], p[1], k);
+    const { dx, dy } = q, m = weaponMult(full) * (moon ? C.KY_MOON * spec() : 1), sp = G.lerp(1350, 1750, k), kneel = kneeling(P), x = P.x + dx * 24, y = yumiY(q) + dy * 24;
+    P.kyu = null;
+    P.atk = { kind: 'shot', idx: full ? 2 : 0, heavy: full, yumi: tap ? 0 : k, kneel, t: 0, dur: tap ? 0.14 : 0.2 + 0.1 * k, a0: 0, a1: 0, dx, dy, dir: P.facing, swung: true };
+    P.atkCd = (tap ? 0.36 : 0.4) * haste();
+    G.shots.push({
+      yumi: true, arrow: true, heavy: full, full, tap, moon, k: tap ? 0 : k, x, y, ox: x, oy: y, vx: dx * sp, vy: dy * sp, t: 0, life: 3, hit: new Set(),
+      dmg: tap ? C.KY_TAP_DMG * m : mix(C.KY_IN) * m, tick: mix(C.KY_TICK) * m, max: tap ? 0 : Math.round(mix(C.KY_MAX)) + (moon ? C.KY_MOON_N : 0),
+      n: 0, tt: 0, sp: 1, vort: 0, mult: 1, open: new Set(), spent: moon, cast: moon ? P.moonN : null,
+    });
+    if (moon) { P.moon = false; P.moonN = -1; }
+    hiltEcho(G.sign(dx) || P.facing, C.KY_TAP_DMG * m);
+    G.costumeFx('shot', x, y, Math.atan2(dy, dx));
+    snd('kyLoose', { k: tap ? 0 : k });
+    // firing downward in the air lifts her (less each time before she next lands, as with the bow)
+    if (dy > 0.5 && !P.onGround) {
+      const f = Math.max(0, 1 - 0.3 * P.lifts);
+      P.vy = Math.min(P.vy, G.lerp(P.vy, -370, f)); P.lifts++;
+    }
+    if (tap) return;
+    if (!kneel) P.vx -= dx * 260 * k; // (kneeling, she is planted)
+    P.squash = Math.min(P.squash, -0.05 - 0.07 * k);
+    G.fx.kick(-dx * 8 * k, -dy * 8 * k); G.fx.shake(1 + 6 * k);
+    G.fx.ring(x, y, { r0: 6, r1: 24 + 34 * k, life: 0.18, color: full ? GOLD : STAR, width: 1 + 1.4 * k });
+    G.fx.burst(x, y, { n: 4 + Math.round(10 * k), color: full ? GOLD : STAR, kind: 'spark', angle: Math.atan2(dy, dx), spread: 0.7, speed: [200, 700], life: [0.1, 0.28], size: [1.3, 2.6] });
+    if (P.onGround) G.fx.dust(P.x - dx * 10, P.y, 2 + Math.round(6 * k), { dir: -G.sign(dx) || -P.facing, speed: [60, 120 + 260 * k], size: [5, 11], up: 24 });
+    if (full && G.boon('crescent')) wave(P.x + dx * 30, P.y - 38 + dy * 30, dx, dy);
+  }
+
+  // the special: the next arrow she draws is enchanted (a quick shot does not use it up)
+  function enchant() {
+    P.moon = true; P.moonN = P.castN;
+    snd('kyMoon');
+    G.fx.ring(P.x, P.y - 44, { r0: 70, r1: 10, life: 0.35, color: '196,222,255', width: 4 });
+    G.fx.light(P.x, P.y - 44, 120, '196,222,255', 0.2, 0.35);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * G.TAU;
+      G.fx.spawn({ kind: 'spark', x: P.x + Math.cos(a) * 60, y: P.y - 44 + Math.sin(a) * 60, vx: -Math.cos(a) * 260 - Math.sin(a) * 160, vy: -Math.sin(a) * 260 + Math.cos(a) * 160, life: 0.24, size: 2, color: '196,222,255' });
+    }
+  }
+
+  function farK(d) {
+    const F = C.KY_FAR;
+    d *= 1 + 0.3 * G.boon('reach'); // (Long Reach: she counts as that much further off)
+    for (let i = 1; i < F.length; i++) if (d < F[i][0]) return G.lerp(F[i - 1][1], F[i][1], G.clamp((d - F[i - 1][0]) / (F[i][0] - F[i - 1][0]), 0, 1));
+    return F[F.length - 1][1];
+  }
+
+  // Its one real blow, as it goes in: Starlight, stagger, boons and relics all answer this and nothing after it.
+  function yumiIn(s, t) {
+    const B = G.boss, main = t.kind === 'body' || t.kind === 'core' || t.kind === 'hand';
+    const first = !s.struck, em = first ? G.moments.strike(s.full) : null, ang = Math.atan2(s.vy, s.vx);
+    if (first) s.mult = farK(G.dist(s.x, s.y, s.ox, s.oy)) * em.mult;
+    if (main && s.open.size) { s.open.add(t.id); return; } // (it is in one part already, as with the Warden's hand and eye: no second blow)
+    // what cannot be bored through (a crystal, a flame) takes some of what the boring would have done
+    const dmg = main ? s.dmg : s.dmg + s.tick * s.max * 0.5;
+    const stag = main && !s.tap ? 0.6 * (s.dmg + s.tick * s.max) / s.dmg : 1; // (a whole drawn arrow's worth of stagger, in this blow)
+    const res = B.damage(Math.max(1, Math.round(dmg * s.mult)), t, { x: s.x, y: s.y, heavy: s.k > 0.4, finisher: s.full || (em && em.mult > 1), dir: G.sign(s.vx), poise: H.poise * Math.max(1, stag), src: s.moon ? 'Special' : null });
+    if (!res) { snd('tink'); if (s.tap) s.dead = true; return; }
+    if (main && !s.tap && !B.toppled && !B.dead && !B.dying) s.open.add(t.id);
+    if (first) {
+      s.struck = true;
+      const gain = s.tap ? C.KY_GAIN[0] * 0.7 : G.lerp(C.KY_GAIN[0], C.KY_GAIN[1], s.k);
+      if (s.spent) G.flow.hit(gain); else P.gain(gain);
+      G.sets.hit(s.moon ? 'special' : s.full ? 'finisher' : 'light', t, s.x, s.y, s.cast);
+      struck(t, s.x, s.y);
+      G.moments.landed(em, s.x, s.y, ang, s.full);
+      if (s.full && G.boon('splitarrow')) splitArrow(Object.assign({}, s));
+      if (s.full && main && G.boon('swthread') && !P.burst && P.stuckN()) { // Moonthread (it is no special of its own: no cast)
+        const ts = B.targets(), list = G.stuck.filter((a) => !a.going && stuckAt(a, ts)).sort((p, q) => q.t - p.t);
+        for (const a of list) a.going = true;
+        P.burst = { list, t: 0.12, n: 0, cast: null, k: C.THREAD_K };
+        snd('swThread');
+      }
+    }
+    G.fx.stop(0.016 + 0.05 * s.k); G.fx.shake(1.5 + 6 * s.k);
+    snd(s.k > 0.4 ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
+    G.fx.hit(s.x, s.y, ang, { heavy: s.full, power: 0.7 + 0.5 * s.k, col: s.full ? GOLD : STAR, hot: HOT });
+    if (s.tap) s.dead = true;
+  }
+
+  function flyYumi(s, dt) {
+    const B = G.boss, z = G.kyudo.size(s.k, s.moon), L = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / L, uy = s.vy / L, N = 4;
+    for (let i = 0; i < N && !s.dead; i++) {
+      s.x += s.vx * s.sp * dt / N; s.y += s.vy * s.sp * dt / N;
+      const hb = { cx: s.x, cy: s.y, hw: z.th, hh: z.th };
+      for (const t of B.targets()) {
+        if (s.dead || s.hit.has(t.id) || !touch(hb, t)) continue;
+        s.hit.add(t.id);
+        yumiIn(s, t);
+      }
+      for (const o of G.hazards.slashables()) {
+        if (s.dead || G.dist(o.x, o.y, s.x, s.y) >= o.r + z.th) continue;
+        o.slash();
+        if (!s.spent) P.gain(C.GAIN_ORB);
+        if (s.tap) s.dead = true;
+      }
+    }
+    // is any of it, head to tail, still inside something it went into? (the body or the eye before a hand)
+    let at = null, spot = null;
+    if (s.open.size && !B.toppled && !B.dead && !B.dying) {
+      for (const t of B.targets()) {
+        if (!s.open.has(t.id) || (at && t.kind === 'hand')) continue;
+        for (let j = 0; j <= 6; j++) {
+          const hb = { cx: s.x - ux * z.len * j / 6, cy: s.y - uy * z.len * j / 6, hw: z.th * 0.6, hh: z.th * 0.6 };
+          if (touch(hb, t)) { at = t; spot = hb; break; }
+        }
+      }
+    }
+    const boring = !!at && s.n < s.max;
+    s.sp += ((boring ? G.lerp(C.KY_BORE[0], C.KY_BORE[1], s.k) * (s.moon ? C.KY_MOON_SLOW : 1) / L : 1) - s.sp) * Math.min(1, dt * (boring ? 50 : 14));
+    if (at) { const b = G.clamp((s.x - at.cx) * ux + (s.y - at.cy) * uy, 0, z.len); s.back = s.back == null ? b : s.back + (b - s.back) * Math.min(1, dt * 30); }
+    s.vort += ((boring ? 1 : 0) - s.vort) * Math.min(1, dt * (boring ? 16 : 9));
+    if (boring && (s.tt -= dt) <= 0) {
+      s.tt = C.KY_GAP;
+      const was = P.stats.dmg;
+      if (B.damage(Math.max(1, Math.round(s.tick * s.mult)), at, { x: spot.cx, y: spot.cy, tick: true, inside: true, dir: G.sign(s.vx), src: s.moon ? 'Special' : s.full ? 'Finishers' : 'Blows' })) {
+        s.n++;
+        const did = P.stats.dmg - was, c = s.moon ? '196,222,255' : s.full ? GOLD : STAR;
+        if (G.settings.numbers && did > 0) G.fx.text(spot.cx + G.rand(-24, 24), spot.cy - 20 - G.rand(0, 18), String(did), { color: c, size: 14 + 4 * s.k, life: 0.45, pop: true });
+        snd('kyTick', { pitch: Math.pow(2, s.n * 0.8 / 12) });
+        G.fx.stop(0.008); G.fx.shake(0.8 + 1.4 * s.k);
+        for (let i = 0; i < 3 + 4 * s.k; i++) { // torn off it and flung round
+          const a = Math.random() * G.TAU, r = 10 + 30 * s.k;
+          G.fx.spawn({ kind: 'spark', x: spot.cx + Math.cos(a) * r, y: spot.cy + Math.sin(a) * r, vx: -Math.sin(a) * 420 + ux * 120, vy: Math.cos(a) * 420 + uy * 120, life: G.rand(0.12, 0.28), size: G.rand(1.2, 2.4), color: Math.random() < 0.5 ? c : HOT });
+        }
+      } else s.open.delete(at.id); // (it cannot be hurt any more: a scene, a new phase)
+    }
+    // out of the far side
+    if (s.was && !at && s.n > 0) {
+      const tx = s.x - ux * z.len * 0.5, ty = s.y - uy * z.len * 0.5, a = Math.atan2(uy, ux), c = s.moon ? '196,222,255' : s.full ? GOLD : STAR;
+      snd('kyOut', { k: s.k });
+      G.fx.shake(2 + 7 * s.k); G.fx.kick(ux * 6 * s.k, uy * 6 * s.k);
+      G.fx.ring(tx, ty, { r0: 8, r1: 40 + 90 * s.k, life: 0.3, color: c, width: 3 + 4 * s.k });
+      G.fx.burst(tx, ty, { n: 8 + Math.round(16 * s.k), color: c, kind: 'spark', angle: a, spread: 0.8, speed: [200, 500 + 500 * s.k], life: [0.15, 0.45], size: [1.6, 3.4] });
+    }
+    s.was = !!at;
+    if (!s.tap && Math.random() < dt * 60) G.fx.spawn({ x: s.x - ux * z.len, y: s.y - uy * z.len + G.rand(-z.th, z.th) * 0.5, vx: 0, vy: G.rand(-30, 30), life: 0.25, size: 2 + 3 * s.k, color: STAR });
+    if (s.y > FLOOR - 4 && s.vy > 0) {
+      s.dead = true;
+      G.fx.burst(s.x, FLOOR - 4, { n: 5 + Math.round(9 * s.k), color: STAR, speed: [100, 460], angle: -Math.PI / 2, spread: 2.4, life: [0.2, 0.5], kind: 'spark', size: [2, 4] });
+      if (s.k > 0.5) G.fx.thud(s.x, FLOOR, 0.4 + 0.5 * s.k, { noCrack: true }); else G.fx.dust(s.x, FLOOR, 2, { speed: [20, 80], size: [3, 6], a: 0.3 });
     }
   }
 
@@ -1099,7 +1457,7 @@
     const ts = G.boss.targets(), at = stuckAt(a, ts);
     b.n++;
     if (!at) return;
-    const dmg = Math.round(C.BURST_DMG[a.heavy ? 1 : 0] * G.dmgMult() * spec());
+    const dmg = Math.round(C.BURST_DMG[a.heavy ? 1 : 0] * (b.k || 1) * G.dmgMult() * spec());
     const res = G.boss.damage(dmg, at.t, { x: at.x, y: at.y, heavy: a.heavy || last, finisher: last, dir: G.sign(at.x - P.x) || P.facing, poise: H.poise });
     if (!res) { G.fx.burst(at.x, at.y, { n: 3, color: STAR, speed: [40, 160], life: [0.1, 0.2], kind: 'spark', size: [1.2, 2] }); return; }
     G.flow.hit(C.ARROW_GAIN);
@@ -1657,6 +2015,10 @@
     // the maul sheds sparks while it is hot
     if (P.heat > 0 && Math.random() < dt * 5 * P.heat) G.fx.spawn({ kind: 'spark', x: P.x + G.rand(-16, 16), y: P.y - G.rand(30, 70), vx: G.rand(-30, 30), vy: -G.rand(60, 200), life: G.rand(0.2, 0.5), size: G.rand(1.2, 2.4), color: P.heat >= C.HEAT_MAX ? GOLD : '255,150,70', grav: -80 });
     if (P.stars && (P.stars.t -= dt) <= 0) P.stars = null;
+    crossStep(dt);
+    debtStep(dt);
+    swapStep(dt);
+    if (P.punch) { P.punch.pop = Math.max(0, P.punch.pop - dt * 6); if ((P.punch.t -= dt) <= 0) P.punch = null; }
     // Eos's Hanging Cut: the line of a full draw stays in the air, shedding gold, and cuts again
     for (let i = P.hangs.length - 1; i >= 0; i--) {
       const h = P.hangs[i], L = h.line;
@@ -1695,7 +2057,7 @@
   // rides the foe), or in the floor or a wall. One lance of a throw pins, and only a thrown one (not a
   // relic's or Mirror Step's).
   function tethers(s) {
-    return s.lance && !s.wave && H.special === 'lance' && s.cast != null && s.cast >= 0 && !(P.pin && P.pin.cast === s.cast) && !P.fly;
+    return s.lance && !s.wave && (H.special === 'lance' || (G.boon('swcross') && !s.form)) && s.cast != null && s.cast >= 0 && !(P.pin && P.pin.cast === s.cast) && !P.fly;
   }
   function pinLance(s, t, wx, wy) {
     const x = t ? s.x : wx, y = t ? s.y : wy;
@@ -1762,6 +2124,7 @@
     cutFx(mx, my, ang, len + 60, 5 + n, STAR, HOT, 0.2);
     if (!skin(H)) G.fx.cut(mx, my, ang, len + 120, 1.4, HOT, HOT, 0.32);
     snd('slash3'); snd(hit ? 'flareHit' : 'tink');
+    if (hit && G.boon('swcross')) crossGo(null); // Crossed Stars
     if (hit) {
       G.fx.stop(0.06 + 0.012 * n); G.fx.shake(7 + 2 * n); G.fx.punch(0.012 + 0.004 * n);
       G.fx.hit(p.wx, p.wy, ang, { heavy: true, thrust: true, power: 0.9 + 0.12 * n, col: full ? GOLD : STAR, hot: HOT });
@@ -1970,7 +2333,7 @@
         struck(t, hx, hy);
       } else { snd('tink'); G.fx.tink(hx, hy, ang); }
     }
-    // the blade is already going home (the katana; the naginata is brought round by its own sweep)
+    // the blade is already going home
     if (H.draw) { P.cast = null; P.recov = { kind: 'noto', t: 0, dur: 0.34, at: 0.6, ang: 0, lvl: 1 }; }
     return true;
   }
@@ -2066,7 +2429,6 @@
     G.fx.burst(a.x, a.y, { n: 14, color: STAR, speed: [30, 210], life: [0.7, 1.5], size: [1.6, 3.2], grav: 90, wob: 110, drag: 1.4, jitter: 18 });
     G.fx.light(a.x, a.y, 240, GOLD, 0.25, 0.5);
     G.fx.text(P.x, P.y - 78, G.T('PERFECT'), { color: GOLD, size: 17, life: 0.9 });
-    if (H.weapon === 'naginata') counterSweep();
   }
   function turned(srcX, src) {
     const c = P.cast, dir = G.sign(srcX - P.x) || P.facing, gx = P.x + dir * 16, gy = P.y - 34;
@@ -2107,44 +2469,270 @@
       arcShot(dx, dy, 1); snd('draw');
     }
     G.feats.bump('turned');
-    if (H.weapon === 'naginata' && !P.seq) counterSweep(); // (v3.0e; in the Still Moment it comes at the click)
   }
 
   // (v3.0e) Aster's Meteor Fist: a lunge, and a short wide burst of light punched out in front
   function meteorFist(c) {
-    const { dx, dy } = c;
-    G.shots.push({ wave: true, arc: true, big: 2.4, x: P.x + dx * 26, y: P.y - 34 + dy * 26, vx: dx * C.ARC_SPEED * 0.55, vy: dy * C.ARC_SPEED * 0.55, t: 0, life: 0.32, hit: new Set(), dmg: Math.round(54 * G.dmgMult() * spec()), cast: P.castN });
+    const { dx, dy } = c, kind = P.fistKind();
+    if (kind !== 'plain') { P.punch = null; startRush(kind, G.sign(dx) || P.facing); return; }
+    G.shots.push({ wave: true, arc: true, big: 2.4, x: P.x + dx * 26, y: P.y - 34 + dy * 26, vx: dx * C.ARC_SPEED * 0.55, vy: dy * C.ARC_SPEED * 0.55, t: 0, life: 0.32, hit: new Set(), cast: P.castN, dmg: Math.round(C.FIST_DMG.plain * G.dmgMult() * spec()), cast: P.castN });
     P.vx = dx * 340;
     snd('slam'); snd('flare');
     G.fx.shake(10); G.fx.punch(0.02);
     G.fx.ring(P.x + dx * 30, P.y - 34 + dy * 30, { r0: 10, r1: 120, life: 0.3, color: HOT, width: 8 });
     G.fx.lines(P.x + dx * 30, P.y - 34 + dy * 30, 12, HOT, { r0: 20, speed: [600, 1200] });
   }
-  // (v3.0e) Lune's Triple Bolt: three heavy bolts in a tight spread, and a hop back
-  function castBolts(dx, dy) {
-    const dmg = Math.round(C.VOLLEY_DMG * 1.6 * G.dmgMult() * spec()); // (16 each; up to 60% more up close, like every arrow)
-    for (const a of [-0.07, 0, 0.07]) {
-      const c = Math.cos(a), s = Math.sin(a);
-      arrow(dx * c - dy * s, dx * s + dy * c, dmg, true, 0.6, true);
-      G.shots[G.shots.length - 1].cast = P.castN;
+  // ---------------------------------------------------------------- (v3.4b) Vesper's Crosscut
+  // Asked: each second weapon its own playstyle. With the twin blades it is which side of the foe she cuts from.
+  // P.cross: { id: the part last cut, side: which side the open half was cut from (-1 left, 1 right, 0 none), open:
+  // how long it has left, n: the X's, t: how long they have left, pop: for the newest }
+  const mainPart = (t) => t.kind === 'body' || t.kind === 'core' || t.kind === 'hand';
+  const crossPart = (id) => { const ts = G.boss.targets(); return ts.find((q) => q.id === id) || ts.find(mainPart) || null; };
+  const CROSS_AT = [[-25, 6], [25, 6], [0, -18]];
+  function crossCut(t, a) {
+    if (!mainPart(t)) return;
+    const gap = P.x - t.cx, side = Math.abs(gap) > 8 ? G.sign(gap) : -a.dir;
+    const X = P.cross || (P.cross = { id: t.id, side: 0, open: 0, n: 0, t: 0, pop: 0 });
+    X.id = t.id; X.t = C.CROSS_KEEP;
+    if (X.n >= C.CROSS_MAX) return;
+    const [ox, oy] = CROSS_AT[X.n], x = t.cx + ox, y = t.cy + oy;
+    if (X.open > 0 && X.side === -side) {
+      X.n++; X.side = 0; X.open = 0; X.pop = 1;
+      snd('xClose', { pitch: Math.pow(2, (X.n - 1) * 3 / 12) });
+      G.fx.glint(x, y, X.n >= C.CROSS_MAX ? 38 : 24, X.n >= C.CROSS_MAX ? GOLD : HOT, 0.2);
+    } else {
+      if (!(X.open > 0)) snd('xOpen');
+      X.side = side; X.open = C.CROSS_T;
     }
-    P.vx = -dx * 240;
-    if (dy > -0.5) { P.vy = Math.min(P.vy, -220); P.onGround = false; P.plat = null; }
-    P.atk = null;
-    P.cast = { kind: 'volley', t: 0, wind: 0, dur: 0.3, dx, dy, thrown: true };
-    snd('arrowHeavy'); snd('flare');
-    muzzle(dx, dy);
   }
-  // (v3.0e) Eos's naginata: a blow turned by Still Point is answered with a sweep all around
-  function counterSweep() {
-    const cx = P.x, cy = P.y - 34, R = 150, dmg = Math.round(60 * G.dmgMult() * spec());
-    for (const t of G.boss.targets()) {
-      const inside = t.r ? G.dist(cx, cy, t.cx, t.cy) < R + t.r : G.circleRect(cx, cy, R, t);
-      if (inside) G.boss.damage(dmg, t, { x: t.cx, y: t.cy, heavy: true, poise: H.poise, dir: G.sign(t.cx - cx) || P.facing });
+  // a crescent landed: every X goes off, one after another
+  function crossGo(cast) {
+    const put = P.stash && P.stash.t > 0 && P.stash.v, X = P.cross || (put && put.cross);
+    if (!X || !X.n || P.xgo) return;
+    P.xgo = { id: X.id, n: X.n, i: 0, t: 0.07, cast };
+    if (P.cross) P.cross = null; else put.cross = null;
+  }
+  function crossStep(dt) {
+    const X = P.cross, g = P.xgo, B = G.boss;
+    if (X) {
+      X.pop = Math.max(0, X.pop - dt * 5);
+      if (X.open > 0 && (X.open -= dt) <= 0) X.side = 0;
+      if ((X.t -= dt) <= 0) P.cross = null;
     }
-    snd('slash3');
-    G.fx.ring(cx, cy, { r0: 20, r1: R, life: 0.3, color: HOT, width: 7 });
-    cutFx(cx, cy, 0, R * 2, 6, STAR, HOT, 0.35);
+    if (!g) return;
+    if (B.toppled || B.dead || B.dying) { P.xgo = null; return; }
+    g.t -= dt;
+    while (g.t <= 0 && g.i < g.n) {
+      const t = crossPart(g.id), i = g.i++, last = g.i === g.n, full = last && g.n >= C.CROSS_MAX;
+      g.t += C.CROSS_GAP + (g.i === g.n - 1 && g.n >= C.CROSS_MAX ? 0.06 : 0); // (a breath before the third)
+      if (!t) continue;
+      const x = t.cx + CROSS_AT[i][0] * (full ? 0 : 1), y = t.cy + (full ? 0 : CROSS_AT[i][1]), L = full ? 420 : 170;
+      const res = B.damage(Math.round((C.CROSS_DMG + (full ? C.CROSS_FULL : 0)) * G.dmgMult() * spec()), t, { x, y, heavy: true, finisher: full, poise: H.poise, dir: G.sign(x - P.x) || P.facing, src: 'Special' });
+      if (!res) { snd('tink'); continue; }
+      if (last) struck(t, x, y);
+      for (const s of [-1, 1]) cutFx(x, y, s * 0.86, L, full ? 13 : 7, full ? GOLD : STAR, HOT, full ? 0.4 : 0.24);
+      G.fx.stop(full ? 0.1 : 0.03); G.fx.shake(full ? 11 : 3.5);
+      G.fx.burst(x, y, { n: full ? 18 : 7, color: full ? GOLD : STAR, kind: 'spark', speed: [160, full ? 760 : 460], life: [0.12, 0.4], size: [1.6, 3.2] });
+      if (full) { snd('xLast'); G.fx.impact(x, y, 0.06); G.fx.punch(0.02); G.fx.ripple(x, y, 220, 0.34, 0.8); }
+      else snd('xCut', { pitch: Math.pow(2, i * 3 / 12) });
+    }
+    if (g.i >= g.n) P.xgo = null;
+  }
+  function drawCross(ctx) {
+    const X = P.cross, g = P.xgo, dark = skin(H);
+    if (!X && !g) return;
+    const t = crossPart((X || g).id);
+    if (!t) return;
+    const put = (i, left, right, a, pop, full) => G.forms.cross(ctx, t.cx + CROSS_AT[i][0], t.cy + CROSS_AT[i][1], 19, left, right, a, pop, full, STAR, HOT, dark);
+    if (g) { for (let i = g.i; i < g.n; i++) put(i, 1, 1, 1, 0, g.n >= C.CROSS_MAX); return; }
+    const k = Math.min(1, X.t);
+    for (let i = 0; i < X.n; i++) put(i, 1, 1, k, i === X.n - 1 ? X.pop : 0, X.n >= C.CROSS_MAX);
+    if (X.open > 0 && X.n < C.CROSS_MAX) put(X.n, X.side < 0, X.side > 0, Math.min(1, X.open) * (0.72 + 0.2 * Math.sin(G.t * 7)), 0, false);
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  }
+
+  // ---------------------------------------------------------------- (v3.4c) Aster's Combinations
+  // P.punch: { list: the last three punches to land ('side', 'up', 'down'), t: how long they stay lit, pop }
+  function loadPunch(kind) {
+    const p = P.punch || (P.punch = { list: [], t: 0, pop: 0 });
+    const was = P.fistKind();
+    p.list.push(kind);
+    if (p.list.length > 3) p.list.shift();
+    p.t = C.PUNCH_T; p.pop = 1;
+    const now = P.fistKind();
+    if (now === 'all' && was !== 'all') snd('pAll'); else snd('pLoad', { kind });
+  }
+  // what Meteor Fist would be now: whichever there is most of, or 'all' for one of each
+  P.fistKind = function () {
+    const L = P.punch ? P.punch.list : [];
+    if (L.length < 3) return 'plain';
+    const n = { side: 0, up: 0, down: 0 };
+    for (const k of L) n[k]++;
+    return n.side && n.up && n.down ? 'all' : n.side > 1 ? 'side' : n.up > 1 ? 'up' : 'down';
+  };
+  // P.rush: the blow under way. { list: what is left of it, dir, t: how far into the first, cast }
+  function startRush(kind, dir) {
+    const D = C.FIST_DMG, hop = { k: 'hop', dur: 0.13, vx: dir * 120, vy: -760 };
+    const side = (dmg, dur) => ({ k: 'side', dur, vx: dir * 1150, vy: 0, dmg }), up = (dmg, dur) => ({ k: 'up', dur, vx: dir * 130, vy: -1020, dmg });
+    const down = (dmg, r) => ({ k: 'down', dur: 0.9, vx: dir * 60, vy: 1650, dmg, r });
+    const list = kind === 'side' ? [side(D.side, 0.22)] : kind === 'up' ? [up(D.up, 0.23)]
+      : kind === 'down' ? (P.onGround ? [hop] : []).concat([down(D.down, C.FIST_R)])
+        : [side(D.all[0], 0.17), up(D.all[1], 0.18), down(D.all[2], C.FIST_R * 1.25)];
+    P.rush = { list, dir, t: 0, cast: P.castN, all: kind === 'all' };
+    P.facing = dir; P.cast = null; P.recov = null; P.atkCd = 0.3;
+    G.fx.shake(6); G.fx.kick(-dir * 5, 0);
+    rushPhase();
+  }
+  function rushPhase() {
+    const r = P.rush, p = r.list[0];
+    r.t = 0; p.hit = new Set();
+    P.vx = p.vx; P.vy = p.vy;
+    if (p.vy) { P.onGround = p.vy > 0 && P.onGround; if (p.vy < 0) P.plat = null; }
+    if (p.k === 'hop') { P.squash = 0.18; return; }
+    // (the pose and the arc of light of an ordinary blow; what it strikes is rushStep's)
+    P.atk = { kind: p.k, idx: 2, heavy: true, thrust: p.k === 'side', t: 0, dur: p.dur + 0.1, a0: 0.0001, a1: Math.min(0.2, p.dur), hit: new Set(), dir: r.dir, swung: true, charge: 0, hold: 0, rush: true, dmg: 0 };
+    slashArc(P.atk, 0);
+    snd('pRush');
+    const ang = Math.atan2(p.vy, p.vx);
+    G.fx.lines(P.x + r.dir * 20, P.y - 34, 9, HOT, { r0: 18, speed: [500, 1000] });
+    G.fx.burst(P.x, P.y - 30, { n: 8, color: r.all ? GOLD : STAR, kind: 'spark', angle: ang + Math.PI, spread: 0.8, speed: [160, 520], life: [0.12, 0.3], size: [1.6, 3] });
+    if (P.onGround) G.fx.dust(P.x - r.dir * 10, P.y, 6, { dir: -r.dir, speed: [80, 320], size: [6, 12], up: 40 });
+  }
+  function rushBlow(p, t, x, y) {
+    const r = P.rush, last = r.list.length === 1;
+    p.hit.add(t.id);
+    if (!G.boss.damage(Math.round(p.dmg * G.dmgMult() * spec()), t, { x, y, heavy: true, finisher: last, lance: last, poise: H.poise, dir: r.dir, src: 'Special' })) { snd('tink'); return false; }
+    G.sets.hit('special', t, x, y, r.cast);
+    if (!r.forged && G.boon('swforge')) { r.forged = true; bank('heat', r.all ? C.HEAT_MAX : C.FORGE_HEAT, C.HEAT_MAX); } // Forge Fists
+    if (last) struck(t, x, y);
+    snd('pBlow');
+    G.fx.stop(last ? 0.1 : 0.06); G.fx.shake(last ? 11 : 6); if (last) G.fx.punch(0.02);
+    G.fx.hit(x, y, Math.atan2(p.vy, p.vx), { heavy: true, power: last ? 1.3 : 1, col: r.all ? GOLD : STAR, hot: HOT });
+    return true;
+  }
+  function rushStep(dt) {
+    const r = P.rush, p = r.list[0], B = G.boss, d = r.dir;
+    r.t += dt;
+    const hb = p.k === 'side' ? { cx: P.x + d * 40, cy: P.y - 34, hw: 46, hh: 34 } : p.k === 'up' ? { cx: P.x + d * 18, cy: P.y - 68, hw: 42, hh: 54 }
+      : p.k === 'down' ? { cx: P.x, cy: P.y - 12, hw: 34, hh: 30 } : null;
+    let met = false;
+    if (hb) {
+      for (const t of B.targets()) {
+        if (!P.rush || p.hit.has(t.id) || !touch(hb, t)) continue;
+        const c = contact(hb, t);
+        if (rushBlow(p, t, c.x, c.y)) met = true;
+      }
+      for (const o of G.hazards.slashables()) if (G.circleRect(o.x, o.y, o.r + 5, hb)) o.slash();
+    }
+    if (P.rush !== r) return;
+    if (met && p.k === 'side') r.t = Math.max(r.t, p.dur - 0.03); // her fist stops where it lands; she does not go through
+    let over = r.t >= p.dur;
+    if (p.k === 'down' && P.onGround && r.t > 0.02) {
+      over = true;
+      const cx = P.x, cy = P.y - 20;
+      for (const t of B.targets()) {
+        if (p.hit.has(t.id) || !(t.r ? G.dist(cx, cy, t.cx, t.cy) < p.r + t.r : G.circleRect(cx, cy, p.r, t))) continue;
+        rushBlow(p, t, t.r ? t.cx : G.clamp(cx, t.cx - t.hw, t.cx + t.hw), t.r ? t.cy : G.clamp(cy, t.cy - t.hh, t.cy + t.hh));
+      }
+      for (const o of G.hazards.slashables()) if (G.dist(o.x, o.y, cx, cy) < p.r + o.r) o.slash();
+      P.squash = -0.28;
+      snd('slam');
+      if (skin(H)) G.skins.mark('thorns', cx, P.y, { R: p.r, heat: r.all ? 3 : 0, life: 0.6 });
+      G.fx.shake(12); G.fx.thud(cx, P.y, r.all ? 2 : 1.4, { col: r.all ? GOLD : STAR });
+      G.fx.ring(cx, P.y - 4, { r0: 16, r1: p.r, life: 0.34, color: r.all ? GOLD : HOT, width: 8 });
+      G.fx.burst(cx, P.y - 6, { n: 10, color: '22,18,32', speed: [150, 520], angle: -Math.PI / 2, spread: 2.2, life: [0.5, 1], size: [4, 9], kind: 'chunk', grav: 1500 });
+    }
+    if (!over) return;
+    r.list.shift();
+    if (r.list.length) { rushPhase(); return; }
+    P.rush = null;
+    P.vx *= 0.25; if (P.vy < 0) P.vy *= 0.3;
+  }
+
+  // ---------------------------------------------------------------- (v3.4d) Eos's Owed Blows
+  // Asked for: "a giant sword with long, slow attacks" and "some sort of creative system around it". A blow that
+  // meets a swing being wound up does not stop it; he takes it later.
+  // P.debt: { list: the health each held blow will cost, t: how long until all of it is due, pop, last }
+  function oweBlow(dmg, src, srcX) {
+    const a = P.atk;
+    if (H.special !== 'reckon' || !a || !a.great || a.swung || a.t <= 0 || P.stun > 0) return false;
+    if (P.debt && P.debt.list.length >= C.OWE_MAX) return false;
+    const d = P.debt || (P.debt = { list: [], t: C.OWE_T, pop: 0, last: null });
+    d.list.push(dmg); d.pop = 1;
+    d.last = { kind: src && src.kind, attack: G.boss.attackName || '' };
+    // it was a hit all the same: for the record, and for what asks that he not be hit
+    P.stats.hits++; G.meta.jot(G.boss.id, G.boss.attackName, 'hit'); G.feats.bump('hurt');
+    P.inv = 0.7; P.squash = Math.min(P.squash, -0.1);
+    const at = G.great.steel(P), x = at.x, y = at.y;
+    G.great.caught(P, G.sign(P.x - srcX) || -P.facing, d.list.length); // (v3.4f)
+    snd('oweHold');
+    G.fx.stop(0.13); G.fx.shake(9); G.fx.impact(x, y, 0.06); G.fx.vig('255,90,60', 0.35, 0.5);
+    G.fx.burst(x, y, { n: 14, color: '255,150,90', kind: 'spark', speed: [120, 520], life: [0.15, 0.4], size: [1.6, 3] });
+    G.fx.burst(x, y, { n: 5, color: '36,16,26', kind: 'chunk', speed: [80, 300], life: [0.4, 0.8], size: [2, 5], grav: 1200 });
+    return true;
+  }
+  // all of it at once, as a blow would take it (it does not knock him back)
+  function payDebt() {
+    const d = P.debt, n = d.list.reduce((s, v) => s + v, 0);
+    P.debt = null;
+    G.great.backfire(P, d.list.length);
+    if (!G.canHurt() || G.boss.toppled || G.debug.god) return;
+    P.hp -= n; G.run.hurtBy(n); P.lastHit = d.last;
+    G.relics.hurt(); G.flow.hurt();
+    if (G.bane('feral')) P.ember = 0;
+    if (G.bane('ravenous')) G.hexes.feed();
+    P.hurtFlash = 1; P.streakT = 0; P.inv = Math.max(P.inv, 0.6); P.healT = 0;
+    snd('owePay'); snd('hurt');
+    G.fx.stop(0.14); G.fx.shake(14); G.fx.flash('255,50,50', 0.26, 0.35); G.fx.impact(P.x, P.y - 30, 0.07);
+    G.fx.shatter(P.x, P.y - 40, '255,120,90', 8 + 4 * n, { r: 220 });
+    fell();
+  }
+  function debtStep(dt) {
+    const a = P.reck, d = P.debt, B = G.boss;
+    if (a) {
+      const gone = P.atk !== a;
+      if (a.landed) { if (gone) P.reck = null; } else if (a.swung && (gone || a.t > a.a1)) {
+        // it met nothing (or was broken off once the blade moved): due now
+        P.reck = null;
+        if (d) { payDebt(); return; }
+      } else if (gone) { P.reck = null; P.ember = Math.min(C.SEG * P.segs, P.ember + C.SEG); P.emberFlash = 1; if (P.sw.used === a.cast) { P.sw.hand = C.SW_HAND[1]; P.sw.on = 0; P.sw.used = -1; } } // never swung: the Starlight comes back
+    }
+    if (!d || !P.debt) return;
+    d.pop = Math.max(0, d.pop - dt * 4);
+    if (!G.canHurt() || B.toppled) { P.debt = null; return; } // the foe is down: nothing is owed
+    // it waits for a Reckoning, and for anything he cannot act in
+    if (P.reck || P.ulting || P.seq || P.grabbed || P.finishing || B.invuln || B.inScene || !B.active || !G.playerControl()) return;
+    const was = Math.ceil(d.t);
+    d.t -= dt;
+    if (d.t > 0 && d.t < 3 && Math.ceil(d.t) !== was) snd('oweTick');
+    if (d.t <= 0) payDebt();
+  }
+  function castReck(dx) {
+    const [wind, act, dur] = C.RECK_T, dir = G.sign(dx) || P.facing;
+    P.facing = dir; P.recov = null; P.cast = null; P.combo = -1; P.comboT = 0;
+    P.atk = P.reck = { kind: 'side', idx: 2, heavy: true, thrust: false, great: true, reck: true, t: 0, dur, a0: wind, a1: wind + act, hit: new Set(), dir, swung: false, quake: false, hold: 0, charge: 0, dmg: 0, cast: P.castN };
+    P.atkCd = dur;
+    snd('reckRise');
+    G.fx.ring(P.x - dir * 20, P.y - 80, { r0: 90, r1: 16, life: wind, color: P.debt ? GOLD : STAR, width: 4 });
+  }
+  function reckSwing(a) {
+    const n = P.debt ? P.debt.list.length : 0;
+    a.owed = n; a.charge = 0.6 * n; // (wider for each, as it is drawn)
+    a.dmg = Math.round((C.RECK_DMG[0] + C.RECK_DMG[1] * n) * G.dmgMult() * spec());
+    slashArc(a, 0);
+  }
+  function reckLanded(a, t, c) {
+    if (a.landed || !mainPart(t)) return;
+    a.landed = true;
+    const n = P.debt ? P.debt.list.length : 0;
+    P.debt = null;
+    G.great.land(a, n, c.x, P); // (v3.4f)
+    if (!n) return;
+    if (G.boon('swsteel')) bank('sheath', n * C.STEEL_N, C.SHEATH_COMBOS); // Paid in Steel
+    snd('reckClear', { n });
+    G.fx.stop(0.1 + 0.05 * n); G.fx.shake(8 + 5 * n); G.fx.punch(0.02 + 0.01 * n); G.fx.impact(c.x, c.y, 0.07); G.fx.slow(0.4, 0.18 + 0.1 * n);
+    G.fx.ripple(c.x, c.y, 180 + 60 * n, 0.4, 0.9);
+    G.fx.shatter(c.x, c.y, '255,150,90', 8 + 4 * n, { hot: HOT, r: 200 + 40 * n });
   }
 
   // A cut thrown across the arena as a crescent of light. (It was Eos's special until v1.7c; now
@@ -2164,7 +2752,7 @@
     if (c.fist) { meteorFist(c); return; }
     if (c.cross) {
       // Crossing Stars: two crescents, one tipped up and one down, crossing as they go
-      for (const t of [-0.17, 0.17]) { const cs = Math.cos(t), sn = Math.sin(t); arcShot(c.dx * cs - c.dy * sn, c.dx * sn + c.dy * cs, 0.75); }
+      for (const t of [-0.17, 0.17]) { const cs = Math.cos(t), sn = Math.sin(t); arcShot(c.dx * cs - c.dy * sn, c.dx * sn + c.dy * cs, C.CROSS_ARC / C.ARC_DMG); Object.assign(G.shots[G.shots.length - 1], { xs: true, cast: P.castN }); }
     } else arcShot(c.dx, c.dy, 1);
     if (G.boon('second')) P.arc2 = { t: 0.16, dx: c.dx, dy: c.dy };
     P.vx -= c.dx * 160;
@@ -2293,6 +2881,7 @@
     }
     dmg = G.relics.blowDmg(dmg); // (Anvil Heart, Ascendant)
     if (G.bane('bloodedge')) dmg += 1; // Bloodied Edge's bane
+    if (oweBlow(dmg, src, srcX)) return false; // (v3.4d: Eos's Owed Blows)
     P.hp -= dmg; P.stats.hits++; G.run.hurtBy(dmg); // (v2.7a: for the recap)
     G.meta.jot(G.boss.id, G.boss.attackName, 'hit'); // (v2.8a: the Boss Journal)
     G.relics.hurt(); // (relics.js: Thorn Crown, Rising Sun, Anvil Heart, the Pearl)
@@ -2303,8 +2892,8 @@
     P.lastHit = { kind: src && src.kind, attack: G.boss.attackName || '' }; // for the defeat screen
     const braced = (!!(P.atk && P.atk.canCharge && !P.atk.swung && P.atk.hold > 0.12) || G.relics.anvil()) && P.hp > 0; // (Anvil Heart: never moved)
     const dir = G.sign(P.x - srcX) || -P.facing;
-    P.inv = C.HURT_INV; P.dashT = 0; P.healT = 0; P.hurtFlash = 1; P.plunge = false;
-    P.drawT = 0; if (!braced) { P.hold = null; P.focus = 0; P.edge = 0; P.strung = 0; P.sun = 0; } // and whatever Focus Eos had gathered is gone
+    P.inv = C.HURT_INV; P.dashT = 0; P.healT = 0; P.hurtFlash = 1; P.plunge = false; P.rush = null;
+    P.drawT = 0; P.kyu = null; if (!braced) { P.hold = null; P.focus = 0; P.edge = 0; P.strung = 0; P.sun = 0; } // and whatever Focus Eos had gathered is gone
     if (braced && G.boon('unbroken') && P.atk) unbroken(P.atk);
     if (H.special === 'starfall') { if (braced && P.atk) heatUp(2); else P.heat = Math.max(0, (P.heat || 0) - 2); } // (v3.1k: Heat)
     P.fly = null;
@@ -2324,6 +2913,12 @@
     G.fx.hurt(P.x, P.y - 22, dir, STAR);
     G.flow.hurt();
     snd('hurt');
+    fell();
+    return true;
+  };
+
+  // what a loss of health ends in: one of the things that catch a hero at nothing, or the end
+  function fell() {
     if (P.hp <= 0 && G.boon('dawn') && !P.dawnUsed) {
       // Second Dawn: survive the killing blow once per trial
       P.dawnUsed = true; P.hp = 1; P.inv = 2.6;
@@ -2347,8 +2942,7 @@
       revived(G.T('ASHES'));
     }
     if (P.hp <= 0) { P.hp = 0; die(); } else G.moments.hurt();
-    return true;
-  };
+  }
 
   function revived(word) {
     snd('heal');
@@ -2377,6 +2971,15 @@
     for (let i = G.shots.length - 1; i >= 0; i--) {
       const s = G.shots[i];
       s.t += dt;
+      if (s.form == null) s.form = !!H.form;
+      shotForm = s.form;
+      if (s.yumi) {
+        flyYumi(s, dt);
+        shotForm = null;
+        const b = G.kyudo.size(s.k, s.moon).len + 60; // (all of it has to be out of sight)
+        if (s.dead || s.x < G.cam.x - b || s.x > G.cam.x + G.W + b || s.y < -300 || s.t > s.life) G.shots.splice(i, 1);
+        continue;
+      }
       if (Math.random() < dt * 14) G.costumeFx('trail', s.x, s.y, Math.atan2(-s.vy, -s.vx)); // (v2.8a: a costume's trail)
       // step in two halves so a fast shot cannot skip through a thin target
       for (let k = 0; k < 2 && !s.dead; k++) {
@@ -2404,7 +3007,7 @@
               struck(t, s.x, s.y);
               G.moments.landed(em, s.x, s.y, Math.atan2(s.vy, s.vx), s.heavy);
               if (s.heavy && !s.split && G.boon('splitarrow')) splitArrow(s);
-              if (H.special === 'burst') stick(s, t);
+              if (!s.form && H.id === 'lune' && (!H.form || G.boon('swthread'))) stick(s, t);
             } else snd('tink');
             if (!s.heavy) s.dead = true; // only the heavy arrow pierces
             continue;
@@ -2415,7 +3018,13 @@
             G.fx.hit(s.x, s.y, Math.atan2(s.vy, s.vx), { thrust: true, col: STAR, hot: HOT });
           } else if (res) {
             if (tethers(s)) pinLance(s, t);
-            if (s.lance) G.sets.hit('special', t, s.x, s.y, s.cast);
+            if (s.lance || (s.arc && s.cast != null)) G.sets.hit('special', t, s.x, s.y, s.cast); // (v3.4b: Crossing Stars and Meteor Fist never counted as the special)
+            if (s.xs) crossGo(s.cast);
+            if (s.xs) { // (v3.4b: two land at once; the X's are what should be seen)
+              G.fx.stop(0.04); G.fx.shake(4); snd('flareHit');
+              G.fx.hit(s.x, s.y, Math.atan2(s.vy, s.vx), { power: 0.7, col: STAR, hot: HOT });
+              continue;
+            }
             G.fx.stop(0.07); G.fx.shake(9);
             snd('flareHit');
             G.fx.ring(s.x, s.y, { r0: 10, r1: 120, life: 0.35, color: HOT, width: 8 });
@@ -2441,6 +3050,7 @@
       if (!s.dead && tethers(s) && (s.x < G.WALL_L + 10 || s.x > G.WALL_R - 10) && s.y > 30) { pinLance(s, null, G.clamp(s.x, G.WALL_L + 10, G.WALL_R - 10), s.y); s.dead = true; snd('tink'); }
       // gone once it leaves the view (the view moves in the camp)
       if (s.dead || s.x < G.cam.x - 100 || s.x > G.cam.x + G.W + 100 || s.y < -200 || s.t > (s.life || 2)) G.shots.splice(i, 1);
+      shotForm = null;
     }
   };
 
@@ -2465,6 +3075,7 @@
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (const s of G.shots) {
+      if (s.yumi) { G.kyudo.drawShot(ctx, s, STAR, HOT, skin(H)); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
       if (s.wave) {
         // Crescent: an arc of light that fades as it travels
         const k = s.arc ? Math.min(1, (s.life - s.t) / 0.12) : 1 - s.t / s.life;
@@ -2504,6 +3115,7 @@
       ctx.drawImage(G.fx.glow(STAR), x - 34, y - 34, 68, 68);
     }
     drawSigs(ctx);
+    drawCross(ctx); // (v3.4b)
     drawStuck(ctx); // (v3.1f)
     ctx.globalCompositeOperation = 'source-over';
   };
@@ -2668,7 +3280,7 @@
       if (s.t < 0) continue; // a finisher's arc appears when its wind-up ends
       const k = s.t / s.dur;
       const head = G.ease.outCubic(Math.min(1, k * 2.4));
-      const alpha = Math.pow(1 - k, 1.3);
+      const alpha = Math.pow(1 - k, 1.3) * (s.dim || 1); // (dim, v3.4f: the greatsword's own weight is what is seen, not its light)
       let cx, cy, R, a0, a1;
       ctx.save();
       ctx.translate(P.x, P.y);
@@ -2699,6 +3311,7 @@
         if (s.idx === 1) { a0 = 1.2; a1 = -1.2; }
         if (s.heavy) { a0 = -1.95; a1 = 1.5; }
       }
+      if (s.flat) { ctx.translate(0, cy); ctx.scale(1, 0.34); cy = 0; R = 92; } // (v3.4d: level, seen from the side)
       if (s.rev) { const t0 = a0; a0 = a1; a1 = t0; } // (v3.0e: the twin blades' second cut)
       R *= rs;
       const end = G.lerp(a0, a1, head);
@@ -2729,7 +3342,9 @@
       if (a.kind === 'draw') { const w = C.DRAW_WAIT[a.lvl - 1]; return { kind: 'noto', t: 0, dur: w + 0.14, at: w / (w + 0.14), ang: Math.atan2(a.dy, Math.abs(a.dx)), lvl: a.lvl }; }
       return { kind: 'home', t: 0, dur: 0.2, at: 0.92, from: swingAngle(Object.assign({}, a, { t: a.a1 })), up: a.kind === 'up' };
     }
+    if (a.kind === 'shot' && a.yumi != null) return { kind: 'zan', kneel: a.kneel && a.yumi > 0, t: 0, dur: 0.3 + 0.4 * a.yumi, at: 2, dx: a.dx, dy: a.dy };
     if (a.kind === 'shot') return { kind: a.heavy ? 'spin' : 'drop', t: 0, dur: a.heavy ? 0.4 : 0.22, at: 0.05, dx: a.dx, dy: a.dy };
+    if (a.great) { const stuck = a.kind === 'side' && !a.flat && (!a.heavy || !!a.reck) && P.onGround; return { kind: 'great', stuck, t: 0, dur: stuck ? 0.66 : 0.5, at: stuck ? 0.32 : 2, from: a.flat ? 0.05 : swingAngle(Object.assign({}, a, { t: a.a1 })) }; }
     if (a.thrust) return { kind: 'thrust', t: 0, dur: 0.24, at: 2 };
     // (v2.6f) an up or down cut (or one from the air) used to have no way back: the weapon jumped to rest
     // in a tenth of a second. Now it is carried back from where the cut ended.
@@ -2741,7 +3356,8 @@
   }
   function recoverFx(r) {
     const f = P.facing;
-    if (r.kind === 'fin') {
+    if (r.kind === 'great') G.great.pull(P); // (v3.4f)
+    else if (r.kind === 'fin') {
       // the flick: light thrown off the blade
       const x = P.x + f * 50, y = P.y - 22;
       snd('glint');
@@ -2788,6 +3404,10 @@
     }
     // bow
     const aimA = Math.atan2(r.dy, Math.max(0.001, Math.abs(r.dx)));
+    if (r.kind === 'zan') {
+      const c0 = Math.cos(aimA), s0 = Math.sin(aimA), q = sm((u - 0.42) / 0.58);
+      return { fx: G.lerp(0.5 + c0 * 13.5, rest.fx, q), fy: G.lerp(SH + s0 * 13.5, rest.fy, q), bx: G.lerp(-2 - c0 * 14, rest.bx, q), by: G.lerp(SH - s0 * 14 + 1, rest.by, q), ang: toRest(aimA, q), pull: 0, len: 0, twang: Math.max(0, 0.4 - u) };
+    }
     let ang;
     if (r.kind === 'spin') ang = G.lerp(aimA, rest.ang + G.TAU, sm(u));           // once round on its way down
     else ang = u < 0.4 ? G.lerp(aimA, aimA + 0.5, sm(u / 0.4)) : toRest(aimA + 0.5, sm((u - 0.4) / 0.6));
@@ -2801,9 +3421,19 @@
   // overhead and falls; the second rides that weight back up from where the first ended; the
   // finisher is drawn further back from the top of the second and comes down hardest.
   // The wind-up is there to be seen: the blade is carried to the top before anything falls.
+  // (v3.4f) the greatsword is drawn a little ahead of its blow, so that the freeze of a hit finds the blade in the foe
+  // and not still behind him. (The blow itself lands exactly when it did.)
+  // The rising cut and the one below him start in front of him, so they lead by less: they would be past the foe already.
+  const greatWin = (a) => (a.kind === 'down' || (a.heavy && !a.reck && a.kind === 'side') ? [a.a0 - 0.01, a.a0 + 0.12] : [a.a0 - 0.08, a.a0 + 0.06]);
+  const greatU = (a) => { const [s, e] = greatWin(a), u = G.clamp((a.t - s) / (e - s), 0, 1); return 1 - (1 - u) * (1 - u); };
   function swingAngle(a) {
     let w0 = -3.4, a0 = -1.9, a1 = 1.3;
-    if (a.thrust) { w0 = a0 = a1 = -0.05; }
+    if (a.great && a.kind !== 'down') {
+      if (a.kind === 'up') { w0 = -2.7; a0 = -2.95; a1 = -0.35; }
+      else if (a.reck) { w0 = -1.9; a0 = -2.3; a1 = 0.56; }
+      else if (a.heavy) { w0 = 0.3; a0 = 0.54; a1 = -2.3; } // it drags, then rises
+      else { w0 = -2.5; a0 = -2.8; a1 = 0.56; }
+    } else if (a.thrust) { w0 = a0 = a1 = -0.05; }
     else if (a.kind === 'up') { if (a.heavy) { w0 = 0.9; a0 = 0.5; a1 = -2.9; } else { w0 = -3.5; a0 = -2.9; a1 = -0.5; } }
     else if (a.kind === 'down') { w0 = -0.4; a0 = 0.2; a1 = 2.7; }
     else if (a.heavy) { w0 = -1.7; a0 = -2.7; a1 = 1.5; }
@@ -2819,6 +3449,7 @@
       else if (a.idx === 1) { w0 = -2.5; a0 = -2.3; a1 = 0.2; }
       else { w0 = 2.6; a0 = 0.8; a1 = -2.2; }
     }
+    if (a.great) { const s = greatWin(a)[0]; return a.t < s ? G.lerp(w0, a0, G.ease.outCubic(G.clamp(a.t / s, 0, 1))) + (a.heavy ? Math.sin(a.t * 70) * 0.018 : 0) : G.lerp(a0, a1, greatU(a)); }
     if (a.t < a.a0) return G.lerp(w0, a0, G.ease.outCubic(G.clamp(a.t / a.a0, 0, 1))) + (a.heavy ? G.rand(-0.06, 0.06) : 0);
     // the cut itself, inside the active window. A blade that is falling gathers speed and then is
     // caught; one that is rising leaves fast and slows as it climbs. Gravity decides which.
@@ -2828,11 +3459,21 @@
   }
 
   // Where the feet go: [front foot, back foot].
+  // The roll: how far through it is (0 to 1), or 0. She curls into a ball about BALL (in her own frame) and goes
+  // once over about that. Curled up she is longer than she is thick (BALL_R: half of each), so the middle rises and
+  // sinks as she turns, to keep her on the floor. The bow does not turn: see weapon().
+  const rolling = (s) => (s.roll && s.dashT > 0 ? Math.max(0.001, Math.min(1, s.roll.t / C.ROLL_T)) : 0);
+  const BALL = [9, -14], BALL_R = [17.5, 10];
+  const KNEEL = 12.2; // how far her hips come down, sitting back on her heels
   function footTargets(s, st) {
+    if (rolling(s)) return [[5, -5], [3, -4.5]]; // drawn up, the knees to her chest
+    if (kneeling(s)) return [[-5.6, -5], [-9, -5]]; // both knees down in front, the feet tucked under behind (the knees come from the hips: see leg)
     if (s.dash) return [[-12, -7], [-5, -2]];
     // Eos thrown along her cut, or holding where it left her: a long, low lunge
     if (st.lunge && s.onGround && ((s.atk && s.atk.kind === 'draw') || (s.recov && s.recov.kind === 'noto' && s.recov.t < s.recov.dur * s.recov.at && Math.abs(s.vx) <= 40))) return [[11.5, 0], [-11, 0]];
     if (!s.onGround) return s.vy < 0 ? [[5.5, -9], [-7.5, -3]] : [[4.5, -3], [-6.5, -7]];
+    const gb = s.hero && s.hero.weapon === 'greatsword' || (s.atk && s.atk.great) ? greatBody(s) : null;
+    if (gb && (s.atk || Math.abs(s.vx) <= 40)) { const sh = Math.abs(s.vx) > 40 ? Math.sin(s.runT) * 2 : 0; return [[gb.f + sh, 0], [gb.b - sh, 0]]; } // planted, dragging his feet if he moves
     if (Math.abs(s.vx) > 40) {
       const p = s.runT;
       return [[Math.sin(p) * 10.5, -Math.max(0, Math.cos(p)) * 7], [Math.sin(p + Math.PI) * 10.5, -Math.max(0, Math.cos(p + Math.PI)) * 7]];
@@ -2843,11 +3484,78 @@
     return [[st.stance, 0], [-st.stance, 0]];
   }
 
+  // (v3.4f) Eos's whole body in a swing of the greatsword: where his feet are, how he leans, how low he is and how his
+  // chest turns. It goes back with the blade, is thrown after it, and has to pull it out again.
+  function greatBody(s) {
+    const a = s.atk, r = s.recov, rise = (z) => z.heavy && !z.reck && z.kind === 'side';
+    if (a && a.kind !== 'shot' && a.kind !== 'down') {
+      const s0 = greatWin(a)[0], w = smooth(a.t / s0), go = greatU(a);
+      if (a.t < s0) {
+        if (rise(a)) return { f: 8, b: -13, lean: 0.38 * w, low: 10 * w, turn: 0.1 * w };
+        if (a.kind === 'up') return { f: 6, b: -11, lean: 0.16 * w, low: 8 * w, turn: -0.06 * w };
+        if (a.flat) return { f: 5, b: -13, lean: -0.2 * w, low: 7 * w, turn: -0.2 * w };
+        return { f: a.reck ? 7 : 5, b: -13, lean: (a.reck ? -0.36 : -0.28) * w, low: (a.reck ? 5 : 3) * w, turn: -0.1 * w };
+      }
+      if (rise(a)) return { f: 12, b: -9, lean: G.lerp(0.38, -0.34, go), low: G.lerp(10, 0, go), turn: -0.1 * go };
+      if (a.kind === 'up') return { f: 7, b: -9, lean: G.lerp(0.16, -0.2, go), low: G.lerp(8, 1, go), turn: 0 };
+      if (a.flat) return { f: 12, b: -12, lean: G.lerp(-0.2, 0.26, go), low: 8, turn: G.lerp(-0.2, 0.18, go) };
+      return { f: 14, b: -12, lean: G.lerp(a.reck ? -0.36 : -0.28, a.reck ? 0.48 : 0.4, go), low: G.lerp(4, a.reck ? 11 : 9, go), turn: 0.1 * go };
+    }
+    if (r && r.kind === 'great' && r.stuck && !s.dash) {
+      const u = r.t / r.dur;
+      if (u < r.at) return { f: 13, b: -12, lean: 0.4 - 0.08 * Math.sin(r.t * 30), low: 9, turn: 0.06 };
+      const k = 1 - smooth((u - r.at) / (1 - r.at));
+      return { f: G.lerp(5.5, 11, k), b: G.lerp(-5.5, -13, k), lean: -0.3 * Math.sin(Math.PI * Math.min(1, (u - r.at) / 0.4)) * k, low: 7 * k, turn: -0.08 * k };
+    }
+    return null;
+  }
   // Where the hands and weapon are: front hand (fx, fy), back hand (bx, by), weapon angle and length.
   // (v2.6f) the pose at rest, with the hero's idle move on top while one is running
   function weaponPose(h, s, breath) {
     const W = weaponPose0(h, s, breath);
     return s.fidget && !s.atk && !s.recov && !s.cast && s.onGround ? fidgetPose(h, s.fidget, W) : W;
+  }
+  // (v3.4d) the greatsword: carried on his shoulder, both hands on the grip. Its sweep goes round level, so it is
+  // seen end on as it passes (lenK: how much of its length shows). roll: 1 as carried, -1 turned
+  // over, edge up.
+  function greatPose(h, s, SH, breath, air) {
+    const two = (fx, fy, ang, o) => Object.assign({ fx, fy, bx: fx - Math.cos(ang) * 6.5, by: fy - Math.sin(ang) * 6.5, ang, len: 36, behind: ang < -1.7 }, o);
+    const a = s.atk, rest = () => two(5, -27.5 + breath * 0.3, -2.5);
+    if (a && a.kind !== 'shot') {
+      if (a.flat) {
+        const k = G.lerp(-1, 1, greatU(a));
+        return { fx: 1 + 11 * k, fy: SH + 7, bx: 1 + 5 * k, by: SH + 7.5, ang: k < 0 ? 0.05 - Math.PI : 0.05, len: 36, lenK: Math.abs(k), roll: k < 0 ? -1 : 1, behind: k < 0 };
+      }
+      const ang = swingAngle(a);
+      return two(1 + Math.cos(ang) * 10.5, SH + Math.sin(ang) * 10.5, ang, { roll: a.heavy && !a.reck && a.kind === 'side' ? -1 : 1 });
+    }
+    if (s.stun > 0) return two(4, SH - 3, -2.75);
+    if (s.recov && !s.dash && s.recov.kind === 'great') {
+      const r = s.recov, w = r.stuck ? r.at : 0, u = smooth((r.t / r.dur - w) / (1 - w)), q = rest(); // (stuck: it is fast in the floor, and wrenched at)
+      const ang = r.from + (r.from > 1.5 ? G.angDiff(r.from, -2.5) : -2.5 - r.from) * u + (w && u <= 0 ? Math.sin(r.t * 58) * 0.025 * Math.min(1, r.t / 0.12) : 0);
+      return two(G.lerp(1 + Math.cos(ang) * 10.5, q.fx, u * u), G.lerp(SH + Math.sin(ang) * 10.5, q.fy, u * u), ang);
+    }
+    if (s.dash) return two(-3, -30, -2.95);
+    if (air) return two(5, -29, s.vy < 0 ? -2.35 : -2.1);
+    return rest();
+  }
+  // One greatsword pose to the next, so that none is jumped to: from whatever was last drawn into the wind-up of a
+  // swing, and out of it on the way back to rest. The blade always goes over the top, never down through the floor.
+  const overTop = (a) => { while (a > Math.PI / 2) a -= Math.PI * 2; while (a <= -Math.PI * 1.5) a += Math.PI * 2; return a; };
+  function greatEase(R, W, a, recov, rdt) {
+    const key = a || recov, L = R.great;
+    if (L && key && key !== R.greatKey && !(a && a.swung)) { R.greatFrom = Object.assign({}, L); R.greatT = 0; }
+    R.greatKey = key;
+    R.greatT = (R.greatT || 0) + rdt;
+    const F = R.greatFrom, u = !F || !key || (a && a.swung) ? 1 : smooth(a ? a.t / (a.a0 * 0.75) : R.greatT / 0.24);
+    const to = { fx: W.fx, fy: W.fy, bx: W.bx, by: W.by, ang: W.ang, lenK: W.lenK == null ? 1 : W.lenK, roll: W.roll == null ? 1 : W.roll };
+    if (u < 1) {
+      for (const k in to) if (k !== 'ang') to[k] = G.lerp(F[k], to[k], u);
+      to.ang = G.lerp(overTop(F.ang), overTop(W.ang), u);
+      to.behind = to.ang < -1.7;
+    } else if (!key && L) to.roll = G.lerp(L.roll, to.roll, 1 - Math.exp(-15 * rdt));
+    R.great = to;
+    return Object.assign({}, W, to);
   }
   function weaponPose0(h, s, breath) {
     const a = s.atk, air = !s.onGround, run = !air && Math.abs(s.vx) > 40;
@@ -2862,6 +3570,7 @@
       if (wk(h) === 'maul') return { fx, fy, bx: fx - Math.cos(ang) * 7.5, by: fy - Math.sin(ang) * 7.5, ang, len: 34 };
       return { fx: 5, fy: SH - 14 * k, bx: -5, by: -22, ang: -1.25 * k, pull: 0, len: 0 };
     }
+    if (h.weapon === 'greatsword') return greatPose(h, s, SH, breath, air);
     if (s.cast && !a) { const p = castPose(h, s.cast, SH); if (p) return p; }
     if (s.stun > 0 && !a) {
       // knocked back: arms flung out, the weapon thrown wide
@@ -2889,7 +3598,6 @@
       if (s.dash) return { fx: -6, fy: -27, bx: -2, by: -29, ang: Math.PI - 0.12, len: 36 };
       if (air) return { fx: 7, fy: -28, bx: -5, by: -27, ang: s.vy < 0 ? -0.75 : 2.3, len: 36 };
       if (run) return { fx: -1 + sw * 3, fy: -24, bx: 2 - sw * 4, by: -25, ang: 2.85, len: 36 };
-      if (h.weapon === 'naginata') return { fx: 7, fy: -25 + breath * 0.3, bx: 4, by: -33, ang: -1.32, len: 36 }; // (v3.0e: stood upright, the blade high)
       return { fx: 6.5, fy: -22.5 + breath * 0.3, bx: -4, by: -25, ang: 2.55, len: 36 };
     }
     if (wk(h) === 'maul') {
@@ -2898,6 +3606,29 @@
       else if (s.dash) { ang = Math.PI - 0.35; fx = -2; fy = -29; }
       else if (s.plunge) { ang = -1.75; fx = 2 + Math.cos(ang) * 10.5; fy = SH - 4 + Math.sin(ang) * 10.5; return { fx, fy, bx: fx - Math.cos(ang) * 7.5, by: fy - Math.sin(ang) * 7.5, ang, len: 34 }; }
       return { fx, fy, bx: fx - Math.cos(ang) * 7.5, by: fy - Math.sin(ang) * 7.5, ang, len: 34, behind: !a };
+    }
+    // the yumi: raised over her head, then drawn wide as it comes down, the string hand back past her ear. Let go,
+    // both arms stay flung open, and she holds it there a moment (the 'zan' recovery).
+    if (h.weapon === 'yumi') {
+      const open = (q) => {
+        const ang = Math.atan2(q.dy, Math.max(0.001, Math.abs(q.dx))), c = Math.cos(ang), sn = Math.sin(ang);
+        return { fx: 0.5 + c * 13.5, fy: SH + sn * 13.5, bx: -2 - c * 14, by: SH - sn * 14 + 1, ang, pull: 0, len: 0 };
+      };
+      if (s.kyu && !a) {
+        const q = s.kyu, ang = Math.atan2(q.dy, Math.max(0.001, Math.abs(q.dx))), c = Math.cos(ang), sn = Math.sin(ang);
+        const k = G.clamp(q.t / C.KY_FULL, 0, 1), e = smooth(q.t / 0.12), pull = (0.8 * smooth(q.t / 0.6) + 0.2 * k) * (q.re > 0 ? 1 - 0.65 * smooth(q.re / 0.2) : 1);
+        const lift = 10 * Math.sin(Math.PI * G.clamp((q.t - 0.06) / 0.5, 0, 1)) * Math.abs(c), shake = k >= 1 ? Math.sin(G.t * 47) * 0.16 : 0;
+        const fx = G.lerp(11, 0.5 + c * 13.5, e), fy = G.lerp(-27, SH + sn * 13.5, e) - lift + shake, back = 5.8 + 13 * pull;
+        return { fx, fy, bx: fx - c * back, by: fy - sn * back, ang: G.lerp(0.42, ang, e), pull, len: 0 };
+      }
+      if (a && a.kind === 'shot' && a.swung && a.yumi != null) return Object.assign(open(a), { twang: Math.max(0, 1 - a.t / 0.3) });
+      if (!a) {
+        // carried tipped forward, its foot behind her and clear of the floor
+        if (s.dash) return { fx: -1, fy: -29, bx: -6, by: -27, ang: 0.95, pull: 0, len: 0 };
+        if (air) return { fx: 10, fy: -30, bx: -4, by: -26, ang: s.vy < 0 ? 0.3 : 0.55, pull: 0, len: 0 };
+        if (run) return { fx: 9 + sw * 1.5, fy: -27, bx: -3.5 - sw * 3, by: -25.5, ang: 0.7, pull: 0, len: 0 };
+        return { fx: 11, fy: -27 + breath * 0.3, bx: -3.5, by: -25.5, ang: 0.42, pull: 0, len: 0 };
+      }
     }
     // bow
     if (a && a.kind === 'shot') {
@@ -2920,6 +3651,10 @@
   const fidgetIn = (u, a, b) => smooth(G.clamp(u / a, 0, 1)) * (1 - smooth(G.clamp((u - (1 - b)) / b, 0, 1)));
   function fidgetPose(h, f, W) {
     const u = G.clamp(f.t / f.dur, 0, 1), SH = -35;
+    if (h.weapon === 'greatsword') { // brought down off his shoulder, and looked along
+      const e = fidgetIn(u, 0.34, 0.34), ang = G.lerp(W.ang, -0.62, e), fx = G.lerp(W.fx, 9, e), fy = G.lerp(W.fy, -27, e);
+      return Object.assign({}, W, { fx, fy, bx: fx - Math.cos(ang) * 6.5, by: fy - Math.sin(ang) * 6.5, ang, behind: ang < -1.7 });
+    }
     if (wk(h) === 'sword') {
       const e = fidgetIn(u, 0.24, 0.26), turn = Math.sin(G.clamp((u - 0.3) / 0.4, 0, 1) * Math.PI * 2) * 0.3;
       return Object.assign({}, W, { fx: G.lerp(W.fx, 10, e), fy: G.lerp(W.fy, -31, e), bx: G.lerp(W.bx, 3, e), by: G.lerp(W.by, -29, e), ang: G.lerp(W.ang, -0.3 + turn, e) });
@@ -2932,7 +3667,7 @@
     if (wk(h) === 'bow') {
       const e = fidgetIn(u, 0.2, 0.25), let0 = 0.62;
       const pull = u < let0 ? 0.4 * smooth(G.clamp((u - 0.25) / 0.3, 0, 1)) : 0, twang = u >= let0 ? Math.max(0, 1 - (u - let0) / 0.16) : 0;
-      const aim = -0.12, c = Math.cos(aim), sn = Math.sin(aim), fx1 = 0.5 + c * 12.5, fy1 = SH + 4 + sn * 12.5;
+      const aim = -0.12, c = Math.cos(aim), sn = Math.sin(aim), fx1 = 0.5 + c * 12.5, fy1 = SH + (h.weapon === 'yumi' ? 0 : 4) + sn * 12.5;
       return { fx: G.lerp(W.fx, fx1, e), fy: G.lerp(W.fy, fy1, e), bx: G.lerp(W.bx, fx1 - c * (5 + 8 * pull), e), by: G.lerp(W.by, fy1 - sn * (5 + 8 * pull), e),
         ang: G.lerp(W.ang, aim, e), pull: pull * e, len: 0, twang: twang * e };
     }
@@ -2946,6 +3681,7 @@
     const cue = (k, at, fn) => { if (!f.cues[k] && f.t >= at * f.dur) { f.cues[k] = true; fn(); } };
     if (H.id === 'aster') { cue('down', 0.3, () => { snd('stepHeavy'); P.squash = Math.min(P.squash, -0.05); }); cue('up', 0.74, () => snd('heave')); }
     else if (H.id === 'lune') { cue('pull', 0.3, () => snd('draw')); cue('let', 0.62, () => snd('tink')); }
+    else if (H.weapon === 'greatsword') cue('heft', 0.1, () => snd('heave'));
     else if (H.id === 'eos') { cue('out', 0.25, () => snd('tink')); cue('click', 0.62, () => snd('sheath', { soft: true })); }
     else if (H.id === 'vesper') cue('turn', 0.45, () => snd('glint'));
   }
@@ -3159,51 +3895,6 @@
     ctx.fillStyle = G.rgba(gold ? GOLD : h.hot, 0.98); poly(ctx, [0.6, -2.6, 3, 0, 0.6, 2.6, -1.8, 0]); ctx.fill();
     ctx.restore();
   }
-  // (v3.0e) Eos's naginata: a long dark haft with a curved blade at the end, held near the middle
-  function drawNaginata(ctx, W, h, st, gold) {
-    ctx.save();
-    ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
-    const L = W.len + 16, c = gold ? GOLD : h.col;
-    ctx.strokeStyle = '#0a0610'; ctx.lineWidth = 3.6; line(ctx, -30, 0, L, 0);
-    ctx.strokeStyle = st.plate; ctx.lineWidth = 1.8; line(ctx, -30, 0, L, 0);
-    ctx.strokeStyle = G.rgba(c, 0.8); ctx.lineWidth = 1; for (const bx of [-20, -4, 12]) line(ctx, bx, -1.8, bx, 1.8);
-    ctx.fillStyle = G.rgba(c, 1); poly(ctx, [-33, 0, -30, -2.2, -27, 0, -30, 2.2]); ctx.fill(); // the butt
-    ctx.fillStyle = st.dark; ctx.fillRect(L - 3, -2.8, 4, 5.6); // the collar
-    if (skin(h)) { G.skins.glaive(ctx, L, gold); ctx.restore(); return; }
-    glowAt(ctx, c, L + 12, -1, 22, 0.5);
-    ctx.fillStyle = G.rgba(gold ? GOLD : h.hot, 1);
-    poly(ctx, [L, -2.2, L + 8, -3.4, L + 16, -5.6, L + 23, -9.4, L + 18, -2.6, L + 8, 2.4, L, 2.2]); ctx.fill();
-    ctx.strokeStyle = G.rgba(c, 0.95); ctx.lineWidth = 0.8; line(ctx, L + 1, -0.6, L + 17, -4);
-    ctx.restore();
-  }
-  // (v3.0e) Lune's crossbow: a dark stock, a short steel prod across its end, the string drawn to the nut
-  function drawCrossbow(ctx, W, h, a, st, gold) {
-    ctx.save();
-    ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
-    const c = gold ? GOLD : h.col;
-    glowAt(ctx, c, 4, 0, gold ? 26 : 18, gold ? 0.7 : 0.35);
-    ctx.fillStyle = '#150d26'; poly(ctx, [-18, -2.4, 15, -2, 15, 2, -12, 2.6, -18, 5.6]); ctx.fill(); // the stock
-    ctx.strokeStyle = G.rgba(c, 0.9); ctx.lineWidth = 0.9; line(ctx, -16, -2.2, 14, -1.8);
-    for (const sgn of [-1, 1]) { // the prod
-      ctx.strokeStyle = '#150d26'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(13, 0); ctx.quadraticCurveTo(14, sgn * 5, 11, sgn * 9); ctx.stroke();
-      ctx.strokeStyle = G.rgba(c, 1); ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.moveTo(14, sgn * 0.6); ctx.quadraticCurveTo(15, sgn * 5, 11.8, sgn * 9.2); ctx.stroke();
-    }
-    if (skin(h)) G.skins.thorny(ctx, [[12, -5, 5, -4], [12, 5, 5, 4], [2, 2, -2, 6], [-8, -2, -3, -5]], gold);
-    const nx = 4 - 7 * (W.pull || 0);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = G.rgba(h.hot, 0.8); ctx.lineWidth = 0.8;
-    ctx.beginPath(); ctx.moveTo(11, -9); ctx.lineTo(nx, 0); ctx.lineTo(11, 9); ctx.stroke();
-    if (a && !a.swung) { // the bolt in its groove
-      ctx.strokeStyle = G.rgba(a.heavy ? GOLD : h.hot, 1); ctx.lineWidth = a.heavy ? 2.4 : 1.8;
-      line(ctx, nx, 0, nx + 18, 0);
-      ctx.fillStyle = ctx.strokeStyle; poly(ctx, [nx + 17, -2.4, nx + 23, 0, nx + 17, 2.4]); ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.restore();
-  }
-
   function drawMaul(ctx, W, h, st, gold, heat, pop) {
     ctx.save();
     ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
@@ -3442,7 +4133,10 @@
     ctx.restore();
   }
 
-  function backLune(ctx, h, st, sw, hip, qa) {
+  // (low: where the floor is in her own frame as she kneels; the coat tails lie back along it rather than through it)
+  // (len: how much of their length they hang, folded in for the roll)
+  function backLune(ctx, h, st, sw, hip, qa, low, len) {
+    const lay = (p) => { const over = Math.max(0, p[1] - low); return [p[0] - over * 1.1, p[1] - over]; };
     const col = h.col;
     // quiver across the back (qa: it swings on its strap)
     ctx.save();
@@ -3455,8 +4149,8 @@
     ctx.restore();
     // two long coat tails
     ctx.fillStyle = st.dark; ctx.strokeStyle = G.rgba(col, 0.55); ctx.lineWidth = 0.8;
-    poly(ctx, [-3, hip - 1, 0, hip - 1, -3.4 - sw.b * 1.1, hip + 10, -8.6 - sw.c * 1.3, hip + 19]); ctx.fill(); ctx.stroke();
-    poly(ctx, [0.4, hip - 1, 3.2, hip - 1, 1.4 - (sw.b + sw.c) * 0.4, hip + 15]); ctx.fill(); ctx.stroke();
+    poly(ctx, [-3, hip - 1, 0, hip - 1].concat(lay([-3.4 - sw.b * 1.1 * len, hip + 10 * len]), lay([-3.4 - (5.2 + sw.c * 1.3) * len, hip + 19 * len]))); ctx.fill(); ctx.stroke();
+    poly(ctx, [0.4, hip - 1, 3.2, hip - 1].concat(lay([1.4 - (sw.b + sw.c) * 0.4 * len, hip + 15 * len]))); ctx.fill(); ctx.stroke();
   }
   function bodyLune(ctx, h, st) {
     const col = h.col, hip = -24;
@@ -3584,7 +4278,8 @@
     // (v2.8a) a costume's own tones over the hero's (costumes.js)
     const st = h.costume ? (h.costume.st || (h.costume.st = Object.assign({}, STYLE[h.id], h.costume.style))) : STYLE[h.id], col = h.col, id = h.id;
     const a = s.atk, air = !s.onGround, sp = Math.abs(s.vx);
-    const run = !air && sp > 40, idle = !air && !run && !a;
+    const ru = rolling(s), tuck = ru ? smooth(ru / 0.22) * (1 - smooth((ru - 0.8) / 0.2)) : 0;
+    const run = !air && sp > 40 && !ru && !(a && a.great), idle = !air && !run && !a && !ru;
     const ph = PHASE[id] || 0;
     const breath = idle ? Math.sin(G.t * 3 + ph) : 0;
     const gold = s.primed || !!(a && a.heavy) || !!(s.recov && s.recov.lvl >= 3);
@@ -3635,14 +4330,20 @@
       if (isFinite(p.x) && isFinite(p.y)) R.anc = { dx: p.x - s.x, dy: p.y - s.y, t: G.t };
     };
     ctx.save();
-    ctx.translate(s.x, s.y);
+    const great = h.weapon === 'greatsword', gb = great && !air ? greatBody(s) : null, brace = great && R && s === P ? G.great.brace() : 0;
+    ctx.translate(s.x + (R && s === P ? G.great.skidX() : 0), s.y); // (v3.4f: the skid of a held blow, as drawn only)
     ctx.scale(s.facing * SC * turnW, SC);
+    const M1 = great && ctx.getTransform ? ctx.getTransform() : null; // (his feet on the floor: what the blade goes into)
     const c = s.cast, lean0 = s.dash ? 0.42 : G.clamp(s.vx * s.facing / h.run, -1.6, 1.6) * 0.13;
     let leanT = lean0;
     if (c && !a) leanT = c.kind === 'lance' ? (c.thrown ? 0.3 : -0.16) : c.kind === 'slam' ? 0.34 : c.kind === 'arc' ? 0.24 : -0.12; // rock back to wind up, fall into the throw
     else if (s.stun > 0) leanT = -0.32;
+    else if (gb) leanT = gb.lean;
     else if (s.healT > 0) leanT = 0.1;
     else if (h.draw && a && a.kind === 'draw') leanT = 0.5; // thrown forward along the cut
+    else if (ru) leanT = 0;
+    else if (s.kyu && !a) leanT = s.dash ? 0.04 : kneeling(s) ? 0 : -0.04;
+    else if (kneeling(s)) leanT = 0;
     else if (a && a.kind === 'shot') leanT = a.swung ? lean0 - 0.11 * Math.max(0, 1 - (a.t - a.a0) / 0.1) : lean0 + 0.04; // the bow kicks her back as it looses
     else if (a) {
       // the body goes with the swing: it rocks back as the weapon is carried up, and drives in behind the cut
@@ -3652,9 +4353,19 @@
     else if (h.draw && s.recov && s.recov.kind === 'noto' && !s.dash) leanT = s.recov.t < s.recov.dur * s.recov.at ? 0.32 : 0.08;
     else if (h.draw && s.hold && s.focus > 0.12 && s.onGround && !s.dash) leanT = 0.2;
     else if (s.fidget) leanT = lean0 + (wk(h) === 'maul' ? 0.1 : 0.035) * fidgetIn(G.clamp(s.fidget.t / s.fidget.dur, 0, 1), 0.3, 0.28);
+    if (brace) leanT -= 0.16 * brace;
     const drawing = !!(a && a.kind === 'draw');
     const leanNow = ease('lean', leanT, c || drawing ? 45 : a ? 38 : s.recov ? 14 : 22); // (v2.6f: back from a blow over more frames, was 30)
     ctx.rotate(leanNow);
+    let flat = null; // (her frame as it was before the roll turned it)
+    if (ru && ctx.getTransform) {
+      ctx.beginPath(); ctx.rect(-120, -200, 240, 200.5); ctx.clip(); // (nothing of it is drawn under the floor)
+      flat = ctx.getTransform();
+      const turn = G.TAU * smooth(ru), up1 = BALL_R[1] + (BALL_R[0] - BALL_R[1]) * Math.abs(Math.sin(turn)) - 5 * Math.max(0, -Math.sin(turn)); // (head up, what is under her is only her feet)
+      ctx.translate(G.lerp(BALL[0], 0, tuck), G.lerp(BALL[1], -up1, tuck));
+      ctx.rotate(turn);
+      ctx.translate(-BALL[0], -BALL[1]);
+    }
     // Eos sinks into her stance, lower with each mark, and lowest of all in the lunge after a draw
     let crouchT = 0;
     if (h.draw && !air) {
@@ -3663,7 +4374,8 @@
       else if (c && (c.kind === 'arc' || c.kind === 'guard')) crouchT = 3;
       else if (s.hold && s.focus > 0.12 && !s.dash) crouchT = 3 + 0.8 * focusMark(s.focus);
     }
-    const crouch = h.draw ? ease('crouch', crouchT, drawing ? 60 : 22) : 0;
+    const kneel = h.weapon === 'yumi' && (ru > 0 || kneeling(s));
+    const crouch = h.weapon === 'yumi' ? ease('crouch', kneel ? KNEEL : 0, kneel ? 11 : 16) : great ? ease('crouch', air ? 0 : Math.min(12, (gb ? gb.low : 0) + 5 * brace), a ? 30 : 16) : h.draw ? ease('crouch', crouchT, drawing ? 60 : 22) : 0;
     // (v2.5c) a squash that presses the hero down is taken mostly in the knees (see sink), not by
     // squeezing the whole figure; a stretch (a jump) still stretches it
     // (v2.5d) the drawn squash eases into a landing over a few frames, as knees bend, instead of the
@@ -3684,11 +4396,11 @@
     // (v2.6f) a blow finished on the ground, the weight settles back into the stance: a small dip
     if (R && rdt > 0) { const was = R.pAtk; R.pAtk = !!a; if (was && !a && !air) { kick('sink', h.heavy ? 30 : 18); kick('ch', h.heavy ? 20 : 11); } }
     const bob = run ? Math.abs(Math.sin(s.runT)) * 1.3 : 0;
-    const hip = Math.min(-13, -24 + bob + crouch + sink + ws * ws * 0.35);
+    const hip = Math.min(-13 + (crouch > 11 ? crouch - 11 : 0), -24 + bob + crouch + sink + ws * ws * 0.35);
     // -- the chest rides the hips a beat late; the spine bows and stretches about the hips
     const chest = soft(spr('ch', 0, 16, 0.36), -2.5, 4);
     kick('ch', land * 0.022 + hit * 45 - dvy * 0.01 + (foot ? (h.heavy ? 9 : 4) : 0));
-    const spine = G.clamp(spr('sp', run ? 0.03 : 0, 10, 0.45), -0.16, 0.16) - ws * 0.02 + breath * 0.008;
+    const spine = G.clamp(spr('sp', (run ? 0.03 : 0) + (gb ? gb.turn : 0), gb ? 20 : 10, 0.45), gb ? -0.26 : -0.16, gb ? 0.26 : 0.16) - ws * 0.02 + breath * 0.008 + 1.45 * tuck;
     kick('sp', -dvx * 0.0013 + land * 0.0005 + hit * 0.6);
     const upY = hip + 24 - breath * 0.5 + chest;
     const upper = () => { ctx.translate(hipX, upY - 24); ctx.rotate(spine); ctx.translate(0, 24); };
@@ -3703,6 +4415,11 @@
     const c1 = G.clamp(spr('c1', swayT, 12, 0.42), -9, 9);
     const c2 = G.clamp(spr('c2', c1, 9.5, 0.34), -9, 9);
     const c3 = G.clamp(spr('c3', c2, 7.5, 0.28), -10, 10);
+    if (great && R) { // (v3.4f) everything loose on him is thrown after the blade
+      const on = !!(a && a.great && a.t >= greatWin(a)[0]);
+      if (on && !R.gSw) { const up = a.heavy && !a.reck ? -1 : 1; kick('c1', -70); kick('c2', -95); kick('c3', -125); kick('sink', 34 * up); kick('ch', 24 * up); kick('ht', -2.4 * up); }
+      R.gSw = on;
+    }
     kick('c1', dvx * 0.008); kick('c2', dvx * 0.012); kick('c3', dvx * 0.018);
     const sw = { a: c1, b: c2, c: c3 };
     // -- each hero's own hanging and riding pieces
@@ -3737,6 +4454,7 @@
     }
     const feet = R ? [[ease('f0x', ft[0][0], fr), ease('f0y', ft[0][1], fr)], [ease('f1x', ft[1][0], fr), ease('f1y', ft[1][1], fr)]] : ft;
     const rollT = (i) => {
+      if (kneel) return 0.9; // up on the toes
       if (s.dash) return i ? 0.5 : 0.95;
       if (air) return s.vy < 0 ? (i ? 0.8 : 0.5) : (i ? 0.7 : 0.25);
       if (run) return runRoll(s.runT + (i ? Math.PI : 0));
@@ -3769,7 +4487,7 @@
     upper();
     if (skin(h)) G.skins.back(ctx, h, sw);
     if (id === 'vesper') backVesper(ctx, h, st, sw, -24);
-    else if (id === 'lune') backLune(ctx, h, st, sw, -24, qa);
+    else if (id === 'lune') backLune(ctx, h, st, sw, -24, qa, crouch > 1 ? -crouch - 0.6 : 99, 1 - 0.65 * tuck);
     else if (id === 'eos') backEos(ctx, h, st, sw, -24);
     ctx.restore();
     leg(1);
@@ -3778,6 +4496,7 @@
     ctx.save();
     upper();
     let W = weaponPose(h, s, breath);
+    if (R && h.weapon === 'greatsword') W = greatEase(R, W, a, s.recov, rdt);
     if (R) {
       if (a || s.flT > 0 || s.cast || s.recov || R.wang == null) {
         R.wfx = W.fx; R.wfy = W.fy; R.wbx = W.bx; R.wby = W.by; R.wang = W.ang;
@@ -3798,12 +4517,16 @@
       }
     }
     W.fy -= LIFT; W.by -= LIFT;
+    if (great) { // the lean moves his hands; the blade still falls where the swing says
+      const t = leanNow * 0.85 + spine * 0.8, bx = W.bx - W.fx, by = W.by - W.fy, cs = Math.cos(-t), sn = Math.sin(-t);
+      W = Object.assign({}, W, { ang: W.ang - t, bx: W.fx + bx * cs - by * sn, by: W.fy + bx * sn + by * cs });
+    }
     if (W.sy != null) { W.sy -= LIFT; W.hy -= LIFT; }
     // -- (v2.5c) what is carried at rest swings on its own: the weapon on the hand like a pendulum
     // (pushed the way the body's change of speed throws its far end), the hands bounce, a free hand
     // trails, and Eos's sheath swings from her belt. Never in a swing, a shot, a cast or on the way
     // back from one: those are shown exactly, to match the cuts they draw.
-    const wfree = !a && !(s.flT > 0) && !s.cast && !s.recov && !(s.stun > 0) && !(s.healT > 0) && !s.plunge && !(s.hold && s.focus > 0.12);
+    const wfree = !a && !(s.flT > 0) && !s.cast && !s.recov && !(s.stun > 0) && !(s.healT > 0) && !s.plunge && !s.kyu && !(s.hold && s.focus > 0.12);
     if (wk(h) === 'blade') {
       let sh = 0;
       if (K) {
@@ -3838,6 +4561,14 @@
         else { W.bx += bhx; W.by += bhy + wy * 0.6; }
       }
     }
+    // (the roll: where the bow is, in her frame before it turned, and so where her hands go in the one that has)
+    let held = null;
+    if (flat) {
+      held = { fx: G.lerp(W.fx, 0, tuck), fy: G.lerp(W.fy + crouch, -17, tuck), ang: G.lerp(W.ang, 1.35, tuck) };
+      const p = ctx.getTransform().inverse().multiply(flat).transformPoint(new DOMPoint(held.fx, held.fy));
+      const t2 = Math.min(1, tuck * 1.5);
+      W = Object.assign({}, W, { fx: p.x, fy: p.y, bx: G.lerp(W.bx, p.x - 3, t2), by: G.lerp(W.by, p.y + 2, t2) });
+    }
     const shY = SHY - breath * 0.25; // the shoulders rise a little more than the chest as she breathes in
     const arm = (front) => {
       const sx = front ? (id === 'aster' ? 6.4 : 3) : (id === 'aster' ? -6 : -2.6), held = front !== !!W.swap, tx = held ? W.fx : W.bx, ty = held ? W.fy : W.by;
@@ -3862,11 +4593,65 @@
       ctx.fillStyle = front ? st.hi : st.plate;
       ctx.beginPath(); ctx.arc(k.ex, k.ey, A[2] * 0.62, 0, G.TAU); ctx.fill();
     };
+    // (v3.4f) the greatsword: what of it is in the floor is hidden, its swing leaves a smear of itself, and it comes
+    // apart with what he owes. With two cracks a Reckoning raises all the pieces as one great blade, which never
+    // reaches further in front of him than the blow does.
+    const greatDraw = () => {
+      const live = !!R && s === P, d = live ? s.debt : null, held = live && a && G.great.held(a);
+      const n = held || (d ? d.list.length : 0); // (once it is paid, the sword is whole)
+      const o = { pop: d ? d.pop : 0, strain: d ? 1 - G.clamp(d.t / C.OWE_T, 0, 1) : 0, stump: live && G.great.away(), size: 1 };
+      if (live && a && a.reck && n >= 2 && (held || !a.landed)) {
+        o.strain = 0.6; o.size = G.lerp(1, 4.2, smooth((a.t - 0.06) / 0.34));
+      }
+      if (live && a && a.reck && n === 1) o.strain = Math.max(o.strain, 4.5 * smooth((a.t - a.a0 + 0.1) / 0.1)); // one crack: it opens as it falls
+      let V = W;
+      if (M1 && live) {
+        // where the sword really is, from his feet: the great blade stops at his real reach, and lies on the floor
+        const M = M1.inverse().multiply(ctx.getTransform()), p = M.transformPoint({ x: W.fx, y: W.fy }), turn = Math.atan2(M.b, M.a);
+        let g = W.ang + turn;
+        if (o.size > 1) {
+          const ahead = Math.max(20, (6 + 0.95 * 102 * (1 + 0.25 * G.boon('reach')) * h.reach * 1.3) / SC - p.x), down = 6 - p.y;
+          if (!air && Math.sin(g) > 0) g = Math.min(g, Math.atan2(down, ahead));
+          o.thick = o.size * 0.7; // (no longer than his reach, but as heavy as it was)
+          if (Math.cos(g) > 0.05) o.size = G.clamp((ahead / Math.cos(g) - 6) / 68, 1, o.size);
+          V = Object.assign({}, W, { ang: g - turn });
+        }
+        G.great.mark(s.x + s.facing * p.x * SC, s.y + p.y * SC, g, o.size);
+      }
+      ctx.save();
+      if (M1 && !air) { const T = ctx.getTransform(); ctx.setTransform(M1); ctx.beginPath(); ctx.rect(-500, -800, 1000, 801); ctx.clip(); ctx.setTransform(T); }
+      const gw = a && a.great ? greatWin(a) : null;
+      if (R && gw && o.size < 1.5 && a.t >= gw[0] && a.t < gw[1] + 0.05) {
+        const ga = ctx.globalAlpha;
+        for (let j = 4; j >= 1; j--) {
+          const t = a.t - j * 0.013;
+          if (t < gw[0] || t > gw[1]) continue;
+          const q = greatPose(h, Object.assign({}, s, { atk: Object.assign({}, a, { t }) }), -35, 0, air);
+          ctx.globalAlpha = ga * 0.1 * (5 - j);
+          G.forms.greatsword(ctx, Object.assign({}, q, { fy: q.fy - LIFT, ang: q.ang - leanNow * 0.85 - spine * 0.8 }), 0, false, gold, h.col, h.hot, skin(h), { ghost: true });
+        }
+        ctx.globalAlpha = ga;
+      }
+      G.forms.greatsword(ctx, V, n, a && a.reck, gold && o.size < 1.5, h.col, h.hot, skin(h), o);
+      ctx.restore();
+    };
     const weapon = () => {
+      if (s.sw && !s.vanish) G.forms.swap(ctx, W, s.ready && swapWants(), s.sw.open > 0, s.sw.hand / C.SW_HAND[1], h.hot, skin(h), h.id === 'aster' ? 1.9 : 1); // (v3.4e: hers are wide of her fists)
       if (h.weapon === 'twin') drawSword(ctx, W, h, gold); // (v3.0e: the second weapons, each drawn as itself)
-      else if (h.weapon === 'gauntlet') drawGauntlet(ctx, W.fx, W.fy, W.ang, h, st, gold, 1.3);
-      else if (h.weapon === 'naginata') drawNaginata(ctx, W, h, st, gold);
-      else if (h.weapon === 'crossbow') drawCrossbow(ctx, W, h, a, st, gold);
+      else if (h.weapon === 'gauntlet') {
+        drawGauntlet(ctx, W.fx, W.fy, W.ang, h, st, gold || (s.punch && P.fistKind() === 'all'), 1.3);
+      }
+      else if (great) greatDraw();
+      else if (h.weapon === 'yumi' && flat) {
+        // she rolls round the bow: it stays level in her hands, the string eased, and comes up with her
+        ctx.save(); ctx.setTransform(flat);
+        const k = s.kyu ? G.clamp(s.kyu.t / C.KY_FULL, 0, 1) : 0, pull = (W.pull || 0) * (1 - tuck);
+        G.kyudo.drawBow(ctx, held, h, { k, nock: tuck < 0.25 && !!s.kyu, moon: s.moon, pull, nx: -5.8 - 13 * pull }, k >= 1, skin(h));
+        ctx.restore();
+      } else if (h.weapon === 'yumi') {
+        const nock = s.kyu || (a && a.kind === 'shot' && !a.swung), k = s.kyu ? G.clamp(s.kyu.t / C.KY_FULL, 0, 1) : nock ? G.clamp(a.t / a.a0, 0, 1) * (a.yumi || 0) : 0;
+        G.kyudo.drawBow(ctx, W, h, { k, nock, moon: s.moon, pull: W.pull || 0, twang: W.twang, nx: -Math.hypot(W.fx - W.bx, W.fy - W.by) }, gold || k >= 1, skin(h));
+      }
       else if (wk(h) === 'sword') drawSword(ctx, W, h, gold);
       else if (wk(h) === 'maul') drawMaul(ctx, W, h, st, gold, s.heat || 0, s.heatFx || 0);
       else if (wk(h) === 'blade') { drawScabbard(ctx, W, h, st, s.hold ? focusMark(s.focus || 0) : 0, s.sheath || 0); drawKatana(ctx, W, h, gold); }
@@ -3891,8 +4676,8 @@
     upper();
     // the head: on its neck, tipping about it
     ctx.save();
-    ctx.translate(hx, hy - breath * 0.35);
-    ctx.translate(1, -41); ctx.rotate(ht); ctx.translate(-1, 41);
+    ctx.translate(hx, hy - breath * 0.35 + 6 * tuck); // (in the roll, her chin goes down to her chest)
+    ctx.translate(1, -41); ctx.rotate(ht + 0.9 * tuck); ctx.translate(-1, 41);
     if (id === 'vesper') headVesper(ctx, h, st, hood);
     else if (id === 'aster') headAster(ctx, h, st);
     else if (id === 'eos') headEos(ctx, h, st, hat);
@@ -3946,9 +4731,9 @@
   // numbers, pose and arc as a real one, with nothing to hit.
   G.drawHeroAs = function (ctx, h, st) {
     const keep = { H, STAR, HOT, shots: G.shots, stuck: G.stuck }, kp = {};
-    for (const k of ['x', 'y', 'facing', 'slashes', 'pin', 'stars', 'fly', 'hangs']) kp[k] = P[k];
+    for (const k of ['x', 'y', 'facing', 'slashes', 'pin', 'stars', 'fly', 'hangs', 'cross', 'xgo']) kp[k] = P[k];
     H = h; STAR = h.col; HOT = h.hot; G.shots = st.shots; G.stuck = [];
-    Object.assign(P, { x: st.x, y: st.y, facing: st.facing, slashes: st.slashes, pin: null, stars: null, fly: null, hangs: [] });
+    Object.assign(P, { x: st.x, y: st.y, facing: st.facing, slashes: st.slashes, pin: null, stars: null, fly: null, hangs: [], cross: null, xgo: null });
     try {
       drawTail(ctx, h, st.scarf);
       drawBody(ctx, h, st);
@@ -3963,9 +4748,11 @@
   };
   G.heroAttack = function (h, i) {
     const c = h.combo[i], heavy = i === 2, idx = i;
+    if (h.weapon === 'yumi') return { kind: 'shot', idx, heavy, yumi: [0.15, 0.5, 1][i], t: 0, a0: c.wind, a1: c.wind + 0.08, dur: c.wind + 0.3, cd: c.cd + 0.2, dx: 1, dy: 0, dir: 1, swung: false };
     if (wk(h) === 'bow') return { kind: 'shot', idx, heavy, t: 0, a0: c.wind, a1: c.wind + 0.08, dur: c.wind + 0.3, cd: c.cd + 0.1, dx: 1, dy: 0, dir: 1, swung: false };
-    return { kind: 'side', idx, heavy, t: 0, a0: c.wind, a1: c.wind + c.act, dur: c.dur, cd: Math.max(c.cd, c.dur) + 0.05, dir: 1, swung: false, sweep: !!h.heavy && !heavy, charge: 0,
-      arc: { kind: 'side', dir: 1, heavy, idx, t: -c.wind, dur: heavy ? 0.3 : 0.19, reach: h.reach, thick: h.thick, thrust: h.weapon === 'gauntlet' && !heavy } };
+    const great = h.weapon === 'greatsword';
+    return { kind: 'side', idx, heavy, great, flat: great && idx === 1, t: 0, a0: c.wind, a1: c.wind + c.act, dur: c.dur, cd: Math.max(c.cd, c.dur) + 0.05, dir: 1, swung: false, sweep: !!h.heavy && !heavy, charge: 0,
+      arc: { kind: 'side', dir: 1, heavy, idx, flat: great && idx === 1, rev: great && heavy, t: -c.wind, dur: heavy ? 0.3 : 0.19, reach: h.reach, thick: h.thick, thrust: h.weapon === 'gauntlet' && !heavy } };
   };
 
   // Draw any hero in any pose (used by the character sheet in tools and handy for future screens).
@@ -4037,14 +4824,17 @@
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    const blink = P.inv > 0 && P.iframes <= 0 && !(P.fadeT > 0) && Math.floor(G.t * 28) % 2 === 0;
+    const blink = P.inv > 0 && P.iframes <= 0 && !(P.fadeT > 0) && !G.great.brace() && Math.floor(G.t * 28) % 2 === 0;
     if (blink) ctx.globalAlpha = 0.35;
     if (P.fadeT > 0) ctx.globalAlpha = 0.28 + 0.1 * Math.sin(G.t * 9); // Fade: half there
-    P.primed = H.draw ? (P.sheath || 0) >= C.SHEATH_COMBOS : P.combo === (H.chain || 3) - 2 && P.comboT > 0 && !P.atk;
+    P.primed = H.weapon === 'yumi' ? false : H.draw ? (P.sheath || 0) >= C.SHEATH_COMBOS : P.combo === (H.chain || 3) - 2 && P.comboT > 0 && !P.atk;
     P.dash = P.dashT > 0 || !!P.fly;
     if (!P.vanish) { drawTail(ctx, H, P.scarf); drawBody(ctx, H, P); }
     ctx.globalAlpha = 1;
     drawSlashes(ctx);
+    if (P.debt && !P.vanish) G.forms.debt(ctx, P.x, P.y - 112, P.debt.list, P.debt.t, C.OWE_T, P.debt.pop, skin(H)); // (v3.4d: whichever weapon he holds)
+    // (v3.4c) Aster's lit punches, over her head so that nothing she does hides them
+    if (P.punch && !P.vanish) G.forms.knuckles(ctx, P.x, P.y - 106, P.facing, P.punch.list, P.fistKind(), Math.min(1, P.punch.t), P.punch.pop, STAR, HOT, skin(H));
 
     // mend channel
     if (P.healT > 0) {

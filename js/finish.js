@@ -66,7 +66,7 @@
     if (G.state !== 'fight' || P.ulting || P.dead || P.hidden || !B.core) return false;
     P.finishing = true; FN.busy = true; FN.played = true; FN.skipped = false;
     P.atk = null; P.cast = null; P.recov = null; P.dashT = 0; P.plunge = false; P.healT = 0; P.flT = 0;
-    P.vx = 0; P.vy = 0; P.stun = 0; P.hold = null; P.focus = 0; P.drawT = 0; P.edge = 0; P.hush = 0;
+    P.vx = 0; P.vy = 0; P.stun = 0; P.hold = null; P.kyu = null; P.rush = null; P.focus = 0; P.drawT = 0; P.edge = 0; P.hush = 0;
     P.iframes = 9; P.plat = null;
     const H = P.hero, c = { x: B.core.x, y: B.core.y, r: B.core.r || 40 };
     P.facing = G.sign(c.x - P.x) || P.facing;
