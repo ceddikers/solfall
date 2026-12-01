@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.2r.
+Version 3.3d.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -117,6 +117,137 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## The Wardrobe and the corrupted skins (v3.3b)
+
+The Wardrobe has a screen of its own. Open it from your hero's bay in the Hall of Echoes, or from the hero screen. It
+shows every look each hero has, large and moving, and **Try an attack** plays a combo in it. A locked look can be
+seen too, with a line on how it is won. Dressing a hero does not change who you play, and no longer rerolls relics.
+Keyboard, mouse and gamepad all work (`js/closet.js`).
+
+Each hero has a corrupted skin: cracked dark armour, a violet wound, one black candle and one gold eye. Since v3.3d,
+beating Oren in a run wins it for the hero you used. Until he is first met in a run it is a black shape marked ???.
+To look at them now, run the game from this computer and add `?skins` to the address. Nothing from that is saved.
+
+- **Vesper**: a broken horn with the candle on its stump, a scarf of tendrils. Torn cuts that drip, a barbed lance
+  that takes hold, black crescents. In Thousand Stars the cuts hang in the air and all open on the last blow.
+- **Aster**: an overgrown, spined arm. Smears and splashes of ichor. Starfall throws up thorns, taller with Heat.
+  Worldbreaker opens a wound in the floor.
+- **Lune**: half a cracked mask under a black moon. Splinters that take root, and thorn flowers when they burst.
+  Moonfall's moon is black and weeps.
+- **Eos**: a split hat with eyes in its shadow. Cuts of torn ink, and draws that leave a rip. Horizon's rips all
+  close on the last cut.
+
+Every ultimate ends on a short flash of gold and a soft bell. Second weapons are redrawn too. Attacks, arrows and
+dashes sound a little lower with a quiet layer over them, and specials and ultimates have a layer for each hero.
+Sounds you react to are unchanged, and so are the gold on a finisher, Heat, the sheath and arrow nocks.
+
+It is all in `js/skins.js` and changes only the look and the sound. Black shapes are remembered as they are drawn,
+and boss warnings underneath are drawn again inside them. `tools/skin-check.js` checks this and the Wardrobe;
+`tools/skin-shots.js` makes the stills (both through `tools/run-page.html`, in a throwaway browser profile). The same
+24-second fight against the Knight came out identical in and out of every skin, with both weapons. Drawing took about
+as long either way.
+
+
+## The last fight can be another boss (v3.3d)
+
+After the sixth trial the last portal opens on Sol or on Oren. The list, the odds and the road's signs are in
+`js/finals.js`; another final joins by being added to `G.finals.LIST`. The game never states any of this.
+
+- **Who it is.** Until Sol has been beaten once, always Sol. After that, Oren's chance is 20 / 40 / 60 / 80 / 90% with
+  0 / 1 / 2 / 3 / 4 or more corrupted portals won that run. One hidden roll (`run.finalRoll`) is made as the run
+  begins and saved with it, so a corrupted win can still change the answer until you go in. A daily trial draws from
+  its day alone. The map shows ??? until the portal opens.
+- **What the road shows.** It goes by the corrupted wins, never the roll: five candles, one burning black for each;
+  the music half a semitone lower and more black drips each time; from two, sometimes a figure with five lights in
+  the mist, gone when you come near; after a corrupted win, sometimes a word from the merchant. None of it before Sol
+  has been beaten or in a daily trial. Oren's portal is dark, and its candles go out as you walk up.
+  On a copy run from this computer, `?candles=3` shows the road as after three; it changes nothing else.
+- **Either one wins the run**, opens that hero's second weapon, counts for Ascension and gives 6 mastery. There is one
+  rise again a run, from the start of the phase you fell in (it was never reset between runs; now it is).
+- **Beating Oren** in a run, on any difficulty, wins the corrupted skin for the hero used. The end screen shows it,
+  with a button to wear it. It also wins his relic and puts five candles over the hero in the Hall. Practice, god
+  mode and tests win nothing. On the public page the proving ring does not list him until he is met in a run.
+- **The Last Candle** (relic): five flames, each adding 5% damage. A hit puts one out; a perfect dodge relights one.
+  Kindled: 7% each. Awakened: a mend relights two. Ascendant: 9% each, and a fight's first hit puts none out.
+- **Also:** four feats, his Journal pages (built by `tools/build-journal.py`), a fourth pounce in Rampage on
+  Ascension +3, and Japanese for all of v3.3 (`js/lang/ja-vigil.js`). He has no aspects and no corrupted version.
+
+**Mastery**, for each hero: 1 for a trial, a corrupted portal or Aurel's duel; 6 for the last fight (1, 3 for the run
+and 2 for the final). The costumes come at 3 and 10. The Wardrobe said a run gave 4; it now says the last fight gives 6.
+
+**Checked** (`tools/finals-check.js`): the odds over 20,000 runs at each step, saving and loading the roll, 200 daily
+trials, every hero through both finals' wins (the fight itself ended by the test), all that is won and what must not
+be, the rise again in three phases, the relic at each stage, Rampage's pounces, and that no new phrase lacks Japanese.
+
+**Not done:** nobody has played a whole run to him. The lowered music has not been listened to, the relic's
+strength has not been measured in fights, and no one who reads Japanese has checked the translation.
+
+## Oren, the Last Vigil: how it ends (v3.3c)
+
+It is all in `js/vigil-end.js`, after `js/vigil.js`. To go straight to it, run the game from this computer with
+`?finale` on the address and practise against Oren "From phase III" (his second): he starts just above 12%.
+
+- **The hold.** At 12% of his bar nothing can hurt him more. His gold eye opens, he throws himself into the middle
+  and drives his sword-leg through the floor. The corruption tears up out of his back: five ledges, and one of his
+  black flames on each.
+- **The climb.** Turn the flames gold from the lowest up, five hits each (a heavy blow counts as two). Only the next
+  one can be struck, and its thorns open only when you are close, so Lune climbs too. Each takes a fifth of what he
+  has left and clears the air. A hit or a fall loses nothing. The trunk strikes sideways where an eye opens (two
+  eyes, two blows, the second a ledge up or down). Drops fall from the ledge above, to one side of you. Staying on
+  the floor brings spears with two gaps, never in the same places. All of it does one damage.
+- **The last blow.** It burns off him from the top, and he holds himself open. E nearby, or any hit, begins the
+  hero's own. Vesper runs the beast out of him on one thrust. Aster drives it into the floor by the sword's pommel.
+  Lune is lent one of his flames for an arrow, and it bursts from inside. Eos is past him before the sheath clicks,
+  and only the beast is cut.
+- **The salute** that the change cut short: he faces you and finishes it. His last flame comes to you. Once seen,
+  hold Jump to skip it. Then his ending, on the night road; any button skips it. `G.epilogue.start` now takes an
+  ending of a boss's own.
+
+Other bosses are unchanged by the new hooks: `B.holdHp`/`onHold`, `B.bound`, `B.onLastHit`, `B.lastBlow`, `B.fell`
+and `p.bare` (a ledge the boss draws). A Dawnbreak finishes before the hold begins or he falls.
+
+**Checked** (`tools/vigil-end.js`, in a throwaway profile): the whole end by E and by a hit for each hero; Dawnbreaks
+into the hold, in the climb and as it burns; held while staggered or in the air; restarting and dying in the climb;
+the practice win and its ending, which save only that the salute has been seen. A scripted player lit all five
+flames with every hero on every difficulty, and with second weapons on Standard, in 12 to 35 s. Ignoring what came
+it was hit 2 to 10 times; stepping out of it, 0 to 4. The other bosses built on the kit still die by E and by a
+hit, and all 28 kills play to their end. The Warden is not on the kit, so his death was not part of this check.
+
+**Not done:** nobody has played it, and its sounds have not been listened to.
+
+## Oren, the Last Vigil: the fight (v3.3a, first of four parts)
+
+Oren is one of the last bosses a run can end in (v3.3d). This part is his whole fight. How it ends is v3.3c.
+
+He has two phases of half his bar each, the first boss to (`B.phases = 2`: see `G.phasesOf` in `js/bosskit.js`;
+"From phase III" starts him at II). His body is one skeleton that changes shape (`js/vigil-model.js`); the fight
+is `js/vigil.js`. The change takes about 11.5 s. Once seen, hold Jump to skip it.
+
+- **I, the Vigil.** A candle goes out at 90, 80, 70 and 60% of his bar. *Tell:* the hand on his wound. If it slips
+  as he winds up, the wound strikes after the blow, where his helm points: up for high, down for low. Vigil Cuts,
+  Falling Vow, the Spill, Held Breath, Waxfall, Borrowed Flame, Reach, Following Dark, Procession. Answers:
+  Backlash (behind him), Weeping (far away), Upwelling (overhead).
+- **II, Given In.** On all fours, his sword is his front leg. *Tell:* the sword-leg: planted, a lunge; lifted, a
+  swing; scraping, a charge. He goes still before each blow. Rampage, Thrash, Headlong, Howl, Stiltwalk, Overhang,
+  Plough, Black Flames, Pivot, Fake Collapse. Answers: Tendril Crown (overhead), Retch (far away). Rampage's last
+  slam, Headlong, the Overhang drop and Thrash's last swing take two health. The gold eye means he is truly down.
+
+Blows are read off his bones: the blade, his body, the spears and the lashes hurt where they are drawn. A cut's arc
+now goes with him as he lunges.
+
+**Checked:** `tools/boss-tests.js` loses 6 over 48 runs on Standard (21 at first); the runs on Gentle and
+Merciless, before the last fix, lost 8 and 11. `tools/break-tests.js`: 72 moves cut short, none left anything
+wrong. `tools/hitbox-check.js` and `tools/motion-check.js` were run before some of the last changes. His joints were
+checked step by step, and Pivot fixed. Balance: `tools/clear-rates.js` at trial VII won 88% at first (4600 health,
+every phase II blow taking one), then 48% over 40 fights with 5200 health, shorter gaps and the two-health blows.
+The Knight was 44% over 16. Sol was 0%: that player cannot handle his ridge, so it says nothing about Sol.
+
+**Tools.** New: `tools/move-sheet.js` and `.html`, a contact sheet of any move, the change, a stagger or a death.
+`boss-tests` now reads a hazard's `bot()`, and with `hitbox-check`, `motion-check` and `break-tests` it covers the
+moves listed in `B.extra`. `break-tests` stops at a boss's last phase; `hitbox-check` knows his body blows.
+
+**Not done:** nobody has played him. His sounds and music have not been listened to.
 
 ## Six moves for Aurel and Sol (v3.2r)
 

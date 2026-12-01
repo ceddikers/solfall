@@ -878,7 +878,7 @@
   A.drawPlatforms = function (ctx) {
     const P = G.pal();
     for (const p of A.platforms) {
-      if (p.rise <= 0) continue;
+      if (p.rise <= 0 || p.bare) continue; // (bare: the boss draws it itself)
       const y = p.y, x = p.x, w = p.w;
       // glow underneath
       ctx.globalCompositeOperation = 'lighter';

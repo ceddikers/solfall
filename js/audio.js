@@ -428,7 +428,8 @@
   };
 
   // ------------------------------------------------------------------ music
-  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  let low = 0; // (v3.3d) the road's music, sunk by a few quarter tones (finals.js); only while a step of it is set down
+  function mtof(m) { return 440 * Math.pow(2, (m - low - 69) / 12); }
 
   // Four bars in D minor: Dm, Bb, F, C.
   const BARS = [
@@ -524,7 +525,8 @@
     if (M.next < now - 0.05) M.next = now + 0.06; // tab was asleep: skip ahead rather than burst
     while (M.next < now + 0.14) {
       const sd = 60 / (own() && G.boss.bpm ? G.boss.bpm[M.intensity] : BPM[M.intensity]) / 4;
-      playStep(M.step, M.next, sd);
+      low = G.finals ? G.finals.low() : 0;
+      try { playStep(M.step, M.next, sd); } finally { low = 0; }
       M.next += sd;
       M.step = (M.step + 1) % 64;
     }

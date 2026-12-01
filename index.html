@@ -79,7 +79,28 @@
           <div class="item card herocard" data-act="hero2"><canvas width="300" height="320"></canvas><b class="cname"></b><span class="ctag"></span><span class="cdesc"></span><ul class="hlines"></ul><span class="hhp"></span></div>
           <div class="item card herocard" data-act="hero3"><canvas width="300" height="320"></canvas><b class="cname"></b><span class="ctag"></span><span class="cdesc"></span><ul class="hlines"></ul><span class="hhp"></span></div>
         </nav>
-        <nav class="row"><div class="item" data-act="back">Back</div></nav>
+        <nav class="row"><div class="item" data-act="closet">Wardrobe</div><div class="item" data-act="back">Back</div></nav>
+      </div>
+    </section>
+
+    <section id="s-closet" class="screen panelscreen">
+      <div class="panel chooser closet">
+        <h2>The Wardrobe</h2>
+        <nav class="row tabs" id="closetTabs">
+          <div class="item" data-act="chero0"></div><div class="item" data-act="chero1"></div><div class="item" data-act="chero2"></div><div class="item" data-act="chero3"></div>
+        </nav>
+        <div class="cbody">
+          <div class="cstage"><canvas id="closetCv" width="960" height="800"></canvas><b id="closetName"></b><span id="closetNote"></span></div>
+          <nav id="closetList">
+            <div class="item look" data-act="cskin0"><i></i><b></b><span></span></div>
+            <div class="item look" data-act="cskin1"><i></i><b></b><span></span></div>
+            <div class="item look" data-act="cskin2"><i></i><b></b><span></span></div>
+            <div class="item look" data-act="cskin3"><i></i><b></b><span></span></div>
+            <div class="item look" data-act="cskin4"><i></i><b></b><span></span></div>
+            <div class="item" data-act="ctry">Try an attack</div>
+            <div class="item" data-act="back">Back</div>
+          </nav>
+        </div>
       </div>
     </section>
 
@@ -321,6 +342,7 @@
             <div class="item" data-act="jour6">kairo</div>
             <div class="item" data-act="jour7">champion</div>
             <div class="item" data-act="jour8">sol</div>
+            <div class="item" data-act="jour9">vigil</div>
             <div class="item" data-act="back">Back</div>
           </nav>
           <div id="journalBody"></div>
@@ -343,6 +365,7 @@
             <div class="item" data-act="tal6"></div>
             <div class="item" data-act="tal7"></div>
             <div class="item" data-act="tal8"></div>
+            <div class="item" data-act="tal9"></div>
             <div class="item" data-act="back">Back</div>
           </nav>
           <div id="featsBody"></div>
@@ -441,8 +464,8 @@
         <div class="stats" id="endStats"></div>
         <div class="endroad" id="endRoad"></div>
         <div class="recap"><p class="rbuild" id="endBuild"></p></div>
-        <div class="unlocks"><h3>Unlocked</h3><ul id="endUnlocks"></ul></div>
-        <nav class="row"><div class="item" data-act="endcamp">Return to camp</div></nav>
+        <div class="endwon"><div class="unlocks"><h3>Unlocked</h3><ul id="endUnlocks"></ul></div><canvas id="endSkin" width="170" height="170" style="display:none"></canvas></div>
+        <nav class="row"><div class="item" data-act="endwear" id="endWear" style="display:none">Wear it</div><div class="item" data-act="endcamp">Return to camp</div></nav>
       </div>
     </section>
   </div>
@@ -456,6 +479,7 @@
 <script src="js/lang/ja-ui.js"></script>
 <script src="js/lang/ja-camp.js"></script>
 <script src="js/lang/ja-bosses.js"></script>
+<script src="js/lang/ja-vigil.js"></script>
 <script src="js/run.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/costumes.js"></script>
@@ -463,12 +487,14 @@
 <script src="js/feats.js"></script>
 <script src="js/input.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/skins.js"></script>
 <script src="js/movesfx.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/hazards.js"></script>
 <script src="js/player.js"></script>
+<script src="js/closet.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/finish.js"></script>
 <script src="js/kills.js"></script>
@@ -487,6 +513,10 @@
 <script src="js/kairo.js"></script>
 <script src="js/champion.js"></script>
 <script src="js/sol.js"></script>
+<script src="js/vigil-model.js"></script>
+<script src="js/vigil.js"></script>
+<script src="js/vigil-end.js"></script>
+<script src="js/finals.js"></script>
 <script src="js/omens.js"></script>
 <script src="js/moments.js"></script>
 <script src="js/sets.js"></script>

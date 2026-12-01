@@ -14,6 +14,7 @@
   M.reset = function () {
     M.shards = 0; M.earned = 0; M.up = {}; M.kills = {}; M.trophy = {}; M.runs = 0; M.best = {}; M.feats = {}; M.toys = {}; M.mastery = {}; M.journal = {};
     save(); G.store.save('best', {}); G.store.save('depth', {});
+    G.store.save('vigil', { seen: (G.store.load('vigil', {}) || {}).seen }); // (v3.3b: the corrupted skins are locked again)
   };
   // Fastest first-trial win against a boss on the current difficulty, in seconds (or undefined).
   M.bestTime = (bossId) => (M.best[bossId] || {})[G.settings.difficulty];
@@ -52,7 +53,7 @@
   // (v2.9p) met a boss at all: beaten it, or seen any of its attacks. Aurel and Sol are surprises: the Tally
   // and the Journal keep their names to themselves until then (ui.js).
   M.met = (id) => (M.kills[id] || 0) > 0 || Object.values((M.journal || {})[id] || {}).some((r) => r && r.seen);
-  M.SURPRISES = ['champion', 'sol'];
+  M.SURPRISES = ['champion', 'sol', 'vigil'];
   M.hidden = (id) => M.SURPRISES.includes(id) && !M.met(id);
   // (v2.9m) someone who has never bought at the Shrine but could now: the camp and the defeat screen say so
   // (v3.2f) the Sun's Favour is spent by the run that begins with it (game.js beginRun); then it can be bought again
@@ -77,6 +78,7 @@
     { id: 'pearl', boss: 'leviathan', name: 'Drowned Pearl', desc: 'One more health, and Starlight fills 25% faster.' },
     { id: 'wraps', boss: 'kairo', name: 'Sparring Wraps', desc: 'After a perfect dodge, your next attack blinks you behind the foe and deals 50% more.' },
     { id: 'hilt', boss: 'champion', name: 'The Offered Hilt', desc: 'Twice a fight, when you break the boss’s stagger, for 6 seconds every attack also throws an echo of another hero’s weapon.' },
+    { id: 'candle', boss: 'vigil', name: 'The Last Candle', desc: 'Five flames burn with you, each adding 5% damage. A hit puts one out; a perfect dodge relights one.' },
   ];
   for (const t of TROPHIES) { G.RELICS.push(t); }
   G.TROPHIES = TROPHIES;
@@ -85,7 +87,7 @@
   // (v2.6b) A boss's trophy is won by beating it as the run's last trial before the final door (trial
   // VI, where it is at its strongest), not by beating it once anywhere: a full run wins one trophy, not
   // all of them. Not from a corrupted portal (not a trial). The Champion's is his own: beat his duel.
-  M.trophyHere = (bossId) => bossId === 'champion' || (bossId !== 'sol' && !G.run.corrupt && G.run.trial >= G.TRIALS); // (v2.9a: the sixth, before Sol)
+  M.trophyHere = (bossId) => bossId === 'champion' || bossId === 'vigil' || (bossId !== 'sol' && !G.run.corrupt && G.run.trial >= G.TRIALS); // (v2.9a: the sixth, before Sol)
 
   // ------------------------------------------------------------------ Sunshards
   // Tests and god mode earn nothing (G.debug.meta = true forces it, for checking this file).

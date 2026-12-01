@@ -124,7 +124,8 @@
   // Practice: one boss, from the phase you choose. No relic, no omens, no rewards, nothing lost.
   G.practice = null;
   G.startPractice = function (phase, boss) {
-    const pick = boss || (G.BOSS_IDS.includes(G.settings.firstFoe) ? G.settings.firstFoe : G.pick(G.BOSS_IDS));
+    const pick = boss || (G.BOSS_IDS.concat(G.practiceIds()).includes(G.settings.firstFoe) ? G.settings.firstFoe : G.pick(G.BOSS_IDS));
+    phase = Math.min(phase, G.phasesOf(G.bosses[pick])); // (v3.3a: not every boss has a third)
     G.practice = { boss: pick, phase, left: phase - 1 };
     G.run.reset();
     G.startFight();
@@ -219,7 +220,7 @@
     G.solFrom = null;
     G.ui.callout(G.T('RISE AGAIN'));
   };
-  G.nextTrial = function () { if (G.run.solOpen()) { G.enterPortal('sol', false); return; } const left = G.run.left(); G.enterPortal(G.pick(left.length ? left : G.BOSS_IDS), false); };
+  G.nextTrial = function () { if (G.run.solOpen()) { G.enterPortal(G.run.final(), false); return; } const left = G.run.left(); G.enterPortal(G.pick(left.length ? left : G.BOSS_IDS), false); };
   G.rerollBoons = function () { if (G.run.reroll()) { G.audio.play('uiSelect'); G.ui.fillBoons(); } else G.audio.play('empty'); };
   G.takeBoon = function (i) { G.run.take(i); G.nextTrial(); };
 
@@ -228,6 +229,7 @@
     // (v2.8a) a daily trial's fights are seeded by the day, the trial and the boss
     G.seed(G.run.daily && !G.practice ? G.run.hashSeed(G.run.daily + '|fight|' + G.run.trial + '|' + (G.run.current || '') + '|' + (G.run.corrupt ? 'c' : '')) : (Date.now() ^ (Math.random() * 1e9)) >>> 0);
     G.setBoss(G.debug.boss || (G.practice ? G.practice.boss : G.run.champFight ? 'champion' : G.run.foe()));
+    G.finals.met(); // (v3.3d)
     G.aspects.opened = false; // (v3.2q: A.opener)
     if (G.corrupt.on()) G.arena.setTheme(G.corrupt.theme(G.boss.theme || G.boss.id)); // corrupt.js
     else if (G.aspects.current()) G.arena.setTheme(G.aspects.theme(G.boss.theme || G.boss.id, G.aspects.current())); // (v3.2f) aspects.js
@@ -294,8 +296,8 @@
   G.onPlayerDeath = function () {
     G.state = 'dead'; G.deadT = 0;
     if (G.player.lastHit && G.player.lastHit.attack) G.meta.jot(G.boss.id, G.player.lastHit.attack, 'fell'); // (v2.8a: the Boss Journal)
-    // (v2.9a) felled by Sol: once a run, you rise again, at the start of the form she felled you in
-    if (!G.practice && G.boss.id === 'sol' && !G.run.solRetried && !G.debug.boss) { G.run.solRetried = true; G.solRise = G.boss.phase; G.ui.letterbox(false); G.ui.mood('dead'); G.audio.duck(0.35); return; }
+    // (v2.9a) felled by Sol (v3.3d: or whichever final it is): once a run, you rise again, at the start of the form she felled you in
+    if (!G.practice && G.isFinal(G.boss.id) && !G.run.solRetried && !G.debug.boss) { G.run.solRetried = true; G.solRise = G.boss.phase; G.ui.letterbox(false); G.ui.mood('dead'); G.audio.duck(0.35); return; }
     // beaten by the Champion: nothing lost but pride (the road waits, see step)
     if (G.run.champFight && !G.practice) { G.champLost = true; G.lastShards = 0; G.ui.letterbox(false); G.ui.mood('dead'); G.audio.duck(0.35); return; }
     G.lastShards = G.meta.onDefeat();
@@ -356,13 +358,18 @@
     // (v3.2c) a wager on this trial (the Wager Stone, rest.js) is settled; it is paid on the road
     if (!G.practice && !corrupt) { if (R.wager === trial) { R.wagerRes = P.stats.hits <= 2 ? 'won' : 'lost'; R.wager = 0; } R.roused = false; R.aspect = null; }
     if (!G.practice && R.sum) R.sum.shards += meta.shards;
-    const costume = G.practice ? null : G.mastery.gain(R.hero, 1 + (wonNow ? 3 : 0) + (id === 'sol' ? 2 : 0)); // (v2.8a: mastery, costumes.js; v2.9a: Sol gives 2 more)
+    const costume = G.practice ? null : G.mastery.gain(R.hero, 1 + (wonNow ? 3 : 0) + (G.isFinal(id) ? 2 : 0)); // (v2.8a: mastery, costumes.js; v2.9a: the last fight gives 2 more)
     let solFirst = false, solHeroFirst = false, ascOpened = 0, ascBeat = 0;
-    if (id === 'sol' && !G.practice) {
-      const sw = G.store.load('sol', {}); // (v2.9a: who has beaten her: the sun crown in the Hall)
-      solFirst = !Object.keys(sw).length; solHeroFirst = !sw[R.hero]; // (v3.0a: the first win brings dawn to the camp)
-      sw[R.hero] = (sw[R.hero] || 0) + 1; G.store.save('sol', sw);
-      // (v3.0c) Ascension: Sol beaten on Merciless opens the hero's first step; beaten on a step, the next
+    let skin = null, formNew = false, vigilHeroFirst = false;
+    if (G.isFinal(id) && !G.practice) {
+      const formWas = G.formOpen(R.hero);
+      if (id === 'sol') {
+        const sw = G.store.load('sol', {}); // (v2.9a: who has beaten her: the sun crown in the Hall)
+        solFirst = !Object.keys(sw).length; solHeroFirst = !sw[R.hero]; // (v3.0a: the first win brings dawn to the camp)
+        sw[R.hero] = (sw[R.hero] || 0) + 1; G.store.save('sol', sw);
+      } else if (id === 'vigil') { skin = G.finals.won(R.hero); vigilHeroFirst = !!skin; } // (v3.3d: his corrupted skin, for this hero)
+      formNew = !formWas && G.formOpen(R.hero);
+      // (v3.0c) Ascension: a run won on Merciless opens the hero's first step; beaten on a step, the next
       if (d >= 2) {
         const A = G.store.load('asc', {}), a = A[R.hero] || { open: 0, best: 0 }, lv = G.ascLevel(d), was = a.open, wasBest = a.best;
         a.best = Math.max(a.best, lv); a.open = Math.max(a.open, Math.min(5, lv + 1));
@@ -371,9 +378,9 @@
       }
     }
     if (R.daily && !G.practice) G.dailyRecord(); // (v2.8a)
-    const offer = corrupt ? R.rollRelicReward() : id === 'sol' ? (R.offer = []) : R.rollOffer();
+    const offer = corrupt ? R.rollRelicReward() : G.isFinal(id) ? (R.offer = []) : R.rollOffer();
     R.current = null;
-    return { grade, title, newBest, best: best[d], trial, newDepth, done, wonNow, corrupt, newCorrupt, offer, meta, costume, motes, sol: id === 'sol', solFirst, solHeroFirst, ascOpened, ascBeat };
+    return { grade, title, newBest, best: best[d], trial, newDepth, done, wonNow, corrupt, newCorrupt, offer, meta, costume, motes, sol: id === 'sol', solFirst, solHeroFirst, ascOpened, ascBeat, skin, formNew, vigilHeroFirst };
   }
 
   // The Champion beaten (champion.js): his trophy and gift (meta.js), and his hilt for the rest of the run.
@@ -481,9 +488,10 @@
         if (G.practice) {
           // a practice win goes straight back to the ring it started from
           const t = G.time, name = G.boss.short;
-          G.toHub('ring'); G.hub.say(G.T('{0} beaten in {1}', name, G.ui.fmtTime(t)));
+          const back = () => { G.toHub('ring'); G.hub.say(G.T('{0} beaten in {1}', name, G.ui.fmtTime(t))); };
+          if (G.boss.ending) G.epilogue.start(null, G.boss.ending, back); else back(); // (v3.3c: Oren's ending)
         } else if (G.run.champFight) G.ui.showWin(champResult());
-        else if (G.boss.id === 'sol') { const res = result(); G.saveRun('won'); G.epilogue.start(res); } // (v3.0a: the dawn, then the end screen: epilogue.js)
+        else if (G.isFinal(G.boss.id)) { const res = result(); G.saveRun('won'); G.epilogue.start(res, G.boss.ending); } // (v3.0a: the dawn, or Oren's own, then the end screen: epilogue.js)
         else { G.ui.showWin(result()); G.saveRun('won'); } // (a page closed now continues on the road)
       }
     }
@@ -525,8 +533,11 @@
     G.relics.draw(ctx);
     G.motes.draw(ctx);
     if (G.boss.drawOver) G.boss.drawOver(ctx); // e.g. the Veil's darkness: over the arena and the boss, under the hero
+    G.skins.begin(ctx);
     G.drawShots(ctx);
     G.player.draw(ctx);
+    G.skins.draw(ctx);
+    G.skins.warn(ctx); // (v3.3b: no black shape of a skin's can hide a warning)
     G.hazards.draw(ctx, 'over');
     F.draw(ctx);
     G.finish.drawPrompt(ctx);
@@ -609,7 +620,7 @@
   G.debug.nextPhase = function () {
     const B = G.boss;
     if (!B.active || B.invuln) return false;
-    B.hp = B.phase === 1 ? Math.floor(B.maxHp * 2 / 3) + 1 : B.phase === 2 ? Math.floor(B.maxHp / 3) + 1 : 1;
+    B.hp = G.phaseFloor(B, B.phase) + 1;
     return B.damage(5, { kind: 'core' }, { x: B.core.x, y: B.core.y });
   };
 

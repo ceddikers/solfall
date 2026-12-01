@@ -101,6 +101,7 @@
     ctx.drawImage(F.glow(m.col), m.x - r * 2.3, y - r * 2.3, r * 4.6, r * 4.6);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = m.a;
+    if (m.sk) G.skins.moonfall(ctx, m, y); else {
     ctx.save();
     ctx.beginPath(); ctx.arc(m.x, y, r, 0, G.TAU); ctx.clip();
     ctx.fillStyle = 'rgb(246,238,255)'; ctx.fillRect(m.x - r, y - r, r * 2, r * 2);
@@ -113,6 +114,7 @@
       ctx.beginPath(); ctx.arc(m.x + m.side * r * (2.05 - 1.72 * m.wane), y - r * 0.1 * m.wane, r * 1.02, 0, G.TAU); ctx.fill();
     }
     ctx.restore();
+    }
     if (m.crack > 0) {
       // the last cut goes through the moon as well
       ctx.globalCompositeOperation = 'lighter';
@@ -202,7 +204,7 @@
     P.ulting = true; P.atk = null; P.cast = null; P.dashT = 0; P.plunge = false; P.healT = 0; P.flT = 0; P.vx = 0; P.vy = 0; P.stun = 0;
     P.hold = null; P.focus = 0; P.drawT = 0; P.recov = null; P.edge = 0;
     P.facing = G.sign(t.cx - P.x) || P.facing;
-    G.audio.play('ult');
+    G.skins.play('ult', null, H);
     FL.cutin = { t0: performance.now(), hero: H, name: FL.NAMES[H.id] };
     F.stop(0.3); F.flash(H.hot, 0.32, 0.3); F.punch(0.045); F.shake(8);
     F.ring(P.x, P.y - 24, { r0: 20, r1: 320, life: 0.5, color: H.hot, width: 10 });
@@ -224,7 +226,7 @@
 
   // Vesper: she is gone, and the boss is cut from every side at once.
   function* thousandStars(H) {
-    const x0 = P.x, y0 = P.y;
+    const x0 = P.x, y0 = P.y, sk = G.skins.on(H); // (v3.3b: in the corrupted skin the cuts hang in the air, and the last blow opens them)
     yield* wait(0.2);
     P.vanish = true;
     F.burst(P.x, P.y - 24, { n: 14, color: H.col, speed: [120, 520], life: [0.15, 0.4], kind: 'spark', size: [2, 3.5] });
@@ -232,18 +234,21 @@
       const c = strike(20, { dir: i % 2 ? -1 : 1 });
       const ang = -0.7 + i * 0.83 + rnd(-0.12, 0.12), cs = Math.cos(ang), sn = Math.sin(ang);
       const cx = c.x + rnd(-16, 16), cy = c.y + rnd(-16, 16);
-      F.cut(cx, cy, ang, 600, 10, H.col, H.hot, 0.28);
+      if (sk) G.skins.rip(cx, cy, ang, 600, 16, { hold: true, gold: i % 2 === 0 }); else F.cut(cx, cy, ang, 600, 10, H.col, H.hot, 0.28);
       F.hit(cx, cy, ang, { thrust: true, col: H.col, hot: H.hot });
       P.ghosts.push({ x: cx - cs * 150, y: Math.min(FLOOR, cy - sn * 150 + 24), f: cs >= 0 ? 1 : -1, life: 0.26 });
-      F.shake(3.5); G.audio.play('slash');
+      F.shake(3.5); G.skins.play('slash', null, H);
       yield* wait(0.085);
     }
     yield* wait(0.2);
     const c = strike(80, { finisher: true, lance: true, poise: H.poise });
-    for (const a of [-0.62, Math.PI + 0.62]) F.cut(c.x, c.y, a, 960, 26, GOLD, H.hot, 0.42);
-    F.hit(c.x, c.y, 0, { heavy: true, power: 1.3, col: GOLD, hot: H.hot });
+    if (sk) {
+      for (const a of [-0.62, Math.PI + 0.62]) G.skins.rip(c.x, c.y, a, 960, 26, { hold: true, gold: true });
+      G.skins.split(); G.skins.gold(c.x, c.y); G.audio.play('skOpen');
+    } else for (const a of [-0.62, Math.PI + 0.62]) F.cut(c.x, c.y, a, 960, 26, GOLD, H.hot, 0.42);
+    F.hit(c.x, c.y, 0, { heavy: true, power: sk ? 0.7 : 1.3, col: sk ? H.col : GOLD, hot: sk ? H.col : H.hot });
     F.shatter(c.x, c.y, H.col, 18, { hot: H.hot, r: 420, r0: 50 });
-    F.flash(H.hot, 0.45, 0.35); F.shake(17); F.stop(0.14); F.punch(0.05); F.impact(c.x, c.y, 0.08);
+    F.flash(sk ? GOLD : H.hot, sk ? 0.1 : 0.45, 0.35); F.shake(17); F.stop(0.14); F.punch(0.05); F.impact(c.x, c.y, 0.08);
     G.audio.play('hitHeavy'); G.audio.play('slam');
     P.vanish = false; P.x = x0; P.y = y0;
     yield* wait(0.34);
@@ -251,6 +256,7 @@
 
   // Aster: up, then down hard enough that the whole floor answers.
   function* worldbreaker(H) {
+    const sk = G.skins.on(H); // (v3.3b: in the corrupted skin the floor opens into a wound)
     P.squash = 0.3;
     for (let i = 0; i < 16; i++) {
       const a = rnd(0, G.TAU), r = rnd(70, 150);
@@ -269,11 +275,12 @@
     const c = strike(250, { finisher: true, lance: true, poise: H.poise, dir: G.sign(aim.x - P.x) });
     for (const h of G.hazards.slashables()) h.slash();
     G.audio.play('slam'); G.audio.play('boom'); G.audio.play('hitHeavy');
-    F.stop(0.16); F.shake(27); F.punch(0.06); F.flash(H.hot, 0.5, 0.4); F.impact(P.x, FLOOR - 30, 0.09);
+    F.stop(0.16); F.shake(27); F.punch(0.06); F.flash(H.hot, sk ? 0.14 : 0.5, 0.4); F.impact(P.x, FLOOR - 30, 0.09);
     F.thud(P.x, FLOOR, 2, { col: H.col });
     F.ring(P.x, FLOOR - 4, { r0: 30, r1: 520, life: 0.6, color: H.hot, width: 14 });
-    F.ring(P.x, FLOOR - 4, { r0: 20, r1: 300, life: 0.45, color: GOLD, width: 8 });
-    F.hit(c.x, c.y, -Math.PI / 2, { heavy: true, power: 1.4, col: GOLD, hot: H.hot });
+    F.ring(P.x, FLOOR - 4, { r0: 20, r1: 300, life: 0.45, color: sk ? H.col : GOLD, width: 8 });
+    F.hit(c.x, c.y, -Math.PI / 2, { heavy: true, power: sk ? 0.8 : 1.4, col: sk ? H.col : GOLD, hot: sk ? H.col : H.hot });
+    if (sk) { G.skins.mark('wound', P.x, FLOOR, { l: Math.max(P.x - 660, (G.bounds ? G.bounds.l : G.WALL_L) + 10), r: Math.min(P.x + 660, (G.bounds ? G.bounds.r : G.WALL_R) - 10), life: 1.15 }); G.audio.play('skOpen'); G.audio.play('skCrunch'); }
     F.shatter(c.x, c.y, H.col, 18, { hot: H.hot, r: 420, r0: 50 });
     // the floor splits outward in pillars of light
     for (let d = 1; d <= 6; d++) {
@@ -281,7 +288,8 @@
       for (const side of [-1, 1]) {
         const px = P.x + side * d * 104;
         if (px < (G.bounds ? G.bounds.l : G.WALL_L) + 20 || px > (G.bounds ? G.bounds.r : G.WALL_R) - 20) continue;
-        F.cut(px, FLOOR - 150 + d * 8, -Math.PI / 2, 340 - d * 22, 20 - d * 1.5, H.col, H.hot, 0.34);
+        if (sk) G.skins.rip(px, FLOOR - 150 + d * 8, -Math.PI / 2, 340 - d * 22, (20 - d * 1.5) * 1.5, { life: 0.46 });
+        else F.cut(px, FLOOR - 150 + d * 8, -Math.PI / 2, 340 - d * 22, 20 - d * 1.5, H.col, H.hot, 0.34);
         F.light(px, FLOOR - 90, 190, H.col, 0.3, 0.6);
         F.burst(px, FLOOR - 6, { n: 7, color: H.hot, speed: [240, 760], angle: -Math.PI / 2, spread: 0.7, life: [0.2, 0.5], kind: 'spark', size: [2, 4], grav: 900 });
         F.dust(px, FLOOR, 3, { speed: [30, 140], size: [7, 12], up: 70 });
@@ -289,6 +297,7 @@
       }
       F.shake(7);
     }
+    if (sk) G.skins.gold(P.x, FLOOR - 40);
     yield* wait(0.32);
   }
 
@@ -298,6 +307,7 @@
   // the whole arena behind her. Nothing happens until the blade is home. Then the picture itself
   // comes apart along the line, and first light comes up out of the cut.
   function* horizon(H) {
+    const sk = G.skins.on(H); // (v3.3b: in the corrupted skin the cuts are rips, and all of them close on the last)
     const C = G.PLAYER, dir = G.sign(aim.x - P.x) || P.facing;
     const mouth = () => ({ x: P.x + P.facing * 9, y: P.y - 31 });
     P.facing = dir; P.hold = { t: 0 }; P.focus = 0;
@@ -345,8 +355,13 @@
       P.ghosts.push({ x: P.x, y: P.y, f: dir, life: 0.34, atk: { kind: 'draw', t: P.atk ? P.atk.t : 0.08, a0: 0, a1: 0.08, dx, dy, lvl: 3, heavy: true } });
     }
     // the hair of light she leaves behind, right across the arena
-    F.cut((x0 + ex) / 2, (sy + ey) / 2, ang, 2800, 2.2, GOLD, H.hot, 1.3);
-    F.cut((x0 + ex) / 2, (sy + ey) / 2, ang, G.dist(x0, sy, ex, ey) + 160, 16, H.col, H.hot, 0.16);
+    if (sk) {
+      G.skins.rip((x0 + ex) / 2, (sy + ey) / 2, ang, 2800, 9, { hold: true });
+      for (const [da, w, l] of [[0.13, 14, 0.85], [-0.2, 11, 0.7], [0.34, 9, 0.5], [-0.42, 8, 0.4]]) G.skins.rip((x0 + ex) / 2, (sy + ey) / 2, ang + da, (G.dist(x0, sy, ex, ey) + 160) * l, w, { hold: true });
+    } else {
+      F.cut((x0 + ex) / 2, (sy + ey) / 2, ang, 2800, 2.2, GOLD, H.hot, 1.3);
+      F.cut((x0 + ex) / 2, (sy + ey) / 2, ang, G.dist(x0, sy, ex, ey) + 160, 16, H.col, H.hot, 0.16);
+    }
     F.stop(0.07);
     // she holds where the cut left her, and the blade goes home, slowly
     P.atk = null; P.onGround = P.y >= FLOOR - 0.5;
@@ -365,12 +380,14 @@
     const c = strike(250, { finisher: true, lance: true, poise: H.poise, dir });
     for (const h of G.hazards.slashables()) h.slash();
     FL.split = { t0: performance.now(), x: c.x - G.cam.x, y: c.y - G.cam.y, ang, dur: 0.62 };
-    F.cut(c.x, c.y, ang, 2800, 34, H.col, H.hot, 0.5);
-    F.cut(c.x, c.y, ang, 2800, 11, GOLD, H.hot, 0.7);
-    F.hit(c.x, c.y, ang, { heavy: true, power: 1.2, col: GOLD, hot: H.hot });
+    if (sk) { G.skins.rip(c.x, c.y, ang, 2800, 34, { hold: true, gold: true }); G.skins.split(); G.skins.gold(c.x, c.y); G.audio.play('skOpen'); } else {
+      F.cut(c.x, c.y, ang, 2800, 34, H.col, H.hot, 0.5);
+      F.cut(c.x, c.y, ang, 2800, 11, GOLD, H.hot, 0.7);
+    }
+    F.hit(c.x, c.y, ang, { heavy: true, power: sk ? 0.7 : 1.2, col: sk ? H.col : GOLD, hot: sk ? H.col : H.hot });
     F.shatter(c.x, c.y, H.col, 24, { hot: H.hot, r: 480, r0: 50 });
-    F.light(c.x, c.y, 300, H.hot, 0.35, 0.5);
-    F.impact(c.x, c.y, 0.09); F.flash(H.hot, 0.3, 0.4); F.shake(24); F.stop(0.18); F.punch(0.06);
+    F.light(c.x, c.y, 300, sk ? H.col : H.hot, 0.35, sk ? 0.2 : 0.5);
+    F.impact(c.x, c.y, 0.09); F.flash(H.hot, sk ? 0.1 : 0.3, 0.4); F.shake(24); F.stop(0.18); F.punch(0.06);
     G.audio.play('hitHeavy'); G.audio.play('slam'); G.audio.play('shatter');
     // first light: it comes up out of the cut, all along it
     for (let i = 0; i < 11; i++) {
@@ -422,8 +439,8 @@
   // runs down into the arrow until only a blade of it is left; the arrow goes through the boss, the
   // moon answers with a rain of its own, and she lands with her back turned. Then the cut arrives.
   function* moonfall(H) {
-    const x0 = P.x, dir = G.sign(aim.x - P.x) || P.facing;
-    const m = FL.moon = { x: G.clamp(P.x - dir * 30, 230, 1050), y: 236, r: 172, k: 0, a: 0, wane: 0, crack: 0, side: dir, col: H.col };
+    const x0 = P.x, dir = G.sign(aim.x - P.x) || P.facing, sk = G.skins.on(H); // (v3.3b: in the corrupted skin, a black moon that weeps)
+    const m = FL.moon = { sk, x: G.clamp(P.x - dir * 30, 230, 1050), y: 236, r: 172, k: 0, a: 0, wane: 0, crack: 0, side: dir, col: H.col };
     const topY = Math.min(P.y - 90, 318);
     const aimAt = () => { const dx = aim.x - P.x, dy = aim.y - (P.y - 36), d = Math.hypot(dx, dy) || 1; return { dx: dx / d, dy: dy / d, d }; };
     // up, turning over, with the moon coming up behind
@@ -461,8 +478,10 @@
     d = aimAt();
     let c = strike(26, { dir, heavy: true });
     const ang = Math.atan2(d.dy, d.dx), sx = P.x + d.dx * 24, sy = P.y - 36 + d.dy * 24;
-    F.cut((sx + c.x) / 2 + d.dx * 200, (sy + c.y) / 2 + d.dy * 200, ang, d.d + 520, 30, H.col, H.hot, 0.34);
-    F.cut((sx + c.x) / 2 + d.dx * 200, (sy + c.y) / 2 + d.dy * 200, ang, d.d + 520, 9, GOLD, H.hot, 0.44);
+    if (sk) G.skins.rip((sx + c.x) / 2 + d.dx * 200, (sy + c.y) / 2 + d.dy * 200, ang, d.d + 520, 30, { life: 0.5 }); else {
+      F.cut((sx + c.x) / 2 + d.dx * 200, (sy + c.y) / 2 + d.dy * 200, ang, d.d + 520, 30, H.col, H.hot, 0.34);
+      F.cut((sx + c.x) / 2 + d.dx * 200, (sy + c.y) / 2 + d.dy * 200, ang, d.d + 520, 9, GOLD, H.hot, 0.44);
+    }
     F.hit(c.x, c.y, ang, { heavy: true, power: 1.2, col: H.col, hot: H.hot });
     F.lines(sx, sy, 14, H.hot, { r0: 16, speed: [600, 1200] });
     F.ring(sx, sy, { r0: 6, r1: 120, life: 0.3, color: H.hot, width: 7 });
@@ -476,7 +495,8 @@
       const a = rnd(0.5, 2.6) * (m.side > 0 ? 1 : -1) + Math.PI / 2 + (m.side > 0 ? 0.4 : -0.4);
       const bx = m.x - m.side * m.r * 0.72 + Math.cos(a) * m.r * 0.25, by = m.y + Math.sin(a) * m.r * 0.9;
       const hx = c.x + rnd(-26, 26), hy = c.y + rnd(-26, 26), ba = Math.atan2(hy - by, hx - bx), bl = Math.hypot(hx - bx, hy - by);
-      F.cut((bx + hx) / 2, (by + hy) / 2, ba, bl + 60, 7, H.col, H.hot, 0.2);
+      if (sk) { G.skins.rip((bx + hx) / 2, (by + hy) / 2, ba, bl + 60, 11, { life: 0.3 }); G.skins.mark('moon', bx, by, { r: rnd(9, 15), life: 0.8 }); }
+      else F.cut((bx + hx) / 2, (by + hy) / 2, ba, bl + 60, 7, H.col, H.hot, 0.2);
       F.hit(hx, hy, ba, { power: 0.9, col: H.col, hot: H.hot });
       F.glint(bx, by, 22, H.hot, 0.16);
       if (hy > FLOOR - 120 && i % 3 === 0) F.dust(hx, FLOOR, 2, { speed: [30, 140], size: [5, 9], up: 50 });
@@ -490,19 +510,21 @@
     P.squash = -0.3; P.facing = -dir;
     F.land(P.x, FLOOR, 1); G.audio.play('land');
     const cx = aim.x, cy = aim.y;
-    F.cut(cx, cy, -0.42 * dir, 520, 2.5, GOLD, H.hot, 0.5); // the line of the cut, before the cut
+    if (sk) G.skins.rip(cx, cy, -0.42 * dir, 520, 7, { hold: true }); else F.cut(cx, cy, -0.42 * dir, 520, 2.5, GOLD, H.hot, 0.5); // the line of the cut, before the cut
     G.audio.play('glint');
     yield* wait(0.42);
     // the cut arrives
     c = strike(70, { finisher: true, lance: true, poise: H.poise, dir });
     m.crack = 1;
-    F.cut(c.x, c.y, -0.42 * dir, 1300, 46, H.col, H.hot, 0.5);
-    F.cut(c.x, c.y, -0.42 * dir, 1300, 16, GOLD, H.hot, 0.6);
-    F.hit(c.x, c.y, -0.42 * dir, { heavy: true, power: 1.4, col: GOLD, hot: H.hot });
+    if (sk) { G.skins.rip(c.x, c.y, -0.42 * dir, 1300, 44, { hold: true, gold: true }); G.skins.split(); G.skins.gold(c.x, c.y); G.audio.play('skOpen'); G.audio.play('skGlass'); } else {
+      F.cut(c.x, c.y, -0.42 * dir, 1300, 46, H.col, H.hot, 0.5);
+      F.cut(c.x, c.y, -0.42 * dir, 1300, 16, GOLD, H.hot, 0.6);
+    }
+    F.hit(c.x, c.y, -0.42 * dir, { heavy: true, power: sk ? 0.8 : 1.4, col: sk ? H.col : GOLD, hot: sk ? H.col : H.hot });
     F.shatter(c.x, c.y, H.col, 22, { hot: H.hot, r: 460, r0: 50 });
-    F.shatter(m.x, m.y, '246,238,255', 26, { hot: H.hot, r: 420, r0: 80, jitter: m.r * 0.6 });
-    F.light(c.x, c.y, 440, H.hot, 0.4, 0.8);
-    F.impact(c.x, c.y, 0.09); F.flash(H.hot, 0.4, 0.35); F.shake(19); F.stop(0.16); F.punch(0.055);
+    F.shatter(m.x, m.y, sk ? H.col : '246,238,255', 26, { hot: H.hot, r: 420, r0: 80, jitter: m.r * 0.6 });
+    F.light(c.x, c.y, 440, sk ? H.col : H.hot, 0.4, sk ? 0.25 : 0.8);
+    F.impact(c.x, c.y, 0.09); F.flash(H.hot, sk ? 0.1 : 0.4, 0.35); F.shake(19); F.stop(0.16); F.punch(0.055);
     G.audio.play('hitHeavy'); G.audio.play('slam'); G.audio.play('shatter');
     e = 0;
     while (e < 0.36) { e += yield; m.a = Math.max(0, 1 - e / 0.3); m.crack = m.a; }

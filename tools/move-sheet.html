@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>move sheet</title>
+<!-- One move's contact sheet as a page of its own, for headless screenshots: tools/move-sheet.html?boss=vigil&phase=1&move=cuts&zoom=1.2 -->
+<script>
+(async () => {
+  const q = Object.fromEntries(new URLSearchParams(location.search)), o = {};
+  for (const k in q) o[k] = q[k] !== '' && !isNaN(q[k]) ? Number(q[k]) : q[k];
+  let html = await (await fetch('/index.html')).text();
+  html = html.replace(/<head>/i, '<head><base href="/">').replace(/<\/body>/i,
+    '<script src="/tools/move-sheet.js"><\/script><script>window.SHEET=' + JSON.stringify(o) + ';setTimeout(()=>{let r;try{r=JSON.stringify(moveSheet(SHEET))}catch(e){r=e.stack}const d=document.createElement("pre");d.id="sheetinfo";d.textContent=r;d.style.cssText="position:fixed;left:8px;bottom:4px;z-index:100000;color:#fff;font:12px monospace;margin:0;background:#000";document.body.appendChild(d)},300)<\/script></body>');
+  document.open(); document.write(html); document.close();
+})();
+</script>

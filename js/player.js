@@ -68,6 +68,12 @@
   const WBASE = { twin: 'sword', gauntlet: 'sword', naginata: 'sword', crossbow: 'bow' };
   const wk = (h) => WBASE[h.weapon] || h.weapon;
 
+  // (v3.3b) the hero's own sounds: a skin puts a layer on a few of them (skins.js)
+  const snd = (name, opts) => G.skins.play(name, opts, H);
+  // a cut mark in the air: light, or in a corrupted skin a rip that closes
+  const cutFx = (x, y, ang, len, w, col, hot, life) => { if (skin(H)) G.skins.rip(x, y, ang, len, Math.max(3, w * 1.6), { life: (life || 0.2) * 1.4 }); else G.fx.cut(x, y, ang, len, w, col, hot, life); };
+  const skin = (h) => G.skins.on(h);
+
   const P = G.player = {};
   G.shots = [];
   G.stuck = []; // (v3.1f) Lune's arrows standing in the foe, waiting for the Moon Burst
@@ -121,7 +127,10 @@
     for (let i = 0; i < STYLE[H.id].tail.n; i++) P.scarf.push({ x: P.x, y: P.y - 40 });
     G.shots.length = 0; G.stuck.length = 0; P.burst = null;
     G.wind = 0; G.slick = 0;
+    G.skins.clear();
   };
+  // (v3.3b) a change of costume where they stand (the Wardrobe): nothing else of theirs changes
+  P.dress = function () { H = G.hero(); STAR = H.col; HOT = H.hot; P.hero = H; };
 
   // (v3.2f) Change weapon where she stands, in a fight or on the road (asked: "pressing a button in a fight changing
   // weapon sound sick"). The hero is made over in the other form and keeps her place, health, Starlight and
@@ -140,7 +149,7 @@
     P.hp = Math.min(P.hp, P.maxHp); P.ember = Math.min(P.ember, C.SEG * P.segs); P.airJumps = Math.min(P.airJumps, P.maxAir); P.airDashes = Math.min(P.airDashes, P.maxDash);
     P.swapCd = 1.2; P.atkCd = 0.18; P.squash = -0.12;
     G.ui.buildHp(P.maxHp); G.ui.buildRun();
-    G.audio.play('tink'); G.audio.play('whoosh');
+    snd('tink'); snd('whoosh');
     G.fx.ring(P.x, P.y - 30, { r0: 10, r1: 120, life: 0.35, color: H.hot, width: 5 });
     G.fx.burst(P.x, P.y - 34, { n: 16, color: H.col, speed: [60, 260], life: [0.3, 0.7], size: [2, 4], kind: 'spark' });
     G.fx.text(P.x, P.y - 84, (H.form ? H.formName : G.T('{0}’s {1}', H.name, H.weapon)).toUpperCase(), { color: H.hot, size: 15, life: 0.9 });
@@ -153,7 +162,7 @@
   P.gain = function (n) {
     const before = Math.floor(P.ember / C.SEG);
     P.ember = Math.min(C.SEG * P.segs, P.ember + n * (1 + 0.4 * G.boon('vein')) * G.relics.gainK() * (G.boon('starving') ? 2 : 1));
-    if (Math.floor(P.ember / C.SEG) > before) { G.audio.play('segment'); P.emberFlash = 1; }
+    if (Math.floor(P.ember / C.SEG) > before) { snd('segment'); P.emberFlash = 1; }
     G.flow.hit(n); // whatever earns Starlight also builds Flow
   };
 
@@ -161,7 +170,7 @@
   function flourished() {
     const brazen = P.flBrazen;
     P.flT = 0; P.flCd = C.FLOURISH_CD; P.flBrazen = false;
-    G.audio.play('flourish', { brazen });
+    snd('flourish', { brazen });
     const y = P.y - 96;
     G.fx.ring(P.x, y, { r0: 8, r1: brazen ? 150 : 90, life: 0.4, color: brazen ? GOLD : STAR, width: brazen ? 6 : 4 });
     G.fx.burst(P.x, y, { n: brazen ? 26 : 12, color: brazen ? GOLD : HOT, speed: [80, 380], life: [0.3, 0.8], size: [2, 4.5], kind: 'spark' });
@@ -248,7 +257,7 @@
     // Aftershock: the second Starfall blast
     if (P.afterT > 0) { P.afterT -= dt; if (P.afterT <= 0) starfallBlast(P.afterScale, 0.5); }
     // Second Light: the Dawn Arc's second crescent
-    if (P.arc2) { P.arc2.t -= dt; if (P.arc2.t <= 0) { const q = P.arc2; P.arc2 = null; arcShot(q.dx, q.dy, 0.6); G.audio.play('draw'); } }
+    if (P.arc2) { P.arc2.t -= dt; if (P.arc2.t <= 0) { const q = P.arc2; P.arc2 = null; arcShot(q.dx, q.dy, 0.6); snd('draw'); } }
     // a special in motion: the lance leaves the hand when the arm comes through
     if (P.cast) {
       const c = P.cast;
@@ -256,7 +265,7 @@
       if (!c.thrown && c.t >= c.wind) { c.thrown = true; if (c.kind === 'lance') throwLance(c); else if (c.kind === 'arc') throwArc(c); }
       if (c.t >= c.dur) {
         P.cast = null;
-        if (c.kind === 'arc') G.audio.play('sheath', { soft: true });
+        if (c.kind === 'arc') snd('sheath', { soft: true });
         if (c.kind === 'guard' && !c.hit) P.ember = Math.min(C.SEG * P.segs, P.ember + C.SEG * 0.5); // nothing came: half of it back
       }
     }
@@ -291,10 +300,10 @@
       if (!P.onGround || P.stun > 0) P.flT = 0;
       else if (P.flT >= C.FLOURISH_T) flourished();
     } else if (ctl && I.pressed.taunt && !(G.state === 'fight' && I.device === 'gamepad' && G.motes.items().length > 2) && free && P.onGround && P.dashT <= 0 && !P.atk && !P.hold && P.stun <= 0 && P.healT === 0) {
-      if (P.flCd > 0) { G.audio.play('empty'); }
+      if (P.flCd > 0) { snd('empty'); }
       else {
         P.flT = 0.0001; P.flBrazen = false; mx = 0;
-        G.audio.play('whoosh');
+        snd('whoosh');
         G.fx.ring(P.x, P.y - 30, { r0: 60, r1: 14, life: 0.3, color: STAR, width: 3 });
       }
     }
@@ -303,7 +312,7 @@
     if (!I.down.heal) P.healLock = false;
     const wantHeal = ctl && I.down.heal && !P.healLock && P.flT === 0 && !P.hold && !G.bane('hollow'); // (Hollow Crown: no mending)
     if (wantHeal && free && P.onGround && P.dashT <= 0 && !P.atk && P.stun <= 0 && P.hp < P.maxHp && P.ember >= C.SEG) {
-      if (P.healT === 0) G.audio.play('healStart');
+      if (P.healT === 0) snd('healStart');
       P.healT += dt;
       mx = 0;
       if (Math.random() < 0.6) {
@@ -314,7 +323,7 @@
       else if (P.healT >= P.healTime) {
         P.hp = Math.min(P.maxHp, P.hp + G.relics.mendHp());
         P.ember -= C.SEG; P.healT = 0; P.healLock = true; P.stats.heals++;
-        G.audio.play('heal');
+        snd('heal');
         G.fx.ring(P.x, P.y - 24, { r0: 10, r1: 90, life: 0.45, color: STAR, width: 6 });
         G.fx.burst(P.x, P.y - 24, { n: 18, color: HOT, speed: [60, 240], life: [0.3, 0.7], size: [3, 6] });
         G.fx.burst(P.x, P.y - 8, { n: 12, color: STAR, speed: [10, 60], life: [0.6, 1.2], size: [2, 3.5], grav: -260, wob: 120, jitter: 16 });
@@ -328,7 +337,7 @@
         G.relics.mended(); // (the Ember Chalice, awakened: relics.js)
       }
     } else {
-      if (ctl && I.pressed.heal && P.hp < P.maxHp && (P.ember < C.SEG || G.bane('hollow'))) { G.audio.play('empty'); P.emberFlash = -1; }
+      if (ctl && I.pressed.heal && P.hp < P.maxHp && (P.ember < C.SEG || G.bane('hollow'))) { snd('empty'); P.emberFlash = -1; }
       P.healT = 0;
     }
 
@@ -345,7 +354,7 @@
       if (P.cast && !P.cast.thrown && P.cast.kind === 'arc') throwArc(P.cast);
       P.cast = null;
       P.atk = null; P.healT = 0; P.ghostT = 0; P.dashHit.clear();
-      G.audio.play('dash');
+      snd('dash');
       G.fx.burst(P.x, P.y - 22, { n: 8, color: STAR, speed: [80, 300], angle: P.dashDir > 0 ? Math.PI : 0, spread: 0.9, life: [0.15, 0.4], kind: 'spark', size: [2, 3] });
       // the push-off: dust thrown back along the ground, or a ring of air
       G.fx.kick(P.dashDir * 3.5, 0);
@@ -420,12 +429,12 @@
         if (P.plat) G.arena.bob(P.plat, 26);
         P.vy = -C.JUMP; P.onGround = false; P.plat = null; P.coyote = 0; P.jumpBuf = 0; P.jumpHeld = true;
         P.squash = 0.22; P.healT = 0;
-        G.audio.play('jump');
+        snd('jump');
         G.fx.dust(P.x, P.y, 5, { speed: [20, 100], size: [4, 8], up: 60 });
       } else if (P.airJumps > 0) {
         P.airJumps--; P.vy = -C.JUMP2; P.jumpBuf = 0; P.jumpHeld = true; P.squash = 0.2;
         G.sets.airJump(); // (Skybreak, the Jump slot: sets.js)
-        G.audio.play('jump2');
+        snd('jump2');
         G.fx.ring(P.x, P.y, { r0: 6, r1: 38, life: 0.25, color: STAR, width: 3 });
         G.fx.burst(P.x, P.y, { n: 6, color: STAR, speed: [40, 150], angle: Math.PI / 2, spread: 1.6, life: [0.2, 0.4], size: [2, 4] });
         G.fx.burst(P.x, P.y, { n: 5, color: STAR, speed: [120, 300], angle: Math.PI / 2, spread: 1.2, life: [0.12, 0.25], kind: 'spark', size: [1.5, 2.5] });
@@ -487,7 +496,7 @@
       // the longer the fall, the deeper the crouch, the more dust, and past a point the ground answers
       const k = G.clamp((fallSpeed - 260) / 1000 + (H.heavy ? 0.4 : 0), 0, 1); // the heavy hero always lands hard
       P.squash = -0.2 - 0.14 * k;
-      G.audio.play(k > 0.55 ? 'landHard' : 'land');
+      snd(k > 0.55 ? 'landHard' : 'land');
       G.fx.land(P.x, P.y, k);
       if (P.plat) G.arena.bob(P.plat, 30 + 50 * k);
     }
@@ -511,8 +520,8 @@
       P.stepN = stepN;
       if (P.onGround && P.dashT <= 0 && Math.abs(P.vx) > 150) {
         G.fx.step(P.x - P.facing * 5, P.y, -G.sign(P.vx));
-        if (H.heavy) { G.fx.dust(P.x, P.y, 2, { speed: [20, 70], size: [5, 9], up: 20, a: 0.34 }); G.fx.kick(0, 0.7); G.audio.play('stepHeavy'); }
-        else G.audio.play('step');
+        if (H.heavy) { G.fx.dust(P.x, P.y, 2, { speed: [20, 70], size: [5, 9], up: 20, a: 0.34 }); G.fx.kick(0, 0.7); snd('stepHeavy'); }
+        else snd('step');
       }
     }
 
@@ -588,12 +597,12 @@
         else if (H.special === 'bolts') castBolts(d.x, d.y); // (v3.0e: Triple Bolt)
         else {
           castBurst();
-          if (G.boon('harvest') && (P.harvestN = (P.harvestN || 0) + 1) % 3 === 0) { P.ember += C.SEG; P.emberFlash = 1; G.audio.play('segment'); } // (v3.0d: Harvest Moon)
+          if (G.boon('harvest') && (P.harvestN = (P.harvestN || 0) + 1) % 3 === 0) { P.ember += C.SEG; P.emberFlash = 1; snd('segment'); } // (v3.0d: Harvest Moon)
         }
       } else if (H.special === 'burst' && P.ember >= C.SEG) {
-        G.audio.play('tink'); // (v3.1f) nothing stands in the foe (or a burst is still running): not spent
+        snd('tink'); // (v3.1f) nothing stands in the foe (or a burst is still running): not spent
       } else {
-        G.audio.play('empty'); P.emberFlash = -1;
+        snd('empty'); P.emberFlash = -1;
       }
     }
   };
@@ -679,7 +688,7 @@
     const was = a.charge;
     a.hold += dt;
     a.charge = G.clamp((a.hold - 0.08) / (C.CHARGE_T - 0.08), 0, 1);
-    if (a.hold - dt <= 0) G.audio.play('heave', { dur: C.CHARGE_T }); // (not the bosses' 'charge' tell)
+    if (a.hold - dt <= 0) snd('heave', { dur: C.CHARGE_T }); // (not the bosses' 'charge' tell)
     P.squash = Math.min(P.squash, -0.08 - 0.12 * a.charge);
     P.atkCd = Math.max(P.atkCd, 0.4);
     const hx = P.x - a.dir * 14, hy = P.y - 78;
@@ -689,7 +698,7 @@
     }
     if (P.onGround && Math.random() < dt * 10 * a.charge) G.fx.dust(P.x + G.rand(-20, 20), P.y, 1, { speed: [10, 50], size: [4, 8], up: 40, a: 0.3 });
     if (a.charge >= 1 && was < 1) {
-      G.audio.play('segment'); G.fx.shake(3);
+      snd('segment'); G.fx.shake(3);
       G.fx.ring(hx, hy, { r0: 70, r1: 12, life: 0.25, color: GOLD, width: 5 });
       G.fx.light(hx, hy, 200, GOLD, 0.25, 0.7);
     }
@@ -719,7 +728,7 @@
       slashArc(a, 0);
       P.atkCd = Math.max(P.atkCd, (H.combo[2].cd - H.combo[2].wind) * haste());
     }
-    G.audio.play(a.heavy || wk(H) === 'maul' ? 'slash3' : 'slash');
+    snd(a.heavy || wk(H) === 'maul' ? 'slash3' : 'slash');
     // flecks of light thrown off the blade, and a lean into the blow
     const ang = swingAng(a), reach = H.reach * (a.heavy ? 1.2 : 1);
     G.fx.burst(P.x + Math.cos(ang) * 44 * reach, P.y - 30 + Math.sin(ang) * 44 * reach, {
@@ -738,7 +747,7 @@
       // the maul's finisher shakes the ground in front of it
       a.quake = true;
       const ck = a.charge || 0;
-      G.fx.shake(7 + 9 * ck); G.audio.play('boom'); if (ck > 0.5) { G.audio.play('slam'); G.fx.punch(0.02 * ck); }
+      G.fx.shake(7 + 9 * ck); snd('boom'); if (ck > 0.5) { snd('slam'); G.fx.punch(0.02 * ck); }
       G.fx.ring(P.x + a.dir * 90, FLOOR - 4, { r0: 20, r1: 150 + 110 * ck, life: 0.35, color: ck >= 1 ? GOLD : STAR, width: 6 + 4 * ck });
       G.fx.thud(P.x + a.dir * 90, FLOOR, 1.15 + 0.8 * ck, { col: STAR });
       // fully charged: the blow runs on along the floor as a wave of light
@@ -816,7 +825,7 @@
       const pts = [];
       for (let i = 0; i <= 7; i++) pts.push([x + (i === 7 ? 0 : G.rand(-26, 26)), -20 + (y + 20) * i / 7]);
       P.bolts.push({ pts, life: 0.22 });
-      G.audio.play('flareHit');
+      snd('flareHit');
       G.fx.shake(6);
       G.fx.burst(x, y, { n: 14, color: '255,250,200', speed: [120, 560], life: [0.15, 0.4], kind: 'spark', size: [2, 4] });
     }
@@ -840,7 +849,7 @@
       if (B.kit && B.onClash && o === B.body) B.onClash(); // (the Champion feels a clash more: champion.js)
       P.vx = dir * 330; P.iframes = Math.max(P.iframes, 0.16); P.pdDone = true;
       P.gain(C.GAIN_HIT); G.flow.add(8);
-      G.audio.play('clash');
+      snd('clash');
       G.fx.stop(0.13); G.fx.shake(11); G.fx.punch(0.03); G.fx.impact(cx, cy, 0.06);
       G.fx.glint(cx, cy, 70, GOLD, 0.3);
       G.fx.ring(cx, cy, { r0: 10, r1: 150, life: 0.3, color: HOT, width: 6 });
@@ -884,12 +893,12 @@
             G.fx.ring(c.x, c.y, { r0: 8, r1: 92, life: 0.28, color: GOLD, width: 6 });
             G.fx.burst(c.x, c.y, { n: 8, color: GOLD, speed: [160, 620], life: [0.15, 0.45], kind: 'spark', size: [2.5, 4.5] });
           }
-          G.audio.play(a.heavy ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
+          snd(a.heavy ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
           P.squash = Math.min(P.squash, a.heavy ? -0.1 : -0.05); // pressed into the blow for the length of the freeze
           struck(t, c.x, c.y);
           G.moments.landed(em, c.x, c.y, swingAng(a), a.heavy || a.thrust);
         } else {
-          G.audio.play('tink');
+          snd('tink');
           G.fx.tink(c.x, c.y, swingAng(a));
         }
         bounced = true;
@@ -916,7 +925,7 @@
       if (G.boss.damage(dmg, t, { x: P.x, y: P.y - 22, heavy: true, dir: P.dashDir })) {
         P.gain(C.GAIN_HIT);
         if (G.boon('shooting')) { P.dashFree = true; P.airDashes = P.maxDash; } // Shooting Star (a pair): no wait after this dash
-        G.audio.play('hit');
+        snd('hit');
         G.fx.stop(0.04);
         G.fx.hit(P.x, P.y - 22, P.dashDir > 0 ? 0 : Math.PI, { thrust: true, col: STAR, hot: HOT });
       }
@@ -953,7 +962,7 @@
     arrow(a.dx, a.dy, a.dmg, a.heavy);
     hiltEcho(G.sign(a.dx) || P.facing, a.dmg);
     G.costumeFx('shot', P.x + a.dx * 24, P.y - 38 + a.dy * 24, Math.atan2(a.dy, a.dx));
-    G.audio.play(a.heavy ? 'arrowHeavy' : 'arrow');
+    snd(a.heavy ? 'arrowHeavy' : 'arrow');
     // firing downward in the air lifts her
     // (each shot before she next lands lifts less than the last, so she cannot hang in the sky)
     if (a.dy > 0.5 && !P.onGround) {
@@ -991,7 +1000,7 @@
     const ax = c.x - P.x, ay = c.y - (P.y - 36), d = Math.hypot(ax, ay) || 1;
     return { x: ax / d, y: ay / d };
   }
-  P.relicLance = function (k) { const d = aimFoe(), n = G.shots.length; fireLance(d.x, d.y, k); for (let i = n; i < G.shots.length; i++) G.shots[i].cast = -1; G.audio.play('flare'); muzzle(d.x, d.y); };
+  P.relicLance = function (k) { const d = aimFoe(), n = G.shots.length; fireLance(d.x, d.y, k); for (let i = n; i < G.shots.length; i++) G.shots[i].cast = -1; snd('flare'); muzzle(d.x, d.y); };
   P.relicStarfall = function (scale, k) { starfallBlast(scale, k); };
   P.relicArrows = function (n, k) {
     const d = aimFoe(), dmg = Math.round(C.VOLLEY_DMG * (k || 1) * G.dmgMult() * spec()), spread = 0.16 * (n - 1);
@@ -999,9 +1008,9 @@
       const a = n > 1 ? (i / (n - 1) - 0.5) * spread : 0, c = Math.cos(a), s = Math.sin(a);
       arrow(d.x * c - d.y * s, d.x * s + d.y * c, dmg, false, 0.6, true);
     }
-    G.audio.play('arrow');
+    snd('arrow');
   };
-  P.relicArc = function (k) { const d = aimFoe(); arcShot(d.x, d.y, k); G.audio.play('draw'); };
+  P.relicArc = function (k) { const d = aimFoe(); arcShot(d.x, d.y, k); snd('draw'); };
 
   function muzzle(dx, dy) {
     G.fx.shake(6);
@@ -1017,7 +1026,7 @@
   // Vesper: a piercing lance. She draws her free arm back with it, then hurls it (throwLance).
   function castLance(dx, dy) {
     P.cast = { kind: 'lance', t: 0, wind: C.LANCE_WIND, dur: C.LANCE_WIND + 0.32, dx, dy, thrown: false };
-    G.audio.play('whoosh');
+    snd('whoosh');
     const hx = P.x - P.facing * 14, hy = P.y - 60;
     G.fx.light(hx, hy, 90, STAR, 0.12, 0.45);
     for (let i = 0; i < 7; i++) {
@@ -1033,7 +1042,7 @@
     for (let i = n; i < G.shots.length; i++) { const s = G.shots[i]; s.vox = hx - s.x; s.voy = hy - s.y; s.cast = P.castN; }
     P.vx -= dx * 240;
     if (dy > 0) P.vy = Math.min(P.vy, -420);
-    G.audio.play('flare');
+    snd('flare');
     muzzle(dx, dy);
   }
 
@@ -1097,10 +1106,11 @@
     G.sets.hit('special', at.t, at.x, at.y, b.cast);
     struck(at.t, at.x, at.y);
     const pitch = Math.pow(2, Math.min(b.n, 14) / 14); // the pops climb as the run of them goes on
-    G.audio.play('moonPop', { pitch, heavy: a.heavy });
+    snd('moonPop', { pitch, heavy: a.heavy });
     const back = at.ang + Math.PI; // the light bursts out the way the arrow went in
     G.fx.burst(at.x, at.y, { n: a.heavy ? 9 : 5, color: a.heavy ? GOLD : STAR, angle: back, spread: 1.6, speed: [120, 420], life: [0.12, 0.3], kind: 'spark', size: [1.4, 2.6] });
     G.fx.ring(at.x, at.y, { r0: 3, r1: a.heavy ? 34 : 22, life: 0.18, color: a.heavy ? GOLD : HOT, width: a.heavy ? 3.5 : 2.5 });
+    if (skin(H)) G.skins.mark('bloom', at.x, at.y, { r: last ? 58 : a.heavy ? 34 : 24, heavy: !!a.heavy, life: last ? 0.6 : 0.42 });
     G.fx.stop(a.heavy ? 0.03 : 0.012); G.fx.shake(a.heavy ? 3.5 : 1.6);
     if (last) {
       // the last one: a held beat, the air pushed out, and the crack of it (motion, not more light)
@@ -1108,7 +1118,7 @@
       G.fx.ripple(at.x, at.y, 170 + 9 * b.n, 0.36, 0.9);
       G.fx.hit(at.x, at.y, back, { heavy: true, power: 1.05, col: STAR, hot: HOT });
       G.fx.shatter(at.x, at.y, STAR, 8 + b.n, { hot: HOT, r: 90 + 6 * b.n });
-      G.audio.play('moonBurst', { n: b.n });
+      snd('moonBurst', { n: b.n });
     }
   }
   function castBurst() {
@@ -1123,7 +1133,7 @@
     if (P.onGround) { P.vy = Math.min(P.vy, -300); P.onGround = false; P.plat = null; }
     P.atk = null;
     P.cast = { kind: 'volley', t: 0, wind: 0, dur: 0.34, dx: dir, dy: -0.25, thrown: true };
-    G.audio.play('moonSnap');
+    snd('moonSnap');
     G.fx.lines(P.x + dir * 16, P.y - 38, 6, HOT, { r0: 10, speed: [300, 600] });
     G.fx.ring(P.x + dir * 16, P.y - 38, { r0: 4, r1: 40, life: 0.22, color: HOT, width: 3 });
   }
@@ -1140,6 +1150,7 @@
       const ang = at.ang + wob, cx = Math.cos(ang), sy = Math.sin(ang);
       const nx = at.x - cx * len, ny = at.y - sy * len;
       ctx.globalCompositeOperation = 'source-over';
+      if (skin(H)) G.skins.rooted(ctx, at.x, at.y, nx, ny, ang, fade, a.heavy, a.seed, G.ease.outCubic(G.clamp(a.t / 0.3, 0, 1))); else {
       ctx.strokeStyle = G.rgba('18,10,30', 0.9 * fade); ctx.lineWidth = a.heavy ? 3.2 : 2.4;
       ctx.beginPath(); ctx.moveTo(at.x + cx * 3, at.y + sy * 3); ctx.lineTo(nx, ny); ctx.stroke();
       ctx.strokeStyle = G.rgba(a.heavy ? GOLD : STAR, 0.75 * fade); ctx.lineWidth = 1.1;
@@ -1148,6 +1159,7 @@
       const px = -sy, py = cx;
       ctx.fillStyle = G.rgba(a.heavy ? GOLD : STAR, 0.55 * fade);
       ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx - cx * 6 + px * 4, ny - sy * 6 + py * 4); ctx.lineTo(nx + cx * 3, ny + sy * 3); ctx.lineTo(nx - cx * 6 - px * 4, ny - sy * 6 - py * 4); ctx.closePath(); ctx.fill();
+      }
       ctx.globalCompositeOperation = 'lighter';
       const beat = 0.55 + 0.45 * Math.sin(now * (left < 1.5 ? 16 : 5) + a.seed);
       ctx.fillStyle = G.rgba(a.going ? HOT : STAR, (a.going ? 0.8 : 0.35 * beat) * fade);
@@ -1168,7 +1180,7 @@
     if (dy > -0.5) { P.vy = Math.min(P.vy, -330); P.onGround = false; P.plat = null; }
     P.atk = null;
     P.cast = { kind: 'volley', t: 0, wind: 0, dur: 0.34, dx, dy, thrown: true };
-    G.audio.play('flare');
+    snd('flare');
     muzzle(dx, dy);
   }
 
@@ -1177,7 +1189,7 @@
     P.atk = null;
     if (P.onGround) { P.cast = { kind: 'slam', t: 0, wind: 0, dur: 0.36, thrown: true }; starfallBlast(1, 1, heatTake()); return; }
     P.plunge = true; P.pdDone = false; P.dashT = 0;
-    G.audio.play('dash');
+    snd('dash');
     G.fx.ring(P.x, P.y - 22, { r0: 50, r1: 14, life: 0.2, color: HOT, width: 4 });
   }
 
@@ -1198,7 +1210,8 @@
     }
     if (struck && G.boon('starborn')) { P.ember = Math.min(C.SEG * P.segs, P.ember + C.SEG * 0.5); P.emberFlash = 1; } // (v3.0d)
     for (const o of G.hazards.slashables()) if (G.dist(o.x, o.y, cx, cy) < R + o.r) o.slash();
-    G.audio.play('slam');
+    snd('slam');
+    if (skin(H)) G.skins.mark('thorns', cx, P.y, { R, heat, life: 0.6 });
     G.fx.stop(0.08 * k); G.fx.shake(15 * k); G.fx.punch(0.02 * k); G.fx.flash(STAR, 0.16 * k, 0.25);
     G.fx.ring(cx, FLOOR - 4 < P.y ? P.y - 4 : P.y - 4, { r0: 20, r1: R, life: 0.4, color: HOT, width: 10 });
     G.fx.ring(cx, P.y - 4, { r0: 10, r1: R * 0.7, life: 0.3, color: STAR, width: 6 });
@@ -1214,7 +1227,7 @@
       G.fx.ring(cx, P.y - 4, { r0: 30, r1: R * 1.05, life: 0.5, color: HC, width: 5 + 2 * heat });
       for (let i = 0; i < 3 + heat * 2; i++) { const fx = cx + G.rand(-R, R); G.fx.burst(fx, P.y - 4, { n: 5, color: HC, speed: [260, 620 + 90 * heat], angle: -Math.PI / 2, spread: 0.35, life: [0.25, 0.6], kind: 'spark', size: [2, 4.5], grav: 500 }); }
       G.fx.shake(4 * heat); G.fx.light(cx, P.y - 20, R * 2.4, HC, 0.35, 0.6);
-      if (hot) { G.fx.impact(cx, P.y - 30, 0.09); G.fx.punch(0.03); G.fx.flash(GOLD, 0.2, 0.3); G.audio.play('boom'); G.fx.thud(cx, P.y, 2.4, { col: GOLD }); }
+      if (hot) { G.fx.impact(cx, P.y - 30, 0.09); G.fx.punch(0.03); G.fx.flash(GOLD, 0.2, 0.3); snd('boom'); G.fx.thud(cx, P.y, 2.4, { col: GOLD }); }
     }
     if (k >= 1 && G.boon('aftershock')) { P.afterT = 0.3; P.afterScale = scale; }
   }
@@ -1253,11 +1266,11 @@
         // past the third chime: the moment for a true draw, then the charge goes cold (a dull tick, the gold gone)
         if (m >= 3 && was >= 3) {
           P.ripe += dt;
-          if (!P.cold && P.ripe > C.TRUE_WIN) { P.cold = true; G.audio.play('tink'); G.fx.ring(mouthX(), mouthY(), { r0: 40, r1: 6, life: 0.18, color: HOT, width: 2 }); }
+          if (!P.cold && P.ripe > C.TRUE_WIN) { P.cold = true; snd('tink'); G.fx.ring(mouthX(), mouthY(), { r0: 40, r1: 6, life: 0.18, color: HOT, width: 2 }); }
         }
         if (m > was) { // each mark lights with a tick and a glint at the mouth of the sheath; the third rings
           const hx = mouthX(), hy = mouthY();
-          G.audio.play('focus', { n: m });
+          snd('focus', { n: m });
           G.fx.glint(hx, hy, m >= 3 ? 34 : 14 + 6 * m, m >= 3 ? GOLD : HOT, m >= 3 ? 0.3 : 0.16);
           if (m >= 3) { P.ripe = 0; P.cold = false; G.fx.ring(hx, hy, { r0: 8, r1: 60, life: C.TRUE_WIN, color: GOLD, width: 4 }); G.fx.light(hx, hy, 150, GOLD, 0.3, C.TRUE_WIN); }
         }
@@ -1287,10 +1300,10 @@
     const hx = mouthX(), hy = mouthY(), full = P.sheath >= C.SHEATH_COMBOS;
     G.fx.glint(hx, hy, full ? 34 : 10 + 2 * P.sheath, full ? GOLD : HOT, full ? 0.3 : 0.14);
     if (full) {
-      G.audio.play('focus', { n: 3 });
+      snd('focus', { n: 3 });
       G.fx.ring(hx, hy, { r0: 8, r1: 54, life: 0.3, color: GOLD, width: 3 });
       G.fx.light(hx, hy, 120, GOLD, 0.25, 0.4);
-    } else if (P.sheath % 3 === 0 || all) G.audio.play('focus', { n: 2 }); // (a quiet tick at three; every notch would be noise)
+    } else if (P.sheath % 3 === 0 || all) snd('focus', { n: 2 }); // (a quiet tick at three; every notch would be noise)
   }
 
   // The string (v2.1b): a press is a cut from the sheath, rising; the next, if it comes in time, falls
@@ -1348,7 +1361,7 @@
     P.cast = null; P.recov = null; P.healT = 0; P.squash = -0.07; P.dashHit.clear(); P.edge = 0; P.strung = 0;
     if (heavy && G.boon('secondsun')) P.sheath = 3; // (Second Sun, v3.1e: a full draw leaves three notches; v2.9c one string)
     if (heavy) G.relics.drew(); // (v3.0d: the Dawn Scabbard)
-    G.audio.play('draw');
+    snd('draw');
     G.fx.kick(d.x * (3 + 2 * lvl), d.y * (3 + 2 * lvl));
     const hx = mouthX(), hy = mouthY();
     G.fx.glint(hx, hy, 22 + 12 * lvl, heavy ? GOLD : HOT, 0.2);
@@ -1390,7 +1403,7 @@
     const m = { x: mx, y: my, t: 0, life: owe.t + 0.05, rings, shades, R: dist / 2, dist, burst: 0, full: false };
     P.maels.push(m);
     owe.maels = [m];
-    G.audio.play('iai'); G.audio.play('whoosh');
+    snd('iai'); snd('whoosh');
     G.fx.flash(GOLD, 0.12, 0.16); G.fx.shake(7); G.fx.punch(0.02);
     G.fx.glint(mouthX(), mouthY(), 70, GOLD, 0.3);
     G.fx.lines(P.x, P.y - 30, 16, GOLD, { r0: 20, speed: [600, 1300] });
@@ -1406,7 +1419,7 @@
     const o = P.owed.find((q) => q.tru && !q.full && !q.dodged);
     if (!o) return;
     o.dodged = true;
-    G.fx.glint(P.x, P.y - 30, 60, GOLD, 0.3); G.audio.play('focus', { n: 3 });
+    G.fx.glint(P.x, P.y - 30, 60, GOLD, 0.3); snd('focus', { n: 3 });
     if (o.cuts.length) maelUp(o);
   }
   function maelUp(o) {
@@ -1432,7 +1445,7 @@
       m.t += dt;
       for (const r of m.rings) {
         r.a0 += r.dir * r.spin * dt;
-        if (!r.rung && m.t >= r.delay) { r.rung = true; G.audio.play('glint'); G.audio.play('sweep'); G.fx.kick(Math.cos(r.tilt) * 3, Math.sin(r.tilt) * 3); }
+        if (!r.rung && m.t >= r.delay) { r.rung = true; snd('glint'); snd('sweep'); G.fx.kick(Math.cos(r.tilt) * 3, Math.sin(r.tilt) * 3); }
       }
       if (m.full && Math.random() < dt * 60) { const a = G.rand(0, G.TAU), q = m.R * G.rand(0.5, 1.1); G.fx.spawn({ kind: 'spark', x: m.x + Math.cos(a) * q, y: m.y + Math.sin(a) * q, vx: -Math.sin(a) * 260, vy: Math.cos(a) * 260, life: 0.25, size: G.rand(1.4, 2.6), color: m.burst ? GOLD : HOT, len: 0.05 }); }
       if (m.burst) { m.burst += dt; if (m.burst > 0.3) P.maels.splice(i, 1); }
@@ -1441,6 +1454,7 @@
   }
   function drawRing(ctx, r, prog, alpha, col, hot, grow) {
     if (prog <= 0 || alpha <= 0.01) return;
+    if (skin(H)) { G.skins.ring(ctx, r, prog, alpha, col === STAR ? G.skins.UV : col, hot, grow); return; }
     const N = 20, sw = r.sweep * prog, rx = r.rx * grow, ry = r.ry * grow;
     ctx.save(); ctx.rotate(r.tilt);
     for (let pass = 0; pass < 2; pass++) {
@@ -1490,7 +1504,7 @@
       G.fx.burst(x, y, { n: 14, color: GOLD, speed: [200, 700], angle: o.ang + Math.PI, spread: 0.5, life: [0.15, 0.45], kind: 'spark', size: [2.2, 4] });
       G.fx.flash(GOLD, 0.1, 0.2); G.fx.shake(9);
       G.fx.burst(x, y, { n: 10, color: STAR, speed: [40, 240], life: [0.6, 1.2], size: [1.6, 3], grav: 90, wob: 110, drag: 1.4, jitter: 20 });
-      G.audio.play('focus', { n: 3 });
+      snd('focus', { n: 3 });
       return;
     }
     G.fx.cine.to = 0;
@@ -1504,7 +1518,7 @@
     G.fx.shatter(x, y, STAR, 16, { hot: HOT, r: 360, r0: 40 });
     G.fx.lines(x, y, 20, GOLD, { r0: 30, speed: [700, 1400] });
     G.fx.burst(x, y, { n: 26, color: STAR, speed: [40, 300], life: [0.8, 1.7], size: [1.8, 3.4], grav: 90, wob: 120, drag: 1.4, jitter: 30 });
-    G.audio.play('iai'); G.audio.play('focus', { n: 3 });
+    snd('iai'); snd('focus', { n: 3 });
   }
 
   // Everything her blade crosses while the draw carries her. Nothing is hurt yet: each is owed a cut.
@@ -1517,7 +1531,7 @@
       const c = contact(hb, t);
       a.owe.cuts.push({ id: t.id, ox: c.x - t.cx, oy: c.y - t.cy });
       // steel passing: a ring of it and a star of light, and the world catches for an instant
-      G.audio.play('glint');
+      snd('glint');
       G.fx.stop(0.02 + 0.012 * a.lvl);
       G.fx.glint(c.x, c.y, 26 + 10 * a.lvl, HOT, 0.24);
       if (a.tru) maelAt(t, c, a);
@@ -1531,7 +1545,8 @@
   function drawn(a) {
     const o = a.owe, len = G.dist(a.x0, a.y0, P.x, P.y), cx = (a.x0 + P.x) / 2, cy = (a.y0 + P.y) / 2 - 30;
     o.line = { cx, cy, ang: o.ang, len: len + 170 }; // (for a Hanging Cut)
-    G.fx.cut(cx, cy, o.ang, len + 110, 6 + 3 * a.lvl, STAR, HOT, 0.13);
+    if (skin(H)) G.skins.rip(cx, cy, o.ang, len + 110, 10 + 5 * a.lvl, { life: o.t + 0.2 }); // (it closes a moment after the blade is home)
+    else G.fx.cut(cx, cy, o.ang, len + 110, 6 + 3 * a.lvl, STAR, HOT, 0.13);
     G.fx.cut(cx, cy, o.ang, len + 170, 1.4 + 0.5 * a.lvl + (o.counter ? 1.6 : 0), a.heavy || o.counter ? GOLD : HOT, HOT, o.t + 0.1);
     if (o.counter && !o.cuts.length) { P.hush = null; G.slowT = Math.min(G.slowT || 0, 0.12); } // it cut nothing: no counter to wait for
     if (a.heavy && G.boon('crescent')) wave(P.x + a.dx * 20, P.y - 30 + a.dy * 20, a.dx, a.dy);
@@ -1539,7 +1554,7 @@
 
   // The blade is home, and what it cut finds out.
   function landCut(o) {
-    G.audio.play('sheath');
+    snd('sheath');
     if (o.full) G.fx.cine.to = 0;
     if (o.tru) for (const m of o.maels || []) if (!m.burst) m.burst = 0.001; // (whatever it cut is gone or would not be hurt: the rings still let go)
     if (o.heavy && !o.echo && G.boon('hanging') && o.cuts.length) hang(o);
@@ -1550,11 +1565,11 @@
       const x = t.cx + c.ox, y = t.cy + c.oy, lvl = o.lvl;
       const em = G.moments.strike(o.heavy);
       const res = G.boss.damage(Math.round(o.dmg * em.mult), t, { x, y, heavy: true, finisher: o.heavy || em.mult > 1, dir: o.dir, poise: H.poise });
-      if (!res) { G.audio.play('tink'); G.fx.tink(x, y, o.ang); continue; }
+      if (!res) { snd('tink'); G.fx.tink(x, y, o.ang); continue; }
       P.gain(C.DRAW_GAIN[lvl - 1]);
       G.sets.hit(o.heavy ? 'finisher' : 'light', t, x, y);
       G.fx.stop([0.05, 0.08, 0.14][lvl - 1]); G.fx.shake([4, 8, 16][lvl - 1]);
-      G.fx.cut(x, y, o.ang, [240, 440, 900][lvl - 1], [9, 15, 20][lvl - 1], STAR, HOT, [0.22, 0.3, 0.42][lvl - 1]);
+      cutFx(x, y, o.ang, [240, 440, 900][lvl - 1], [9, 15, 20][lvl - 1], STAR, HOT, [0.22, 0.3, 0.42][lvl - 1]);
       G.fx.hit(x, y, o.ang, { heavy: lvl >= 2, thrust: lvl < 2, power: 0.8 + 0.2 * lvl, col: o.heavy ? GOLD : STAR, hot: HOT });
       // light that drifts down from the cut like petals
       G.fx.burst(x, y, { n: 4 + 5 * lvl, color: STAR, speed: [30, 210], life: [0.7, 1.5], size: [1.6, 3.2], grav: 90, wob: 110, drag: 1.4, jitter: 18 });
@@ -1566,9 +1581,9 @@
         G.fx.lines(x, y, 14, HOT, { r0: 24 });
         G.fx.light(x, y, 220, HOT, 0.25, 0.45);
         G.fx.burst(x, y, { n: 12, color: GOLD, speed: [200, 760], life: [0.15, 0.5], kind: 'spark', size: [2.5, 4.5] });
-        G.audio.play('iai'); // (her own, not the bosses' slam)
+        snd('iai'); // (her own, not the bosses' slam)
       }
-      G.audio.play(lvl >= 2 ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
+      snd(lvl >= 2 ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
       if (counter) counterLand(x, y, o);
       else if (o.tru) trueLand(x, y, o);
       struck(t, x, y);
@@ -1653,7 +1668,7 @@
       if (h.t > 0) continue;
       P.hangs.splice(i, 1);
       G.fx.cut(L.cx, L.cy, L.ang, L.len, 8, GOLD, HOT, 0.3);
-      G.audio.play('sighang');
+      snd('sighang');
       landCut({ cuts: h.cuts, lvl: 2, heavy: false, echo: true, dmg: h.dmg, dir: h.dir, ang: L.ang });
     }
     // Aster's Fault Line: the crack a full smash leaves glows, then erupts
@@ -1669,7 +1684,7 @@
         const c = contact(hb, t);
         if (G.boss.damage(f.dmg, t, { x: c.x, y: c.y, heavy: true, dir: f.dir, poise: H.poise })) { P.gain(C.GAIN_HEAVY); struck(t, c.x, c.y); }
       }
-      G.audio.play('sigerupt'); G.fx.shake(8); G.fx.thud(f.x, FLOOR, 1.3, { col: GOLD });
+      snd('sigerupt'); G.fx.shake(8); G.fx.thud(f.x, FLOOR, 1.3, { col: GOLD });
       G.fx.burst(f.x, FLOOR - 6, { n: 18, color: GOLD, speed: [200, 620], angle: -Math.PI / 2, spread: 0.9, life: [0.2, 0.5], kind: 'spark', size: [2, 4], grav: 900 });
       G.fx.burst(f.x, FLOOR - 4, { n: 8, color: '22,18,32', speed: [150, 460], angle: -Math.PI / 2, spread: 1.4, life: [0.5, 1], size: [5, 9], kind: 'chunk', grav: 1500 });
     }
@@ -1697,7 +1712,7 @@
     const p = P.pin;
     if (p.n >= C.PIN_MAX) return;
     p.n++;
-    G.audio.play('sigstar', { pitch: 1 + 0.08 * p.n });
+    snd('sigstar', { pitch: 1 + 0.08 * p.n });
     G.fx.glint(p.wx, p.wy, 16 + 4 * p.n, p.n >= C.PIN_MAX ? GOLD : HOT, 0.2);
     if (p.n >= C.PIN_MAX) G.fx.ring(p.wx, p.wy, { r0: 6, r1: 60, life: 0.3, color: GOLD, width: 3 });
   }
@@ -1710,7 +1725,7 @@
     P.facing = G.sign(dx) || P.facing; P.onGround = false; P.plat = null; P.coyote = 0;
     P.iframes = Math.max(P.iframes, P.fly.dur + 0.1); P.pdDone = false;
     P.pin.t = Math.max(P.pin.t, 1);
-    G.audio.play('dash'); G.audio.play('whoosh');
+    snd('dash'); snd('whoosh'); if (skin(H)) snd('skPull');
     G.fx.ring(P.x, P.y - 30, { r0: 40, r1: 8, life: 0.15, color: HOT, width: 3 });
     G.fx.kick(dx / d * 5, dy / d * 5);
   }
@@ -1744,15 +1759,15 @@
       if (B.damage(dmg, t, { x: c.x, y: c.y, heavy: true, finisher: full, dir: G.sign(ux) || P.facing, poise: H.poise })) { hit = true; P.gain(C.GAIN_HEAVY); struck(t, c.x, c.y); }
     }
     const len = G.dist(f.x0, f.y0 - 34, p.wx, p.wy), mx = (f.x0 + p.wx) / 2, my = (f.y0 - 34 + p.wy) / 2;
-    G.fx.cut(mx, my, ang, len + 60, 5 + n, STAR, HOT, 0.2);
-    G.fx.cut(mx, my, ang, len + 120, 1.4, HOT, HOT, 0.32);
-    G.audio.play('slash3'); G.audio.play(hit ? 'flareHit' : 'tink');
+    cutFx(mx, my, ang, len + 60, 5 + n, STAR, HOT, 0.2);
+    if (!skin(H)) G.fx.cut(mx, my, ang, len + 120, 1.4, HOT, HOT, 0.32);
+    snd('slash3'); snd(hit ? 'flareHit' : 'tink');
     if (hit) {
       G.fx.stop(0.06 + 0.012 * n); G.fx.shake(7 + 2 * n); G.fx.punch(0.012 + 0.004 * n);
       G.fx.hit(p.wx, p.wy, ang, { heavy: true, thrust: true, power: 0.9 + 0.12 * n, col: full ? GOLD : STAR, hot: HOT });
       G.fx.ring(p.wx, p.wy, { r0: 10, r1: 80 + 22 * n, life: 0.3, color: full ? GOLD : HOT, width: 4 + n });
       G.fx.burst(p.wx, p.wy, { n: 8 + 3 * n, color: full ? GOLD : STAR, speed: [150, 640], life: [0.15, 0.45], kind: 'spark', size: [2, 4] });
-      if (full) { G.fx.impact(p.wx, p.wy, 0.07); G.fx.lines(p.wx, p.wy, 14, HOT, { r0: 20 }); G.audio.play('hitHeavy'); }
+      if (full) { G.fx.impact(p.wx, p.wy, 0.07); G.fx.lines(p.wx, p.wy, 14, HOT, { r0: 20 }); snd('hitHeavy'); }
     }
     // Pinning Lance: the lance bursts as she reaches it, at everything near
     if (G.boon('pinlance')) {
@@ -1762,7 +1777,7 @@
         if (inside) B.damage(bd, t, { x: G.clamp(p.wx, t.cx - (t.hw || t.r), t.cx + (t.hw || t.r)), y: G.clamp(p.wy, t.cy - (t.hh || t.r), t.cy + (t.hh || t.r)), heavy: true, lance: true, poise: H.poise });
       }
       for (const o of G.hazards.slashables()) if (G.dist(o.x, o.y, p.wx, p.wy) < R + o.r) o.slash();
-      G.audio.play('sigpin'); G.fx.shake(7);
+      snd('sigpin'); G.fx.shake(7);
       G.fx.ring(p.wx, p.wy, { r0: 8, r1: R, life: 0.3, color: HOT, width: 6 });
       G.fx.lines(p.wx, p.wy, 10, HOT, { r0: 14 });
     }
@@ -1776,7 +1791,7 @@
     if (P.heat === was) return;
     P.heatFx = 1;
     const full = P.heat >= C.HEAT_MAX;
-    G.audio.play('heat', { n: P.heat });
+    snd('heat', { n: P.heat });
     if (full) { G.fx.ring(P.x, P.y - 40, { r0: 10, r1: 70, life: 0.3, color: GOLD, width: 4 }); G.fx.light(P.x, P.y - 40, 150, GOLD, 0.25, 0.5); }
   }
   function heatTake() { const n = P.heat || 0; P.heat = 0; return n; }
@@ -1788,7 +1803,7 @@
       const st = P.stars && P.stars.id === t.id ? P.stars : (P.stars = { id: t.id, pts: [], t: 0 });
       const n = st.pts.length, rr = t.r ? t.r * 0.6 : Math.min(t.hw, t.hh) * 0.75, a = -Math.PI / 2 + n * G.TAU / 3;
       st.t = 8; st.pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
-      G.fx.glint(t.cx + Math.cos(a) * rr, t.cy + Math.sin(a) * rr, 22, STAR, 0.3); G.audio.play('sigstar');
+      G.fx.glint(t.cx + Math.cos(a) * rr, t.cy + Math.sin(a) * rr, 22, STAR, 0.3); snd('sigstar');
       if (st.pts.length >= 3) {
         P.stars = null;
         const pts = st.pts.map(([ox, oy]) => [t.cx + ox, t.cy + oy]);
@@ -1798,7 +1813,7 @@
         }
         const mx = t.cx, my = t.cy;
         G.boss.damage(Math.round(60 * G.dmgMult()), t, { x: mx, y: my, heavy: true, finisher: true, poise: H.poise });
-        G.audio.play('sigburst'); G.fx.shake(9);
+        snd('sigburst'); G.fx.shake(9);
         G.fx.ring(mx, my, { r0: 10, r1: 140, life: 0.35, color: STAR, width: 7 });
         G.fx.burst(mx, my, { n: 16, color: STAR, speed: [150, 640], life: [0.15, 0.5], kind: 'spark', size: [2, 4.5] });
       }
@@ -1808,13 +1823,13 @@
   function fault(x, dir) {
     x = G.clamp(x, G.WALL_L + 40, G.WALL_R - 40);
     P.faults.push({ x, dir, t: 1, dmg: Math.round(45 * G.dmgMult()) });
-    G.fx.crack(x, 1.4, GOLD); G.audio.play('sigcrack');
+    G.fx.crack(x, 1.4, GOLD); snd('sigcrack');
   }
   // Aster's Unbroken: a blow taken while she charges fills the charge, and the smash comes at once
   function unbroken(a) {
     if (!a.canCharge || a.swung) return;
     a.hold = C.CHARGE_T; a.charge = 1;
-    G.audio.play('sigbrace'); G.fx.shake(4);
+    snd('sigbrace'); G.fx.shake(4);
     G.fx.ring(P.x - a.dir * 14, P.y - 78, { r0: 70, r1: 12, life: 0.25, color: GOLD, width: 5 });
   }
   // Lune's Splitting Arrow: the heavy arrow breaks into three where it first strikes
@@ -1826,7 +1841,7 @@
       G.shots.push({ arrow: true, heavy: false, spent: true, split: true, x: s.x + Math.cos(a) * 14, y: s.y + Math.sin(a) * 14, ox: s.x, oy: s.y,
         vx: Math.cos(a) * C.ARROW_SPEED, vy: Math.sin(a) * C.ARROW_SPEED, t: 0, hit: new Set(), dmg: Math.round(s.dmg * 0.2), life: 0.45 });
     }
-    G.audio.play('sigsplit');
+    snd('sigsplit');
     G.fx.burst(s.x, s.y, { n: 8, color: GOLD, speed: [120, 420], life: [0.1, 0.3], kind: 'spark', size: [1.5, 2.5] });
   }
   // Eos's Hanging Cut: the line of a full draw hangs where it was cut
@@ -1839,7 +1854,10 @@
   function drawSigs(ctx) {
     if (!P.pin && !P.stars) return;
     const ts = G.boss.targets();
-    if (P.pin) {
+    if (P.pin && skin(H)) {
+      G.skins.pinned(ctx, P.pin, P.x + P.facing * 8, P.y - 40, Math.min(1, P.pin.t / 1.2), P.pin.n >= C.PIN_MAX, !!P.fly);
+      ctx.globalCompositeOperation = 'lighter';
+    } else if (P.pin) {
       const p = P.pin, x = p.wx, y = p.wy, k = Math.min(1, p.t / 1.2), full = p.n >= C.PIN_MAX;
       // the tether: a thread of light from her hand to it
       ctx.strokeStyle = G.rgba(full ? GOLD : STAR, (0.16 + 0.05 * p.n) * k); ctx.lineWidth = 1.2;
@@ -1873,7 +1891,7 @@
     const cs = Math.cos(o.ang), sn = Math.sin(o.ang);
     G.fx.stop(0.2); G.fx.shake(24); G.fx.punch(0.065); G.fx.kick(cs * 14, sn * 14);
     G.fx.flash(GOLD, 0.2, 0.3);
-    G.fx.cut(x, y, o.ang, 2800, 16, STAR, HOT, 0.26);
+    cutFx(x, y, o.ang, 2800, 16, STAR, HOT, 0.26);
     G.fx.cut(x, y, o.ang, 2800, 6, GOLD, HOT, 0.7);
     // what the blow does to the place, rather than how bright it is: the air bends twice, the floor
     // under the boss cracks and throws up stone, and dust runs out along the ground both ways
@@ -1892,7 +1910,7 @@
       G.fx.burst(x + cs * i * 90, y + sn * i * 90, { n: 7, color: i % 2 ? HOT : STAR, speed: [30, 260], life: [0.9, 1.9], size: [1.8, 3.6], grav: 80, wob: 120, drag: 1.3, jitter: 40 });
     }
     G.fx.burst(x, y, { n: 26, color: GOLD, speed: [260, 1000], life: [0.2, 0.6], kind: 'spark', size: [2.5, 5], grav: 500 });
-    G.audio.play('finish'); G.audio.play('bell'); G.audio.play('shatter');
+    snd('finish'); snd('bell'); snd('shatter');
   }
 
   // Eos's special: Still Point. He sets the sheath across his body and waits for the blow. One that
@@ -1905,7 +1923,7 @@
     const gt = C.GUARD_T * (G.boon('patient') ? 1.5 : 1); // (v3.0d: Patient Blade)
     P.cast = { kind: 'guard', t: 0, wind: gt, dur: gt + 0.2, thrown: false };
     P.vx *= 0.3;
-    G.audio.play('glint');
+    snd('glint');
     G.fx.ring(P.x + P.facing * 12, P.y - 34, { r0: 46, r1: 12, life: gt, color: STAR, width: 2, alpha: 0.7 });
     G.fx.glint(P.x + P.facing * 12, P.y - 44, 20, HOT, 0.2);
   }
@@ -1939,18 +1957,18 @@
     for (let i = 0; i < 4; i++) P.ghosts.push({ x: G.lerp(x0, x, i / 4), y: G.lerp(y0, y, i / 4), f: d, life: 0.16 + 0.05 * i });
     P.x = x; P.y = y; P.vx = d * 60; P.facing = G.sign(ax - x) || -d;
     const ang = Math.atan2(y - y0, x - x0), len = G.dist(x0, y0, x, y), mx = (x0 + x) / 2, my = (y0 + y) / 2 - 32;
-    G.fx.cut(mx, my, ang, len + 120, 7, STAR, HOT, 0.22);
+    cutFx(mx, my, ang, len + 120, 7, STAR, HOT, 0.22);
     G.fx.cut(mx, my, ang, len + 180, 1.4, HOT, HOT, 0.3);
     G.fx.burst(x0, y0 - 24, { n: 8, color: STAR, speed: [60, 240], life: [0.15, 0.35], kind: 'spark', size: [1.5, 3] });
-    G.audio.play('draw');
+    snd('draw');
     if (t) {
       const hx = t.cx, hy = t.r ? t.cy : G.clamp(my, t.cy - t.hh + 6, t.cy + t.hh - 6);
       const dmg = Math.round(C.ANSWER_DMG[0] * G.dmgMult() * spec());
       if (B.damage(dmg, t, { x: hx, y: hy, heavy: true, dir: d, poise: H.poise })) {
         G.fx.hit(hx, hy, ang, { thrust: true, power: 0.9, col: STAR, hot: HOT });
-        G.audio.play('hit', { pitch: hitPitch() });
+        snd('hit', { pitch: hitPitch() });
         struck(t, hx, hy);
-      } else { G.audio.play('tink'); G.fx.tink(hx, hy, ang); }
+      } else { snd('tink'); G.fx.tink(hx, hy, ang); }
     }
     // the blade is already going home (the katana; the naginata is brought round by its own sweep)
     if (H.draw) { P.cast = null; P.recov = { kind: 'noto', t: 0, dur: 0.34, at: 0.6, ang: 0, lvl: 1 }; }
@@ -1975,7 +1993,7 @@
     q.broke = B.breakPattern ? B.breakPattern(q.d, true) : false; // its move stops now, not at the click (quietly: its light would hang)
     P.seq = q;
     P.atk = null; P.recov = null; P.hold = null; P.focus = 0; P.vx = 0; P.vy = 0; P.dashT = 0;
-    G.audio.play('pulse', { k: 0.6 });
+    snd('pulse', { k: 0.6 });
     G.fx.ring(q.x0 + q.d * 16, q.y0 - 34, { r0: 120, r1: 6, life: MOMENT.hold * MOMENT.scale + 0.004, color: HOT, width: 2 });
     const c = G.fx.cine;
     if (!(c.to > 0)) { c.x = q.ax; c.y = q.ay; c.z = 0.13; c.to = 1; G.fx.cineEase(7); q.cine = true; }
@@ -2002,10 +2020,10 @@
       const left = (tEnd - q.t) * M.scale + 0.02; // (a line's life runs on the slowed clock: this is until the click)
       q.lines.push({ x: a.x, y: a.y, ang });
       G.fx.cut(a.x, a.y, ang, L * 2, 1.5, HOT, HOT, left * 1.6);
-      G.fx.cut(a.x, a.y, ang, L * 2 + 60, 8, STAR, HOT, 0.1 * M.scale);
+      cutFx(a.x, a.y, ang, L * 2 + 60, 8, STAR, HOT, 0.1 * M.scale);
       G.fx.glint(a.x, a.y, 22 + 4 * i, HOT, 0.14 * M.scale);
       q.shades.push({ x: a.x + cs * L, y: Math.min(G.FLOOR, a.y + sn * L + 30), f: G.sign(cs) || q.d, dx: cs, dy: sn, t: q.t });
-      G.audio.play('slash', { pitch: 1 + 0.13 * i });
+      snd('slash', { pitch: 1 + 0.13 * i });
       G.fx.kick(cs * 4, sn * 4);
     }
     if (q.t >= tBack && !q.back) {
@@ -2013,7 +2031,7 @@
       q.back = true; P.vanish = false;
       P.x = q.x; P.y = q.y; P.facing = q.d;
       if (H.draw) P.recov = { kind: 'noto', t: 0, dur: 1, at: 0.8, ang: 0, lvl: 3 };
-      G.audio.play('glint');
+      snd('glint');
       if (P.onGround) G.fx.dust(P.x, P.y, 4, { dir: -q.d, speed: [60, 220], size: [5, 10], life: [0.02, 0.05] });
     }
     if (q.back && P.recov) P.recov.t = Math.min(0.8, (q.t - tBack) / M.sheath * 0.8); // home exactly at the click
@@ -2030,16 +2048,16 @@
     sheathUp(true);
     if (!land) return;
     // the click: every line at once, and the one blow
-    G.audio.play('sheath'); G.audio.play('iai');
+    snd('sheath'); snd('iai');
     for (const l of q.lines) G.fx.cut(l.x, l.y, l.ang, 560, 10, GOLD, HOT, 0.42);
     const a = momentAim(q);
     if (a.t) {
       const dmg = Math.round(C.ANSWER_DMG[1] * G.dmgMult() * spec());
       if (B.damage(dmg, a.t, { x: a.x, y: a.y, heavy: true, finisher: true, dir: q.d, poise: H.poise })) {
         G.fx.hit(a.x, a.y, q.d > 0 ? 0 : Math.PI, { heavy: true, power: 1.4, col: GOLD, hot: HOT });
-        G.audio.play('hitHeavy', { pitch: hitPitch() });
+        snd('hitHeavy', { pitch: hitPitch() });
         struck(a.t, a.x, a.y);
-      } else { G.audio.play('tink'); G.fx.tink(a.x, a.y, 0); }
+      } else { snd('tink'); G.fx.tink(a.x, a.y, 0); }
     }
     G.fx.stop(0.11); G.fx.shake(15); G.fx.punch(0.035); G.fx.flash(GOLD, 0.16, 0.3); G.fx.impact(a.x, a.y, 0.09);
     G.fx.ring(a.x, a.y, { r0: 20, r1: q.broke ? 260 : 170, life: 0.42, color: GOLD, width: 8 });
@@ -2066,7 +2084,7 @@
     }
     G.flow.add(12); P.ult = Math.min(100, P.ult + 5);
     G.sets.hit('special', null, gx, gy, P.castN); // (a turned blow is Still Point landing)
-    G.audio.play('clash'); G.audio.play('focus', { n: 3 });
+    snd('clash'); snd('focus', { n: 3 });
     G.fx.stop(0.14); G.fx.shake(10); G.fx.punch(0.03); G.fx.kick(-dir * 6, 0);
     const px = P.x;
     answer(srcX, src, dir, perfect); // (v3.1g: the Answering Cut. The blow is stopped by now)
@@ -2086,7 +2104,7 @@
       const B = G.boss;
       let dx = dir, dy = 0;
       if (B.active && B.core) { const ax = B.core.x - P.x, ay = B.core.y - (P.y - 34), d = Math.hypot(ax, ay) || 1; dx = ax / d; dy = P.onGround && ay > 0 ? 0 : ay / d; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n; }
-      arcShot(dx, dy, 1); G.audio.play('draw');
+      arcShot(dx, dy, 1); snd('draw');
     }
     G.feats.bump('turned');
     if (H.weapon === 'naginata' && !P.seq) counterSweep(); // (v3.0e; in the Still Moment it comes at the click)
@@ -2097,7 +2115,7 @@
     const { dx, dy } = c;
     G.shots.push({ wave: true, arc: true, big: 2.4, x: P.x + dx * 26, y: P.y - 34 + dy * 26, vx: dx * C.ARC_SPEED * 0.55, vy: dy * C.ARC_SPEED * 0.55, t: 0, life: 0.32, hit: new Set(), dmg: Math.round(54 * G.dmgMult() * spec()), cast: P.castN });
     P.vx = dx * 340;
-    G.audio.play('slam'); G.audio.play('flare');
+    snd('slam'); snd('flare');
     G.fx.shake(10); G.fx.punch(0.02);
     G.fx.ring(P.x + dx * 30, P.y - 34 + dy * 30, { r0: 10, r1: 120, life: 0.3, color: HOT, width: 8 });
     G.fx.lines(P.x + dx * 30, P.y - 34 + dy * 30, 12, HOT, { r0: 20, speed: [600, 1200] });
@@ -2114,7 +2132,7 @@
     if (dy > -0.5) { P.vy = Math.min(P.vy, -220); P.onGround = false; P.plat = null; }
     P.atk = null;
     P.cast = { kind: 'volley', t: 0, wind: 0, dur: 0.3, dx, dy, thrown: true };
-    G.audio.play('arrowHeavy'); G.audio.play('flare');
+    snd('arrowHeavy'); snd('flare');
     muzzle(dx, dy);
   }
   // (v3.0e) Eos's naginata: a blow turned by Still Point is answered with a sweep all around
@@ -2124,9 +2142,9 @@
       const inside = t.r ? G.dist(cx, cy, t.cx, t.cy) < R + t.r : G.circleRect(cx, cy, R, t);
       if (inside) G.boss.damage(dmg, t, { x: t.cx, y: t.cy, heavy: true, poise: H.poise, dir: G.sign(t.cx - cx) || P.facing });
     }
-    G.audio.play('slash3');
+    snd('slash3');
     G.fx.ring(cx, cy, { r0: 20, r1: R, life: 0.3, color: HOT, width: 7 });
-    G.fx.cut(cx, cy, 0, R * 2, 6, STAR, HOT, 0.35);
+    cutFx(cx, cy, 0, R * 2, 6, STAR, HOT, 0.35);
   }
 
   // A cut thrown across the arena as a crescent of light. (It was Eos's special until v1.7c; now
@@ -2150,7 +2168,7 @@
     } else arcShot(c.dx, c.dy, 1);
     if (G.boon('second')) P.arc2 = { t: 0.16, dx: c.dx, dy: c.dy };
     P.vx -= c.dx * 160;
-    G.audio.play('draw'); G.audio.play('flare');
+    snd('draw'); snd('flare');
     muzzle(c.dx, c.dy);
   }
 
@@ -2161,7 +2179,7 @@
     P.grazeCd = 0.3;
     const hx = h.srcX != null ? h.srcX : h.x != null ? h.x : P.x + P.facing * 40, hy = h.y != null ? h.y : P.y - 22;
     const ang = Math.atan2(hy - (P.y - 22), hx - P.x), cx = P.x + Math.cos(ang) * 16, cy = P.y - 22 + Math.sin(ang) * 20;
-    G.audio.play('graze');
+    snd('graze');
     G.flow.add(2); P.ult = Math.min(100, P.ult + 0.6);
     G.fx.glint(cx, cy, 15, HOT, 0.16);
     G.fx.burst(cx, cy, { n: 6, color: STAR, kind: 'spark', angle: ang + Math.PI / 2, spread: 0.5, speed: [260, 620], life: [0.1, 0.22], size: [1.3, 2.2] });
@@ -2185,7 +2203,7 @@
     G.flow.perfect();
     G.moments.perfect();
     if (!(P.drawIfr > 0)) P.dashCd = 0; // (v2.9a: not when it was a draw that dodged: see drawCut)
-    G.audio.play('perfect');
+    snd('perfect');
     G.fx.slow(0.38, 0.3);
     G.fx.ring(P.x, P.y - 22, { r0: 12, r1: 110, life: 0.45, color: STAR, width: 5 });
     G.fx.flash(STAR, 0.1, 0.25);
@@ -2199,8 +2217,8 @@
     const B = G.boss;
     if (G.boon('mirror') && B.active && !B.dead && !B.dying) {
       const dx = B.core.x - P.x, dy = B.core.y - (P.y - 36), d = Math.hypot(dx, dy) || 1;
-      if (wk(H) === 'bow') { arrow(dx / d, dy / d, Math.round(H.combo[2].dmg * 2 * weaponMult(true)), true, 0.7); G.audio.play('arrowHeavy'); }
-      else { fireLance(dx / d, dy / d); G.audio.play('flare'); }
+      if (wk(H) === 'bow') { arrow(dx / d, dy / d, Math.round(H.combo[2].dmg * 2 * weaponMult(true)), true, 0.7); snd('arrowHeavy'); }
+      else { fireLance(dx / d, dy / d); snd('flare'); }
     }
     if (H.draw) hush();
     G.sets.perfect(); // (the Dash slot's set boon: sets.js)
@@ -2223,7 +2241,7 @@
     P.x = x; P.vx = 0; P.facing = G.sign(bx - x) || P.facing;
     P.wrapsHit = 0.45;
     G.relics.blinked();
-    G.audio.play('blink');
+    snd('blink');
     G.fx.ring(P.x, P.y - 22, { r0: 44, r1: 8, life: 0.2, color: HOT, width: 3 });
   }
 
@@ -2238,7 +2256,7 @@
     G.fx.stop(0.09);
     G.fx.vig(GOLD, 0.34, o.t / 0.6 + 0.3);
     G.fx.glint(mouthX(), mouthY(), 54, GOLD, 0.3);
-    G.audio.play('pulse', { k: 0.6 });
+    snd('pulse', { k: 0.6 });
   }
 
   P.tryHit = function (dmg, srcX, src) {
@@ -2255,7 +2273,7 @@
     if (P.ward) {
       // Wardstone: this phase's first hit is turned aside
       P.ward = false; P.wardT = 0; P.inv = 0.9;
-      G.audio.play('tink'); G.audio.play('perfect');
+      snd('tink'); snd('perfect');
       G.fx.shake(6);
       G.fx.ring(P.x, P.y - 22, { r0: 26, r1: 130, life: 0.45, color: HOT, width: 8 });
       G.fx.shatter(P.x, P.y - 22, HOT, 10, { r: 180 });
@@ -2266,7 +2284,7 @@
     if (G.motes.ward()) {
       // (v2.9k) a Ward Charm: the blow is turned aside, as the Wardstone turns one
       P.inv = 0.9;
-      G.audio.play('tink'); G.audio.play('perfect');
+      snd('tink'); snd('perfect');
       G.fx.shake(6);
       G.fx.ring(P.x, P.y - 22, { r0: 26, r1: 130, life: 0.45, color: '170,220,255', width: 8 });
       G.fx.shatter(P.x, P.y - 22, '170,220,255', 10, { r: 180 });
@@ -2305,7 +2323,7 @@
     G.fx.burst(P.x, P.y - 22, { n: 16, color: '255,120,120', speed: [100, 420], life: [0.2, 0.55], kind: 'spark', size: [2, 4] });
     G.fx.hurt(P.x, P.y - 22, dir, STAR);
     G.flow.hurt();
-    G.audio.play('hurt');
+    snd('hurt');
     if (P.hp <= 0 && G.boon('dawn') && !P.dawnUsed) {
       // Second Dawn: survive the killing blow once per trial
       P.dawnUsed = true; P.hp = 1; P.inv = 2.6;
@@ -2333,7 +2351,7 @@
   };
 
   function revived(word) {
-    G.audio.play('heal');
+    snd('heal');
     G.fx.flash(HOT, 0.5, 0.6); G.fx.slow(0.3, 0.6);
     G.fx.ring(P.x, P.y - 22, { r0: 20, r1: 260, life: 0.7, color: HOT, width: 10 });
     G.fx.lines(P.x, P.y - 22, 16, HOT, { r0: 36 });
@@ -2343,7 +2361,7 @@
 
   function die() {
     P.dead = true; P.deadT = 0;
-    G.audio.play('die');
+    snd('die');
     G.fx.slow(0.15, 1.2);
     G.fx.burst(P.x, P.y - 22, { n: 46, color: STAR, speed: [40, 520], life: [0.5, 1.5], size: [3, 8], drag: 2 });
     G.fx.burst(P.x, P.y - 22, { n: 24, color: HOT, speed: [100, 700], life: [0.3, 0.8], kind: 'spark', size: [2, 4] });
@@ -2380,30 +2398,30 @@
               if (s.spent) G.flow.hit(C.ARROW_GAIN); else P.gain(s.heavy ? C.ARROW_GAIN_HEAVY : C.ARROW_GAIN);
               G.sets.hit(s.cast != null ? 'special' : s.heavy ? 'finisher' : 'light', t, s.x, s.y, s.cast);
               G.fx.stop(s.heavy ? 0.06 : 0.016); G.fx.shake(s.heavy ? 6 : 1.2);
-              G.audio.play(s.heavy ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
+              snd(s.heavy ? 'hitHeavy' : 'hit', { pitch: hitPitch() });
               G.fx.hit(s.x, s.y, Math.atan2(s.vy, s.vx), { heavy: s.heavy, power: s.heavy ? 0.8 : 0.75, col: s.heavy ? GOLD : STAR, hot: HOT });
               if (s.heavy) G.fx.ring(s.x, s.y, { r0: 6, r1: 70, life: 0.25, color: GOLD, width: 5 });
               struck(t, s.x, s.y);
               G.moments.landed(em, s.x, s.y, Math.atan2(s.vy, s.vx), s.heavy);
               if (s.heavy && !s.split && G.boon('splitarrow')) splitArrow(s);
               if (H.special === 'burst') stick(s, t);
-            } else G.audio.play('tink');
+            } else snd('tink');
             if (!s.heavy) s.dead = true; // only the heavy arrow pierces
             continue;
           }
           const res = G.boss.damage(s.dmg, t, { x: s.x, y: s.y, heavy: true, lance: !s.wave || !!s.arc, dir: G.sign(s.vx) || P.facing });
           if (res && s.wave && !s.arc) {
-            G.fx.stop(0.03); G.audio.play('hit');
+            G.fx.stop(0.03); snd('hit');
             G.fx.hit(s.x, s.y, Math.atan2(s.vy, s.vx), { thrust: true, col: STAR, hot: HOT });
           } else if (res) {
             if (tethers(s)) pinLance(s, t);
             if (s.lance) G.sets.hit('special', t, s.x, s.y, s.cast);
             G.fx.stop(0.07); G.fx.shake(9);
-            G.audio.play('flareHit');
+            snd('flareHit');
             G.fx.ring(s.x, s.y, { r0: 10, r1: 120, life: 0.35, color: HOT, width: 8 });
             G.fx.hit(s.x, s.y, Math.atan2(s.vy, s.vx), { heavy: true, power: 1.25, col: STAR, hot: HOT });
             G.fx.burst(s.x, s.y, { n: 12, color: STAR, speed: [150, 700], life: [0.2, 0.55], kind: 'spark', size: [2, 5] });
-          } else G.audio.play('tink');
+          } else snd('tink');
         }
         for (const o of G.hazards.slashables()) {
           if (!s.dead && G.dist(o.x, o.y, s.x, s.y) < o.r + (s.arrow ? 12 : 18) * (s.big || 1)) {
@@ -2420,7 +2438,7 @@
         else if (!s.wave) { G.fx.thud(s.x, FLOOR, 0.8, { noCrack: true }); G.fx.scorch(s.x, 34, STAR); G.fx.shake(4); if (tethers(s)) pinLance(s, null, s.x, FLOOR - 6); }
       }
       // (v3.1k) a Star Lance that has struck nothing stands in the wall it reaches
-      if (!s.dead && tethers(s) && (s.x < G.WALL_L + 10 || s.x > G.WALL_R - 10) && s.y > 30) { pinLance(s, null, G.clamp(s.x, G.WALL_L + 10, G.WALL_R - 10), s.y); s.dead = true; G.audio.play('tink'); }
+      if (!s.dead && tethers(s) && (s.x < G.WALL_L + 10 || s.x > G.WALL_R - 10) && s.y > 30) { pinLance(s, null, G.clamp(s.x, G.WALL_L + 10, G.WALL_R - 10), s.y); s.dead = true; snd('tink'); }
       // gone once it leaves the view (the view moves in the camp)
       if (s.dead || s.x < G.cam.x - 100 || s.x > G.cam.x + G.W + 100 || s.y < -200 || s.t > (s.life || 2)) G.shots.splice(i, 1);
     }
@@ -2453,6 +2471,7 @@
         ctx.save();
         ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
         if (s.big) ctx.scale(s.big, s.big);
+        if (skin(H)) { G.skins.wave(ctx, k, s.sk || (s.sk = 1 + Math.random() * 90), s.col, s.hot); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
         ctx.strokeStyle = G.rgba(s.col || STAR, 0.45 * k); ctx.lineWidth = 16;
         ctx.beginPath(); ctx.arc(-26, 0, 44, -0.85, 0.85); ctx.stroke();
         ctx.strokeStyle = G.rgba(s.hot || HOT, 0.95 * k); ctx.lineWidth = 5;
@@ -2464,6 +2483,7 @@
         // a slim arrow; it fades at the end of its range
         const k = Math.min(1, (s.life - s.t) / 0.08), len = s.heavy ? 0.034 : 0.024;
         const tx = s.x - s.vx * len, ty = s.y - s.vy * len;
+        if (skin(H)) { G.skins.arrow(ctx, s.x, s.y, tx, ty, k, s.heavy); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
         ctx.strokeStyle = G.rgba(s.heavy ? GOLD : STAR, 0.5 * k); ctx.lineWidth = s.heavy ? 10 : 6;
         ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(s.x, s.y); ctx.stroke();
         ctx.strokeStyle = G.rgba(HOT, k); ctx.lineWidth = s.heavy ? 3.4 : 2.2;
@@ -2473,6 +2493,7 @@
       // the Star Lance: a streak with a spearhead; just thrown, it is still drawn coming off the hand
       const off = s.vox ? Math.max(0, 1 - s.t / 0.1) : 0, x = s.x + (s.vox || 0) * off, y = s.y + (s.voy || 0) * off;
       const tail = Math.min(0.05, s.t + 0.012), tx = x - s.vx * tail, ty = y - s.vy * tail;
+      if (skin(H)) { G.skins.lance(ctx, x, y, tx, ty, Math.atan2(s.vy, s.vx)); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
       ctx.strokeStyle = G.rgba(STAR, 0.35); ctx.lineWidth = 16;
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
       ctx.strokeStyle = G.rgba(HOT, 1); ctx.lineWidth = 5;
@@ -2603,6 +2624,7 @@
 
   function drawTail(ctx, h, pts) {
     if (pts.length < 2) return;
+    if (skin(h) && G.skins.tail(ctx, h, pts)) return;
     const st = STYLE[h.id], tl = st.tail;
     if (tl.glow) {
       // a ribbon of light: Vesper's scarf, Lune's hair
@@ -2655,6 +2677,7 @@
         // a straight lance of light for the dash thrust
         ctx.scale(s.dir, 1);
         const len = (s.heavy ? 158 : 128) * rs * head, h = (s.heavy ? 17 : 11) * th * (1 - k * 0.7);
+        if (skin(H)) { G.skins.thrust(ctx, 2, -35, len, h, alpha, s.heavy, s.sk || (s.sk = 1 + Math.random() * 90)); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
         ctx.fillStyle = G.rgba(s.heavy ? GOLD : STAR, 0.7 * alpha);
         ctx.beginPath(); ctx.moveTo(2, -35 - h); ctx.lineTo(2 + len, -35); ctx.lineTo(2, -35 + h); ctx.closePath(); ctx.fill();
         ctx.fillStyle = G.rgba(HOT, alpha);
@@ -2680,6 +2703,7 @@
       R *= rs;
       const end = G.lerp(a0, a1, head);
       const start = G.lerp(a0, a1, Math.max(0, head - 0.8 + k * 0.5));
+      if (skin(H)) { G.skins.cut(ctx, { cx, cy, R, a0: start, a1: end, w: (s.heavy ? 46 : 26) * th, k, alpha, heavy: s.heavy, seed: s.sk || (s.sk = 1 + Math.random() * 90), who: H.id }); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
       crescent(ctx, cx, cy, R, start, end, (s.heavy ? 46 : 26) * th);
       ctx.fillStyle = G.rgba(STAR, 0.75 * alpha); ctx.fill();
       if (s.heavy) {
@@ -2720,19 +2744,19 @@
     if (r.kind === 'fin') {
       // the flick: light thrown off the blade
       const x = P.x + f * 50, y = P.y - 22;
-      G.audio.play('glint');
+      snd('glint');
       G.fx.glint(x, y, 22, HOT, 0.2);
       G.fx.burst(x, y, { n: 7, color: STAR, kind: 'spark', angle: f > 0 ? 0.5 : Math.PI - 0.5, spread: 0.7, speed: [160, 460], life: [0.12, 0.3], size: [1.4, 2.4], grav: 600 });
     } else if (r.kind === 'smash') {
       // wrenched out of the ground
-      G.audio.play('tink');
+      snd('tink');
       G.fx.burst(P.x + f * 52, P.y - 4, { n: 5, color: '22,18,32', speed: [80, 300], angle: -Math.PI / 2, spread: 1.6, life: [0.4, 0.8], size: [3, 7], kind: 'chunk', grav: 1400 });
       if (P.onGround) G.fx.dust(P.x + f * 50, P.y, 3, { speed: [20, 110], size: [5, 9], up: 40 });
     } else if (r.kind === 'sweep') {
       // it lands on her shoulder
-      if (P.onGround) { P.squash = Math.min(P.squash, -0.07); G.audio.play('stepHeavy'); }
-    } else if (r.kind === 'spin') G.audio.play('whoosh');
-    else if (r.kind === 'home') G.audio.play('sheath', { soft: true });
+      if (P.onGround) { P.squash = Math.min(P.squash, -0.07); snd('stepHeavy'); }
+    } else if (r.kind === 'spin') snd('whoosh');
+    else if (r.kind === 'home') snd('sheath', { soft: true });
     else if (r.kind === 'noto') G.fx.glint(mouthX(), mouthY(), 14, HOT, 0.16);
   }
   // rest: where the weapon would be held if nothing had just happened
@@ -2920,10 +2944,10 @@
   // the sounds of an idle move, each once
   function fidgetCues(f) {
     const cue = (k, at, fn) => { if (!f.cues[k] && f.t >= at * f.dur) { f.cues[k] = true; fn(); } };
-    if (H.id === 'aster') { cue('down', 0.3, () => { G.audio.play('stepHeavy'); P.squash = Math.min(P.squash, -0.05); }); cue('up', 0.74, () => G.audio.play('heave')); }
-    else if (H.id === 'lune') { cue('pull', 0.3, () => G.audio.play('draw')); cue('let', 0.62, () => G.audio.play('tink')); }
-    else if (H.id === 'eos') { cue('out', 0.25, () => G.audio.play('tink')); cue('click', 0.62, () => G.audio.play('sheath', { soft: true })); }
-    else if (H.id === 'vesper') cue('turn', 0.45, () => G.audio.play('glint'));
+    if (H.id === 'aster') { cue('down', 0.3, () => { snd('stepHeavy'); P.squash = Math.min(P.squash, -0.05); }); cue('up', 0.74, () => snd('heave')); }
+    else if (H.id === 'lune') { cue('pull', 0.3, () => snd('draw')); cue('let', 0.62, () => snd('tink')); }
+    else if (H.id === 'eos') { cue('out', 0.25, () => snd('tink')); cue('click', 0.62, () => snd('sheath', { soft: true })); }
+    else if (H.id === 'vesper') cue('turn', 0.45, () => snd('glint'));
   }
 
   // ---- Eos: the sheath at her hip and the blade in it. Her pose carries more than the others':
@@ -3088,6 +3112,7 @@
     const k = G.clamp(t / 0.09, 0, 1), len = 16 + 22 * k;
     ctx.save();
     ctx.translate(W.bx, W.by); ctx.rotate(W.jang);
+    if (skin(h)) { G.skins.javelin(ctx, len, k); ctx.restore(); return; }
     ctx.globalCompositeOperation = 'lighter';
     glowAt(ctx, STAR, 4, 0, 26, 0.5 + 0.4 * k);
     ctx.lineCap = 'round';
@@ -3103,6 +3128,7 @@
     ctx.save();
     ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
     const len = W.len + 3, c = gold ? GOLD : h.col;
+    if (skin(h)) { G.skins.sword(ctx, len, gold); ctx.restore(); return; }
     glowAt(ctx, c, len * 0.55, 0, len * 0.66, 0.55);
     ctx.fillStyle = '#060a14'; ctx.fillRect(-6.5, -1.2, 8, 2.4); // grip
     ctx.fillStyle = G.rgba(c, 1); poly(ctx, [-9.4, 0, -7.4, -1.8, -5.6, 0, -7.4, 1.8]); ctx.fill(); // pommel
@@ -3121,6 +3147,7 @@
   function drawGauntlet(ctx, x, y, ang, h, st, gold, k) {
     ctx.save();
     ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k, k);
+    if (skin(h)) { G.skins.gauntlet(ctx, gold); ctx.restore(); return; }
     const c = gold ? GOLD : h.col;
     glowAt(ctx, c, 3, 0, 22, gold ? 0.8 : 0.6);
     ctx.fillStyle = st.plate;
@@ -3142,6 +3169,7 @@
     ctx.strokeStyle = G.rgba(c, 0.8); ctx.lineWidth = 1; for (const bx of [-20, -4, 12]) line(ctx, bx, -1.8, bx, 1.8);
     ctx.fillStyle = G.rgba(c, 1); poly(ctx, [-33, 0, -30, -2.2, -27, 0, -30, 2.2]); ctx.fill(); // the butt
     ctx.fillStyle = st.dark; ctx.fillRect(L - 3, -2.8, 4, 5.6); // the collar
+    if (skin(h)) { G.skins.glaive(ctx, L, gold); ctx.restore(); return; }
     glowAt(ctx, c, L + 12, -1, 22, 0.5);
     ctx.fillStyle = G.rgba(gold ? GOLD : h.hot, 1);
     poly(ctx, [L, -2.2, L + 8, -3.4, L + 16, -5.6, L + 23, -9.4, L + 18, -2.6, L + 8, 2.4, L, 2.2]); ctx.fill();
@@ -3162,6 +3190,7 @@
       ctx.strokeStyle = G.rgba(c, 1); ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.moveTo(14, sgn * 0.6); ctx.quadraticCurveTo(15, sgn * 5, 11.8, sgn * 9.2); ctx.stroke();
     }
+    if (skin(h)) G.skins.thorny(ctx, [[12, -5, 5, -4], [12, 5, 5, 4], [2, 2, -2, 6], [-8, -2, -3, -5]], gold);
     const nx = 4 - 7 * (W.pull || 0);
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = G.rgba(h.hot, 0.8); ctx.lineWidth = 0.8;
@@ -3179,6 +3208,7 @@
     ctx.save();
     ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
     const L = W.len, c = gold ? GOLD : h.col;
+    if (skin(h)) G.skins.maul(ctx, L, gold); else {
     // banded haft
     ctx.strokeStyle = '#050c08'; ctx.lineWidth = 4.4; line(ctx, -16, 0, L - 6, 0);
     ctx.strokeStyle = st.plate; ctx.lineWidth = 2.4; line(ctx, -16, 0, L - 6, 0);
@@ -3199,6 +3229,7 @@
     poly(ctx, [L + 0.5, -8, L + 4.4, 0, L + 0.5, 8, L - 3.4, 0]); ctx.fill();
     ctx.fillStyle = G.rgba(c, 1);
     poly(ctx, [L + 10, -4, L + 15.5, 0, L + 10, 4]); ctx.fill();
+    }
     if (heat > 0) {
       // (v3.1k) Heat: the head burns hotter for each, a coal for each along the haft, and gold when it is full
       const full = heat >= C.HEAT_MAX, hc = full ? GOLD : '255,150,70', q = heat / C.HEAT_MAX;
@@ -3224,6 +3255,7 @@
       ctx.strokeStyle = G.rgba(c, 1); ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(2.6, sgn * 1); ctx.quadraticCurveTo(4.4, sgn * 9, -0.4, sgn * 15.2); ctx.quadraticCurveTo(-3.6, sgn * 19.6, -7.6, sgn * 18.4); ctx.stroke();
     }
+    if (skin(h)) G.skins.thorny(ctx, [[2.6, -7, 3.4, -8], [1, 12.4, 3, 8.5], [-1.6, -15.6, -0.6, -8.5], [-5, 18, -5.5, 5]], gold);
     ctx.fillStyle = G.rgba(h.hot, 1); poly(ctx, [0, -2.8, 3.6, 0, 0, 2.8, -1.4, 0]); ctx.fill(); // grip
     // string, pulled back to the other hand
     const nx = -5.2 - 8 * W.pull + (W.twang ? Math.sin(G.t * 90) * 2.2 * W.twang : 0);
@@ -3291,7 +3323,7 @@
     if (len > 0.4) {
       const e = 1.8 + len, b = len * 0.045;
       glowAt(ctx, c, 2 + len * 0.55, 0, Math.max(5, len * 0.66), 0.55);
-      ctx.fillStyle = G.rgba(gold ? GOLD : h.hot, 1);
+      ctx.fillStyle = skin(h) ? G.skins.INK : G.rgba(gold ? GOLD : h.hot, 1);
       ctx.beginPath();
       ctx.moveTo(1.8, -1.5);
       if (W.tip && len > 8) {
@@ -3300,7 +3332,8 @@
         ctx.quadraticCurveTo(1.8 + len * 0.55, 1.5 - b * 0.1, 1.8, 1.5);       // the edge
       } else { ctx.lineTo(e, -1.5); ctx.lineTo(e, 1.5); ctx.lineTo(1.8, 1.5); }
       ctx.closePath(); ctx.fill();
-      if (len > 8) { ctx.strokeStyle = G.rgba(c, 0.9); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(3.2, -0.3); ctx.quadraticCurveTo(1.8 + len * 0.6, -0.4 - b * 0.15, e - 4, -0.3 - b * 0.7); ctx.stroke(); }
+      if (skin(h)) { ctx.strokeStyle = G.rgba(c, 1); ctx.lineWidth = 0.6; ctx.stroke(); }
+      if (len > 8) { ctx.strokeStyle = G.rgba(skin(h) ? h.hot : c, 0.9); ctx.lineWidth = skin(h) ? 0.5 : 0.7; ctx.beginPath(); ctx.moveTo(3.2, -0.3); ctx.quadraticCurveTo(1.8 + len * 0.6, -0.4 - b * 0.15, e - 4, -0.3 - b * 0.7); ctx.stroke(); }
     }
     ctx.fillStyle = G.rgba(c, 1); ctx.fillRect(0.2, -3.4, 1.6, 6.8); // guard
     ctx.restore();
@@ -3350,7 +3383,7 @@
     ctx.fillStyle = '#02040a';
     poly(ctx, [0, -6.2, 5.3, -4.8, 6.8, -0.8, 6.2, 3.2, 3.4, 4.8, 0.4, 1.6]); ctx.fill();
     ctx.fillStyle = st.mid; poly(ctx, [1.2, 0.8, 6.7, -0.2, 6.2, 3.2, 3.4, 4.8]); ctx.fill(); // scarf drawn up over the mouth
-    eyes(ctx, h, 1.2, -2.3, 1);
+    if (!skin(h)) eyes(ctx, h, 1.2, -2.3, 1);
     ctx.restore();
   }
   function plateVesper(ctx, h, st) {
@@ -3400,8 +3433,10 @@
     ctx.strokeStyle = G.rgba(h.col, 0.75); ctx.lineWidth = 0.9; ctx.stroke();
     ctx.fillStyle = st.hi; poly(ctx, [-3.8, -6.6, 1, -7.8, 1.4, -5.6, -3, -4.6]); ctx.fill();
     ctx.fillStyle = '#020503'; poly(ctx, [0.2, -3.6, 6.9, -3, 6.6, 0, 0.8, -0.8]); ctx.fill();
-    glowAt(ctx, h.col, 4, -2, 9, 1);
-    ctx.fillStyle = G.rgba(h.hot, 1); poly(ctx, [1.4, -2.9, 6.6, -2.4, 6.4, -0.8, 1.8, -1.5]); ctx.fill();
+    if (!skin(h)) {
+      glowAt(ctx, h.col, 4, -2, 9, 1);
+      ctx.fillStyle = G.rgba(h.hot, 1); poly(ctx, [1.4, -2.9, 6.6, -2.4, 6.4, -0.8, 1.8, -1.5]); ctx.fill();
+    }
     ctx.strokeStyle = '#020503'; ctx.lineWidth = 0.8;
     for (const vx of [2, 3.8, 5.6]) line(ctx, vx, 1.6, vx, 5);
     ctx.restore();
@@ -3442,6 +3477,7 @@
     ctx.translate(0.8, -46.6);
     // the moon she wears: a thin crescent tilted behind her head (mo: it trails the head on a soft spring)
     const bob = Math.sin(G.t * 2.4) * 0.5, mx = -3.2 + mo[0], my = -6.2 + bob + mo[1];
+    if (skin(h)) G.skins.halo(ctx, mx, my); else {
     ctx.globalCompositeOperation = 'lighter';
     glowAt(ctx, h.col, mx, my, 12, 0.35);
     ctx.fillStyle = G.rgba(h.hot, 0.95);
@@ -3450,6 +3486,7 @@
     ctx.arc(mx + 2.6, my + 2.4, 7.4, Math.PI * 1.83, Math.PI * 0.76, true);
     ctx.closePath(); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
+    }
     // hair swept back to where it is tied
     ctx.fillStyle = st.hi;
     poly(ctx, [-5.8, 3.4, -7.4, -1.4, -5.4, -6, -0.6, -7.8, 4.4, -6.4, 6.4, -2.4, 3.8, -4.2, -0.4, -3.6, -3.2, 0.6]); ctx.fill();
@@ -3458,7 +3495,7 @@
     ctx.fillStyle = '#04020a';
     poly(ctx, [-0.6, -3.8, 3.8, -4.4, 6.2, -1.6, 5.8, 3, 3.2, 5.2, -0.2, 3.4, -3, 0.4]); ctx.fill();
     ctx.fillStyle = st.plate; poly(ctx, [0.6, 0.6, 6.1, -0.2, 5.8, 3, 3.2, 5.2, 0.2, 3.2]); ctx.fill();
-    eyes(ctx, h, 0.9, -2, 0.9);
+    if (!skin(h)) eyes(ctx, h, 0.9, -2, 0.9);
     ctx.restore();
   }
 
@@ -3501,7 +3538,7 @@
     ctx.fillStyle = '#060208';
     poly(ctx, [-0.8, -3.6, 4, -4, 6.2, -1.2, 5.8, 3.2, 3.2, 5.4, -0.2, 3.6, -3, 0.6]); ctx.fill();
     ctx.fillStyle = st.plate; poly(ctx, [0.4, 1, 6.1, 0.2, 5.8, 3.2, 3.2, 5.4, 0, 3.4]); ctx.fill();
-    eyes(ctx, h, 1.1, -1.3, 0.9);
+    if (!skin(h)) eyes(ctx, h, 1.1, -1.3, 0.9);
     // a wide travelling hat, tipped forward so its brim shades her eyes
     ctx.translate(0, -3.2); ctx.rotate(0.07 + hat); // (hat: its own spring; it tips back as she sets off, forward as she stops)
     ctx.fillStyle = st.plate;
@@ -3512,6 +3549,7 @@
     line(ctx, -0.8, -9.2, -7.6, -0.4); line(ctx, 0, -9.4, 0.6, -0.2); line(ctx, 0.9, -9.3, 8.4, -0.5);
     ctx.fillStyle = '#060208'; poly(ctx, [-12.6, 0.2, 14.2, -0.4, 12.4, 0.9, -11, 1.3]); ctx.fill();  // the underside of the brim
     ctx.fillStyle = G.rgba(h.hot, 1); poly(ctx, [-1.6, -9.6, -0.1, -11.8, 1.4, -9.8]); ctx.fill();    // the knot at its crown
+    if (skin(h)) G.skins.hat(ctx);
     ctx.restore();
   }
 
@@ -3729,6 +3767,7 @@
     // what hangs behind the legs
     ctx.save();
     upper();
+    if (skin(h)) G.skins.back(ctx, h, sw);
     if (id === 'vesper') backVesper(ctx, h, st, sw, -24);
     else if (id === 'lune') backLune(ctx, h, st, sw, -24, qa);
     else if (id === 'eos') backEos(ctx, h, st, sw, -24);
@@ -3810,6 +3849,7 @@
       ctx.fillStyle = front ? st.plate : st.mid;
       DR.limb(ctx, G.lerp(k.jx, k.ex, 0.3), G.lerp(k.jy, k.ey, 0.3), G.lerp(k.jx, k.ex, 0.88), G.lerp(k.jy, k.ey, 0.88), A[1] + 1, A[2] + 0.8); ctx.fill();
       if (front) { ctx.strokeStyle = G.rgba(col, 0.6); ctx.lineWidth = 0.7; ctx.stroke(); }
+      if (front && skin(h)) G.skins.arm(ctx, h, sx, shY, k);
       if (id === 'eos') {
         // a wide sleeve hangs from her forearm; its hem trails the arm on its own spring, so it
         // billows behind a cut and swings on past when the arm stops
@@ -3843,6 +3883,7 @@
     else if (id === 'aster') bodyAster(ctx, h, st, sw, -24);
     else if (id === 'eos') bodyEos(ctx, h, st, sw, -24);
     else bodyLune(ctx, h, st);
+    if (skin(h)) G.skins.body(ctx, h, sw, -24);
     if (id === 'aster' || id === 'vesper') anchorHere(); // the cape at his shoulders, the scarf at her neck
     ctx.restore();
     leg(0);
@@ -3857,12 +3898,15 @@
     else if (id === 'eos') headEos(ctx, h, st, hat);
     else headLune(ctx, h, st, moon);
     G.costumeHead(ctx, h); // (v2.8a)
+    if (skin(h)) G.skins.head(ctx, h);
     if (id === 'lune' || id === 'eos') anchorHere(); // her hair, their hat ribbons: tied at the head
     ctx.restore();
     if (id === 'vesper') plateVesper(ctx, h, st);
+    if (skin(h)) G.skins.plate(ctx, h);
     if (!W.behind) weapon();
     arm(true);
     if (id === 'aster') pauldron(ctx, h, st, 9.2, SHY - 1 + pa0, 1, st.plate);
+    if (skin(h)) G.skins.shoulder(ctx, h);
     if (W.javelin) drawJavelin(ctx, W, h, s.cast.t);
     ctx.restore();
 
@@ -3897,6 +3941,33 @@
     ctx.restore();
   };
 
+  // (v3.3b) The Wardrobe's stage (closet.js): draws hero h as worn, with a world of their own (cuts, arrows,
+  // what trails behind them), and puts this one's back. G.heroAttack makes the blow tried there: the same
+  // numbers, pose and arc as a real one, with nothing to hit.
+  G.drawHeroAs = function (ctx, h, st) {
+    const keep = { H, STAR, HOT, shots: G.shots, stuck: G.stuck }, kp = {};
+    for (const k of ['x', 'y', 'facing', 'slashes', 'pin', 'stars', 'fly', 'hangs']) kp[k] = P[k];
+    H = h; STAR = h.col; HOT = h.hot; G.shots = st.shots; G.stuck = [];
+    Object.assign(P, { x: st.x, y: st.y, facing: st.facing, slashes: st.slashes, pin: null, stars: null, fly: null, hangs: [] });
+    try {
+      drawTail(ctx, h, st.scarf);
+      drawBody(ctx, h, st);
+      drawSlashes(ctx);
+      G.drawShots(ctx);
+    } finally { H = keep.H; STAR = keep.STAR; HOT = keep.HOT; G.shots = keep.shots; G.stuck = keep.stuck; Object.assign(P, kp); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  };
+  G.heroTailRest = function (h, x, y, f) {
+    const st = STYLE[h.id], tl = st.tail, pts = [];
+    for (let i = 0; i < tl.n; i++) pts.push({ x: x + f * (st.anchor[0] * SC - i * tl.seg * (tl.glow ? 0.82 : 0.45)), y: y + st.anchor[1] * SC + i * i * (tl.glow ? 0.22 : 0.9) + Math.sin(G.t * 2.2 + i * 0.7) * 2.2 * i / tl.n });
+    return pts;
+  };
+  G.heroAttack = function (h, i) {
+    const c = h.combo[i], heavy = i === 2, idx = i;
+    if (wk(h) === 'bow') return { kind: 'shot', idx, heavy, t: 0, a0: c.wind, a1: c.wind + 0.08, dur: c.wind + 0.3, cd: c.cd + 0.1, dx: 1, dy: 0, dir: 1, swung: false };
+    return { kind: 'side', idx, heavy, t: 0, a0: c.wind, a1: c.wind + c.act, dur: c.dur, cd: Math.max(c.cd, c.dur) + 0.05, dir: 1, swung: false, sweep: !!h.heavy && !heavy, charge: 0,
+      arc: { kind: 'side', dir: 1, heavy, idx, t: -c.wind, dur: heavy ? 0.3 : 0.19, reach: h.reach, thick: h.thick, thrust: h.weapon === 'gauntlet' && !heavy } };
+  };
+
   // Draw any hero in any pose (used by the character sheet in tools and handy for future screens).
   G.drawHero = drawBody;
 
@@ -3923,10 +3994,11 @@
     // dash afterimages: fading copies of the hero in the dash pose
     for (const gh of P.ghosts) {
       const k = gh.life / 0.26;
+      if (skin(H)) G.skins.smear(ctx, gh.x, gh.y, gh.f, k, gh.sk || (gh.sk = 1 + Math.random() * 90));
       glowAt(ctx, STAR, gh.x, gh.y - 34, 38, 0.3 * k);
-      ctx.globalAlpha = 0.34 * k;
+      ctx.globalAlpha = 0.34 * k; G.skins.faint = true;
       drawBody(ctx, H, { x: gh.x, y: gh.y, facing: gh.f, vx: gh.f * C.DASH_SPEED, vy: 0, onGround: false, squash: 0, runT: 0, atk: gh.atk || null, primed: false, hurtFlash: 0, dash: !gh.atk });
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1; G.skins.faint = false;
     }
     if (P.maels.length) drawMaels(ctx); // (v3.1l) the True Draw
     // (v3.1h) the Still Moment: a shade of him at the end of each cut, fading on the clock on the wall

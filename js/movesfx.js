@@ -55,6 +55,12 @@
       Hit: (v) => { tone({ type: 'sine', f0: v.f * 0.5, f1: v.f * 0.49, dur: 0.7, vol: 0.16 }); tone({ type: 'sine', f0: v.f * 1.37, f1: v.f * 1.35, dur: 0.5, vol: 0.05 }); },
       Go: (v) => noise({ dur: 0.2, vol: 0.1, type: 'highpass', f0: 3000, attack: 0.05 }),
     },
+    // (v3.3a) Oren: a church pipe, with something wet under it. His moves are named V + the move.
+    vigil: {
+      Tell: (v, d) => { tone({ type: 'triangle', f0: v.f, f1: v.f * 1.01, dur: d, vol: 0.04, attack: d * 0.4 }); noise({ dur: d, vol: 0.07, type: 'lowpass', f0: 240, f1: 620, q: 3, attack: d * 0.6 }); },
+      Hit: (v) => { noise({ dur: 0.36, vol: 0.2, type: 'lowpass', f0: 1300, f1: 130, q: 1.6 }); tone({ type: 'triangle', f0: v.f * 1.5, f1: v.f * 1.42, dur: 0.5, vol: 0.05 }); },
+      Go: (v) => noise({ dur: 0.16, vol: 0.14, type: 'bandpass', f0: 420, f1: 1700, q: 1.8 }),
+    },
     kairo: {
       Tell: (v, d) => noise({ dur: d, vol: 0.1, f0: 500, f1: 1500, q: 0.7, attack: d * 0.6 }),
       Hit: (v) => { tone({ type: 'sine', f0: 190, f1: 60, dur: 0.16, vol: 0.4 }); noise({ dur: 0.03, vol: 0.3, type: 'highpass', f0: 4000 }); },
@@ -121,6 +127,14 @@
     },
     champion: { LanceFlight: [349, 'triangle', 4600, 2.2, 0.5], Starfall: [117, 'triangle', 1000, 0.9, 1], Plunge: [247, 'square', 3000, 1.8, 0.6] },
     sol: { Sunskip: [415, 'sine', 3800, 2.4, 0.3], LongShadow: [104, 'triangle', 620, 0.8, 0.8], CirclingFlame: [554, 'sine', 5200, 2.8, 0.6] },
+    vigil: {
+      VCuts: [220, 'triangle', 3600, 2, 0.5], VVow: [165, 'triangle', 1500, 1, 1], VSpill: [73, 'sawtooth', 520, 1.4, 1], VBreath: [294, 'sine', 2000, 3, 1],
+      VWaxfall: [523, 'sine', 4800, 1.2, 0.3], VBacklash: [185, 'sawtooth', 2900, 1.6, 0.5], VFlame: [659, 'triangle', 3900, 1, 0.5], VWeeping: [349, 'sine', 1200, 4, 0.2],
+      VUpwell: [110, 'triangle', 800, 2, 0.8], VReach: [139, 'sawtooth', 1000, 2.6, 0.7], VDark: [98, 'sine', 460, 3, 0.6], VProcession: [247, 'triangle', 4200, 2.4, 0.4],
+      VRampage: [87, 'sawtooth', 1100, 0.8, 1], VThrash: [123, 'sawtooth', 1900, 0.9, 0.8], VHeadlong: [65, 'sawtooth', 700, 0.7, 1], VHowl: [233, 'sawtooth', 1400, 1.2, 0.8],
+      VStilts: [277, 'square', 2700, 2.8, 0.6], VOverhang: [104, 'square', 600, 2.2, 1], VPlough: [155, 'square', 2300, 1.1, 0.7], VBlackflames: [440, 'sawtooth', 3200, 1.4, 0.4],
+      VPivot: [131, 'triangle', 1700, 0.8, 0.9], VCrown: [370, 'sawtooth', 3400, 1.8, 0.4], VRetch: [82, 'square', 380, 3, 0.5], VSlump: [117, 'sine', 900, 1.2, 0.9],
+    },
   };
   for (const boss in VOICE) for (const mv in VOICE[boss]) {
     const a = VOICE[boss][mv], v = { f: a[0], t: a[1], n: a[2], q: a[3], k: a[4] }, C = COLOUR[boss];

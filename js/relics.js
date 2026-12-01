@@ -35,6 +35,7 @@
     pearl: ['Starlight fills 40% faster.', 'One more health.', 'Once a fight, a blow that leaves you on your last health is answered: the pearl mends two.'],
     wraps: ['The blink’s blow deals 75% more.', 'The window lasts 3 seconds, and the blow staggers twice as hard.', 'Double damage, and the blink gives back half a segment of Starlight.'],
     hilt: ['The echoes last 8 seconds.', 'Three times a fight.', 'Every time you break the boss.'], // (v2.9g: twice a fight from the start)
+    candle: ['Each flame adds 7%.', 'A mend relights two.', 'Each flame adds 9%, and the first hit of a fight puts none out.'],
     hourglass: ['The slow lasts 0.9 seconds.', 'Blows landed in the slow deal 40% more.', 'It lasts 1.2 seconds, and gives back your dashes and jumps in the air.'],
     anvil: ['A blow you take fills a quarter of a segment of Starlight.', 'For 3 seconds after a blow, everything you do deals 40% more.', 'A blow that would take two health takes one.'],
     sun: ['It builds to 45%.', 'Being struck costs only half of it.', 'It builds to 60%, and carries from one fight into the next.'],
@@ -61,7 +62,7 @@
   const COL = {
     chalice: '255,150,120', shard: '150,225,255', moons: '214,170,255', crown: '255,96,56', ward: '255,226,170', cloak: '140,245,185',
     storm: '255,250,160', phoenix: '255,170,90', sunstone: '255,214,140', eye: '255,186,92', prism: '150,170,255', shroud: '190,135,255', oath: '130,195,255',
-    pelt: '255,130,60', pearl: '120,230,220', wraps: '255,200,150', hilt: '255,226,186',
+    pelt: '255,130,60', pearl: '120,230,220', wraps: '255,200,150', hilt: '255,226,186', candle: '255,190,96',
     hourglass: '170,210,255', anvil: '200,190,180', sun: '255,200,90', quicksilver: '210,230,240', lantern: '255,214,120',
     northstar: '160,225,255', meteor: '150,250,190', moonquiver: '220,180,255', scabbard: '255,170,190', // (v3.0d)
   };
@@ -107,7 +108,7 @@
   // ------------------------------------------------------------------ what lasts a fight
   let st = null;
   RL.reset = function () {
-    st = { slowT: 0, blazeT: 0, anvilT: 0, wardRe: 0, pearlUsed: false, hiltUses: 0, crownN: 0, qs: false, pend: [], risen: false, finN: 0, arcT: 0, scabN: 0 };
+    st = { slowT: 0, blazeT: 0, anvilT: 0, wardRe: 0, pearlUsed: false, hiltUses: 0, crownN: 0, qs: false, pend: [], risen: false, finN: 0, arcT: 0, scabN: 0, flames: 5, flameK: [1, 1, 1, 1, 1], spared: false };
     if (lv('sun') < 3) R().sun = 0; // (Ascendant, it carries over)
   };
   RL.reset();
@@ -181,11 +182,19 @@
     if (lv('hourglass') >= 2 && st.slowT > 0) k *= 1.4;
     if (lv('anvil') >= 2 && st.anvilT > 0) k *= 1.4;
     if (G.relic('sun')) k *= 1 + (R().sun || 0) / 100;
+    if (G.relic('candle')) k *= 1 + st.flames * by('candle', [5, 7, 7, 9]) / 100;
     return k;
   };
 
   // the moments
+  function relight(n) {
+    if (!G.relic('candle') || st.flames >= 5) return;
+    st.flames = Math.min(5, st.flames + n);
+    G.audio.play('tink');
+    F.ring(G.player.x, G.player.y - 40, { r0: 10, r1: 46, life: 0.3, color: RL.col('candle'), width: 3 });
+  }
   RL.mended = function () {
+    if (fighting() && lv('candle') >= 2) relight(2);
     if (!fighting() || lv('chalice') < 2) return;
     // (v2.6b) the mend bursts out around the hero: a medium blast, Awakened; wider and harder, Ascendant
     const P = G.player, t = main(), big = lv('chalice') >= 3, c = RL.col('chalice');
@@ -250,6 +259,7 @@
   RL.hurt = function () {
     const P = G.player;
     st.crownN = 0;
+    if (G.relic('candle')) { if (lv('candle') >= 3 && !st.spared) st.spared = true; else st.flames = Math.max(0, st.flames - 1); }
     if (G.relic('sun')) { R().sun = lv('sun') >= 2 ? Math.floor((R().sun || 0) / 2) : 0; st.risen = false; }
     if (P.hp <= 0) return;
     if (lv('anvil') >= 1) seg(0.25);
@@ -265,6 +275,7 @@
   RL.perfect = function () {
     if (!fighting()) return;
     const P = G.player;
+    relight(1);
     if (lv('northstar') >= 2 && P.relicLance) P.relicLance(lv('northstar') >= 3 ? 2 : 1); // (v3.0d)
     if (G.relic('moonquiver') && P.relicArrows) { P.relicArrows(lv('moonquiver') >= 1 ? 5 : 3, lv('moonquiver') >= 3 ? 2 : 1); if (lv('moonquiver') >= 2) seg(0.5); }
     if (lv('storm') >= 3) bolt();
@@ -402,6 +413,13 @@
       ctx.strokeStyle = G.rgba(c, k >= 1 ? 0.85 : 0.6); ctx.lineWidth = k >= 1 ? 3.5 : 3;
       ctx.beginPath(); ctx.ellipse(P.x, P.y + 1, 30, 7, 0, Math.PI / 2, Math.PI / 2 + G.TAU * k); ctx.stroke();
       ctx.restore();
+    }
+    // the Last Candle's flames, over the hero
+    if (G.relic('candle') && G.state === 'fight' && !P.dead && !P.hidden && !P.vanish && !P.finishing) {
+      for (let i = 0; i < 5; i++) {
+        const k = st.flameK[i] += ((i < st.flames ? 1 : 0) - st.flameK[i]) * 0.15, a = (i - 2) * 0.34, x = P.x + Math.sin(a) * 44, y = P.y - 34 - Math.cos(a) * 40;
+        if (k > 0.06) { ctx.save(); G.finals.flame(ctx, x, y, 8 * k, G.t + i, false); ctx.restore(); } else { ctx.fillStyle = 'rgba(150,150,176,0.5)'; ctx.fillRect(x - 1, y - 3, 2, 3); }
+      }
     }
     if (!st.pend.length) return;
     ctx.save();

@@ -187,6 +187,7 @@
     REST.t = 0; REST.taken = -1; REST.near = null; REST.msgT = 0;
     REST.taken2 = -1; REST.extra = false; REST.awakeT = -1;
     enterFork();
+    G.finals.enterRoad(); // (v3.3d)
     // (v2.9k) the merchant's stock, once for each road (a run continued keeps the road's own)
     const run = G.run;
     if (!run.runWon() && (!run.merch || run.merch.trial !== run.trial)) { run.seeded('merch', () => G.motes.rollStock()); run.merch.trial = run.trial; }
@@ -328,14 +329,16 @@
       run.aspect = st !== 'corrupt' ? aspectOf(s.boss) : null;
       G.enterPortal(s.boss, st === 'corrupt');
     } else if (s.id === 'seventh') {
-      // (v2.9a) six trials won: it opens on Sol
+      // (v2.9a) six trials won: it opens on Sol (v3.3d: or another, finals.js)
       if (run.solOpen()) {
         if (!offerTaken()) { G.audio.play('empty'); say(G.T('Take from the offering first')); return; }
         if (G.relics.pending()) { G.audio.play('empty'); say(G.T('Your relic stirs at the fire')); return; }
         // (v3.0a) the run ends at Sol: corrupted portals left open close for good. Warn once first.
         if (run.corrupted.length && !run.lastWarned) { run.lastWarned = true; G.audio.play('uiMove'); say(G.T('Corrupted portals close once you go in. Touch again to go')); REST.msgT = 3.6; return; }
-        G.audio.play('uiSelect'); G.audio.play('charge', { dur: 0.8 }); F.flash('255,250,236', 0.7, 0.8); F.shake(6);
-        G.enterPortal('sol', false);
+        const who = run.final();
+        G.audio.play('uiSelect'); G.audio.play('charge', { dur: 0.8 }); F.shake(6);
+        if (who === 'sol') F.flash('255,250,236', 0.7, 0.8); else F.vig('4,2,10', 0.9, 0.8);
+        G.enterPortal(who, false);
         return;
       }
       G.audio.play(run.runWon() ? 'pulse' : 'uiMove', { k: 0.4 });
@@ -915,6 +918,7 @@
     const p = P(), I = G.input;
     REST.t += dt;
     if (REST.msgT > 0) REST.msgT -= dt;
+    G.finals.update(dt, REST); // (v3.3d: what the road lets on)
     // (v3.2a) the mist stops the hero until a way is taken, then thins away; a meeting used is not met again
     G.bounds.r = fogged() ? FOG_X - 40 : firstRoad() ? FORK_X + 260 : WALL_R; // (the first road ends just past its portal)
     if (!fogged() && REST.fogK > 0) REST.fogK = Math.max(0, REST.fogK - dt / 1.5);
@@ -1033,11 +1037,13 @@
     drawAltars(ctx, t);
     drawStone(ctx, t);
     drawFountain(ctx, t);
+    G.finals.drawRoad(ctx, t);
     drawWays(ctx, t);
     drawEvent(ctx, t);
     drawPortals(ctx, t);
     drawSeventh(ctx, t);
     drawFog(ctx, t);
+    G.finals.drawFigure(ctx, t);
   };
 
   // (v3.2a) a meeting's mark: on its waystone, and small on the map
@@ -1249,7 +1255,7 @@
   // the two bosses it showed, named; everything after is a question mark.
   function drawMap(ctx, cam) {
     const run = R(), { diamond, text, glow } = paint, f = run.fork, t = REST.t;
-    const order = run.beaten.filter((id) => id !== 'sol'), won = order.length, wayOf = run.ways || [];
+    const order = run.beaten.filter((id) => !G.isFinal(id)), won = order.length, wayOf = run.ways || [];
     const n = G.TRIALS + 1, gap = 104, x0 = cam + W / 2 - gap * (n - 1) / 2, y = 128, PALE = '236,233,244', INK = 'rgba(10,8,22,0.94)';
     const nameOf = (id) => (G.bosses[id] ? G.bosses[id].short.toUpperCase() : '');
     paint.plate(ctx, { x0: x0 - 40, x1: x0 + gap * (n - 1) + 40, y0: y - 36, y1: y + 56 });
@@ -1278,14 +1284,21 @@
           curve(xa, xb, up, mine || open ? c : PALE, mine ? 0.95 : open ? pulse : 0.14, mine ? 2.5 : 2, !mine && !open);
           if (mine || open) { if (mine) glow(ctx, c, mid, y + up, 26, 0.5); mark(f.kinds[i], mid, y + up, 12, mine ? 1 : 0.55 + 0.35 * pulse); }
         }
-      } else if (k + 1 === won) curve(xa, xb, 0, paint.GOLD, 0.55 + 0.25 * Math.sin(t * 3), 2.5); // (the last road: straight to her)
+      } else if (k + 1 === won) curve(xa, xb, 0, paint.GOLD, 0.55 + 0.25 * Math.sin(t * 3), 2.5); // (the last road: straight there)
       else if (k === n - 2) curve(xa, xb, 0, PALE, 0.2, 1.5, true);
       else for (const up of [-12, 12]) curve(xa, xb, up, PALE, 0.16, 1.5, true); // (a fork not yet reached)
     }
-    // the trials, and Sol
+    // the trials, and the last fight (v3.3d: not named until its portal is open)
     for (let k = 0; k < n; k++) {
-      const x = x0 + k * gap, sol = k === n - 1;
-      if (sol) {
+      const x = x0 + k * gap, sol = k === n - 1, last = sol && (run.runWon() || run.solOpen()) ? run.final() : '';
+      if (sol && last !== 'sol') {
+        const lit = run.runWon() ? 1 : last ? 0.8 + 0.2 * Math.sin(t * 3) : 0.3, c = last ? '170,146,255' : PALE;
+        if (last) glow(ctx, c, x, y, 44, 0.45 * lit);
+        disc(x, y, 16, c, lit, 2);
+        if (last) for (let i = 0; i < 5; i++) { const fx = x - 8 + i * 4, fy = y + 4 - 3 * Math.cos((i - 2) * 0.8); ctx.fillStyle = 'rgba(255,200,120,0.95)'; ctx.beginPath(); ctx.ellipse(fx, fy - 3, 1.3, 3.2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = G.rgba(c, 0.8); ctx.fillRect(fx - 0.8, fy + 1, 1.6, 4); }
+        else text(ctx, '?', x, y + 1, 16, c, 0.6, '600');
+        text(ctx, last ? nameOf(last) : '???', x, y + 30, 10, c, Math.max(0.4, lit), '600');
+      } else if (sol) {
         const lit = run.runWon() ? 1 : run.solOpen() ? 0.8 + 0.2 * Math.sin(t * 3) : 0.3, c = lit > 0.4 ? '255,232,180' : PALE;
         if (lit > 0.4) glow(ctx, c, x, y, 44, 0.55 * lit);
         disc(x, y, 16, c, lit, 2);
@@ -1607,7 +1620,7 @@
   function drawSeventh(ctx, t) {
     const x = SEVENTH_X;
     if (!seen(x, 300)) return;
-    const { poly, glow, block, diamond, STONE, STONE2 } = paint, open = R().solOpen(), stir = open || R().runWon(), hw = 78, top = FLOOR - 360, cy = FLOOR - 190;
+    const { poly, glow, block, diamond, STONE, STONE2 } = paint, opened = R().solOpen(), dark = opened && R().final() !== 'sol', open = opened && !dark, stir = open || (R().runWon() && R().final() === 'sol'), hw = 78, top = FLOOR - 360, cy = FLOOR - 190;
     const pulse = stir ? (open ? 0.75 + 0.25 * Math.sin(t * 3) : 0.5 + 0.5 * Math.sin(t * 1.6)) : 0;
     glow(ctx, '236,226,255', x, cy, 260, 0.06 + 0.22 * pulse);
     ctx.save();
@@ -1634,6 +1647,11 @@
     });
     ctx.globalCompositeOperation = 'source-over';
     block(ctx, x, hw * 2 + 110, 10, 0, STONE2); block(ctx, x, hw * 2 + 70, 8, 10, STONE);
+    if (dark) { // (v3.3d) Oren's: no light in it
+      ctx.strokeStyle = G.rgba('138,104,255', 0.5 + 0.2 * Math.sin(t * 1.8)); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - hw, FLOOR - 16); ctx.lineTo(x - hw, top + hw); ctx.arc(x, top + hw, hw, Math.PI, 0); ctx.lineTo(x + hw, FLOOR - 16); ctx.stroke();
+      G.finals.drawPortal(ctx, t, x, hw);
+    }
   }
 
   // grass and fireflies, behind the hero
@@ -1700,7 +1718,7 @@
     }
     if (s.id === 'door') return [G.T('The Doorway'), G.T('Someone sits in the light inside, waiting. A duel: lose it, and you lose nothing.'), G.T('step through')];
     if (s.id === 'duel') return [G.T('The Duelling Shade'), G.T('It dashes at you, six times at most. Strike it three times before its blade touches you and it leaves a relic.'), G.T('duel')];
-    if (s.id === 'seventh') return [G.T('The Last Portal'), run.solOpen() ? (run.corrupted.length ? G.T('Open. The run ends here: corrupted portals left open will close.') : G.T('Open. Light pours out of it: she is waiting on the other side.')) : run.runWon() ? G.T('Spent. Its light is yours.') : G.T('Dormant. It waits for {0} trials won ({1} of {2}).', G.roman(G.TRIALS), run.trialsWon(), G.TRIALS), run.solOpen() ? G.T('step through') : run.runWon() ? G.T('touch it') : ''];
+    if (s.id === 'seventh') return [G.T('The Last Portal'), run.solOpen() ? (run.corrupted.length ? G.T('Open. The run ends here: corrupted portals left open will close.') : run.final() === 'sol' ? G.T('Open. Light pours out of it: she is waiting on the other side.') : G.T('Open. It is dark inside. Someone is waiting.')) : run.runWon() ? G.T('Spent. Its light is yours.') : G.T('Dormant. It waits for {0} trials won ({1} of {2}).', G.roman(G.TRIALS), run.trialsWon(), G.TRIALS), run.solOpen() ? G.T('step through') : run.runWon() ? G.T('touch it') : ''];
     if (s.id === 'portal') {
       const B = G.bosses[s.boss], st = portalState(s.boss), ready = offerTaken();
       if (st === 'corrupt') return [G.T('Corrupted: {0}', B.name), G.T('Optional. Far stronger, and it does not count as a trial. Win it for a second relic and triple Sunshards.'), ready ? G.T('enter, if you dare') : G.T('take from the offering first')];

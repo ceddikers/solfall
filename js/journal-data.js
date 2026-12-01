@@ -1031,5 +1031,103 @@ G.JOURNAL = {
    "name": "Circling Flame",
    "text": "Her rim comes off her as one small flame, and she is gone. It circles you, fast, round and round; then it slows, stops and flares. Beside you: she steps out of it and cuts straight across to your other side (dash through her, towards the flame). Over your head: she falls on that spot (step out from under it)."
   }
+ },
+ "vigil": {
+  "cuts": {
+   "name": "Vigil Cuts",
+   "text": "Down from high, up again on its own weight, and a long thrust at chest height."
+  },
+  "vow": {
+   "name": "Falling Vow",
+   "text": "Leaps and comes down sword first, and what lands under him runs on ahead in a line of spears. Its tell: if his hand slipped as he crouched, the line comes back from the wall, standing in the gaps of the first."
+  },
+  "spill": {
+   "name": "The Spill",
+   "text": "It comes up in him, and he cannot hold it: spears break out of the floor on both sides. Its tell: helm down, it comes up close round him and the ends of the arena are safe; helm up, far out, and beside him is."
+  },
+  "breath": {
+   "name": "Held Breath",
+   "text": "He raises the sword and holds his breath, and his candles are pressed low. The blow takes two health. Its tell: it falls just after the flames stand up again, however long they have been down."
+  },
+  "waxfall": {
+   "name": "Waxfall",
+   "text": "He bows his head and his candles flare, and burning wax is flung out in arcs on both sides. Where it lands, it burns for a while. (Cut a drop out of the air and it makes no pool. Every candle that has gone out leaves wider gaps.)"
+  },
+  "backlash": {
+   "name": "Backlash",
+   "text": "For a hero who stays behind him. He does not turn: his candles shake, and spines stab out of his back between them."
+  },
+  "flame": {
+   "name": "Borrowed Flame",
+   "text": "He takes the flame off one of his candles in his hand and lobs it. It leaves a pool of burning wax. Its tell: if he takes two flames, one after the other, he throws two, and the second is thrown to where you are by then."
+  },
+  "weeping": {
+   "name": "Weeping",
+   "text": "For a hero who keeps away: black tears well out of the wound, hang, and drift after you. Cut them down."
+  },
+  "upwell": {
+   "name": "Upwelling",
+   "text": "For a hero who stays over his head: the dark gathers on the floor below you, follows, stops, and goes up like a tower. Twice."
+  },
+  "reach": {
+   "name": "Reach",
+   "text": "An arm of ichor shoots out of the wound and takes hold of you, and he reels you in. Being pulled in costs one health. Its tell: his helm. Up, the arm comes at the height of a jump and passes over anyone standing; down, it comes along the floor."
+  },
+  "dark": {
+   "name": "Following Dark",
+   "text": "A patch of his dark comes loose and creeps after you along the floor. It stops, and spears come up out of it. Three times."
+  },
+  "procession": {
+   "name": "Procession",
+   "text": "Two or three measured paces, each ending in a thrust at chest height. Its tell: if his hand has slipped, his arm is drawn out on the last of them and the point comes far further."
+  },
+  "rampage": {
+   "name": "Rampage",
+   "text": "Three pounces, each thrown at where you stand as he springs, and the last is higher and breaks the floor."
+  },
+  "thrash": {
+   "name": "Thrash",
+   "text": "Five wild swings, each dragging him after it, until the last takes his legs out from under him and he lies there."
+  },
+  "headlong": {
+   "name": "Headlong",
+   "text": "He scrapes the floor and runs the whole arena down without looking where it ends. Into a standing pillar, he brings it down and is stunned, and its rubble stays as a ledge. With no pillar there, he wheels round and runs back."
+  },
+  "howl": {
+   "name": "Howl",
+   "text": "He rears up on two legs, as he used to stand, and screams. Spears come up in rows, with room to stand between them. Its tell: his tendrils. Trailing, the rows run out from him; spread wide, they come in from the walls."
+  },
+  "stilts": {
+   "name": "Stiltwalk",
+   "text": "Four stabs with the sword-leg, walked forward one after another, each down at where you stand. Its tell: if he shudders before the last, he drives it in too deep and it sticks."
+  },
+  "overhang": {
+   "name": "Overhang",
+   "text": "He springs up out of sight and crawls about overhead. Black drips fall from under him and show where he is. Its tell: the drips. They stop just before he drops, and he drops where the last one fell."
+  },
+  "plough": {
+   "name": "Plough",
+   "text": "He throws himself the length of the arena behind the sword. Its tell: the sword-leg. Scraping the floor, he ploughs along it, and you go over or through him; lifted, he flies, and passes over anyone who stays down."
+  },
+  "blackflames": {
+   "name": "Black Flames",
+   "text": "The five black flames leave their candles, hang over him in a row, and dive at you one after another. Its tell: the next to dive swells first. Cut one as it comes and it goes out."
+  },
+  "pivot": {
+   "name": "Pivot",
+   "text": "He plants the sword ahead of him and swings his whole body over it, and lands on the far side. Under the top of the swing is safe. Its tell: the sword stays planted while he coils. If he coils a second time without letting go, he swings back again."
+  },
+  "crown": {
+   "name": "Tendril Crown",
+   "text": "For a hero who stays over his head: his back bristles, and his tendrils stab straight up in a fan."
+  },
+  "retch": {
+   "name": "Retch",
+   "text": "For a hero who keeps away: he heaves, and spits a string of black globs that fall one after another in a line. Cut them out of the air. Its tell: his head. Low, they fall near him first and walk outward; high, they fall far off first and walk in."
+  },
+  "slump": {
+   "name": "Fake Collapse",
+   "text": "He drops as if he is beaten, and lies still. Come close and he snaps at you; keep back and he springs. Its tell: his eye. Truly down, the gold in his visor flickers back. When it stays dark, he is waiting."
+  }
  }
 };

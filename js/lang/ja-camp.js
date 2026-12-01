@@ -14,7 +14,7 @@ G.i18n.add({
   'Lantern: {0} blows': '灯籠：{0}連打',
   'Whoever comes': '誰であれ',
   // the Wardrobe
-  'Mastery {0} ({1} of {2} toward the next costume: a trial won is 1, a run won 4)': '熟練度{0}（次の衣装まで{1}／{2}：試練の勝利で1、ラン制覇で4）',
+  'Mastery {0} ({1} of {2} toward the next costume: a trial won is 1, the last fight 6)': '熟練度{0}（次の衣装まで{1}／{2}：試練の勝利で1、最後の戦いの勝利で6）',
   'Mastery {0} (every costume unlocked)': '熟練度{0}（衣装はすべて解放済み）',
   'The Wardrobe: {0}': '衣装棚：{0}',
   'The Wardrobe: {0}’s own colours': '衣装棚：{0}本来の色',

@@ -21,17 +21,22 @@
   const SKY0 = ['#06081c', '#1e1c46', '#57345e', '#b0605a'];
   const SKY1 = ['#2c4a8c', '#7a86bc', '#f0a884', '#ffe0a8'];
 
-  EP.start = function (res) {
+  // scene: another ending in place of the dawn ({ lines, lineT, endT, start, update, draw }: Oren's, vigil-end.js).
+  // done: what follows it, in place of the end screen.
+  const ends = () => (EP.scene ? EP.scene.endT : END_T);
+  EP.start = function (res, scene, done) {
+    EP.scene = scene || null; EP.done = done || null;
     EP.on = true; EP.t = 0; EP.res = res; chord = false; shown = false;
     hero = G.costumed(G.hero());
     still = { x: HERO_X, y: RIDGE_Y, facing: 1, vx: 0, vy: 0, onGround: true, squash: 0, runT: 0, atk: null, primed: false, hurtFlash: 0, dash: false, rig: {} };
     const r = lcg(31);
     stars = []; for (let i = 0; i < 90; i++) stars.push({ x: r() * W * 1.4 - W * 0.2, y: r() * 380 - 120, a: r() });
     motes = []; for (let i = 0; i < 40; i++) motes.push({ x: r() * W, y: r() * H, s: 0.4 + r() * 0.9, ph: r() * 6.28 });
+    if (scene) scene.start();
     G.ui.close(); G.ui.hud(false); G.ui.letterbox(false); G.ui.fade();
     G.audio.setIntensity(0); G.audio.duck(1);
   };
-  EP.skip = function () { if (EP.t > 1 && EP.t < END_T) EP.t = END_T; };
+  EP.skip = function () { if (EP.t > 1 && EP.t < ends()) EP.t = ends(); };
   EP.finish = function () {
     const first = EP.res && EP.res.solFirst;
     EP.on = false; EP.res = null;
@@ -42,6 +47,14 @@
   EP.update = function (dt) {
     EP.t += dt;
     const t = EP.t;
+    if (EP.scene) {
+      EP.scene.update(dt, t);
+      if (!shown && t >= EP.scene.endT) {
+        shown = true;
+        if (EP.done) { const done = EP.done; EP.on = false; EP.scene = EP.done = null; done(); } else G.ui.showEnd(EP.res);
+      }
+      return;
+    }
     if (!chord && t > 3.4) { chord = true; G.audio.play('solDawn'); }
     for (const m of motes) { m.y -= m.s * 14 * dt; m.x += Math.sin(t * 0.6 + m.ph) * 6 * dt; if (m.y < -10) { m.y = H + 10; m.x = Math.random() * W; } }
     if (!shown && t >= END_T) { shown = true; G.ui.showEnd(EP.res); }
@@ -55,6 +68,7 @@
   }
 
   EP.draw = function (ctx) {
+    if (EP.scene) { EP.scene.draw(ctx, EP.t); drawLines(ctx, EP.t, EP.scene.lines, EP.scene.lineT); return; }
     const t = EP.t, k = sm(0.4, 8, t), rise = sm(0.8, 7.5, t);
     // the view: close on the hero, drawing back and rising to take in the sky
     const z = lerp(2.2, 1, sm(0.3, 7, t)), cx = lerp(HERO_X + 30, W / 2, sm(0.3, 7, t)), cy = lerp(RIDGE_Y - 60, H / 2 - 20, sm(0.3, 7, t));
@@ -116,13 +130,16 @@
     const img = G.fx.glow('255,230,180');
     for (const m of motes) { const a = (0.5 + 0.5 * Math.sin(t * 1.5 + m.ph)) * 0.5 * k * G.clamp((m.y - 260) / 260, 0, 1); if (a < 0.02) continue; ctx.globalAlpha = a; ctx.drawImage(img, m.x - 4, m.y - 4, 8, 8); }
     ctx.restore();
-    // the lines
+    drawLines(ctx, t, LINES, LINE_T);
+  };
+  // the lines, over any of them
+  function drawLines(ctx, t, lines, times) {
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '400 26px Bahnschrift, "Segoe UI", sans-serif';
-    const out = shown ? Math.max(0, 1 - (t - END_T) * 2) : 1;
-    LINES.forEach((s, i) => {
-      const a = sm(LINE_T[i], LINE_T[i] + 0.9, t) * out;
+    const out = shown ? Math.max(0, 1 - (t - ends()) * 2) : 1;
+    lines.forEach((s, i) => {
+      const a = sm(times[i], times[i] + 0.9, t) * out;
       if (a <= 0) return;
       const y = 130 + i * 44 + (1 - a) * 8;
       ctx.fillStyle = 'rgba(0,0,0,' + 0.45 * a + ')'; ctx.fillText(s, W / 2 + 1, y + 2);
@@ -132,5 +149,5 @@
     const blk = 1 - sm(0, 1.2, t);
     if (blk > 0) { ctx.fillStyle = 'rgba(0,0,0,' + blk + ')'; ctx.fillRect(0, 0, W, H); }
     ctx.restore();
-  };
+  }
 })();

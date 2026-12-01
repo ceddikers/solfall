@@ -74,7 +74,8 @@
     G.ui.letterbox(true);
     // (v3.2f) this hero's own kill for this boss (kills.js); the plain finishing blows below are for anyone without one
     const plain = () => ({ aster: anvil, lune: lastArrow, eos: stillWater }[H.id] || lastStar)(H, c);
-    FN.script = (FN.killFor && FN.killFor(H, c, plain)) || plain();
+    // (B.lastBlow: a boss with a last blow of its own for each hero: Oren, vigil-end.js)
+    FN.script = (B.lastBlow && B.lastBlow(H, c)) || (FN.killFor && FN.killFor(H, c, plain)) || plain();
     return true;
   };
 

@@ -211,6 +211,7 @@
     if (id === 'knight' && b.hurt) out.push({ kind: 'body', pred: rect({ cx: b.x + b.face * 6, cy: b.y - 52, hw: 30, hh: 48 }) });
     if (id === 'leviathan' && b.hurt) out.push({ kind: 'bite', pred: rect({ cx: b.x + b.face * 10, cy: b.y - 34, hw: 54, hh: 28 }) });
     if (id === 'wolf' && b.air && !b.hidden) out.push({ kind: 'body', pred: (Q) => B.contactHits(Q.box()) });
+    if (id === 'vigil' && b.hurt && !b.hidden) out.push({ kind: 'body', pred: (Q) => B.contactHits(Q.box()) });
     if (id === 'assassin') {
       const box = (a) => {
         if (a.pose === 'drawHi') return { cx: a.x + (a.face || 1) * 6, cy: a.y - 40, hw: 14, hh: 26 };
@@ -267,7 +268,7 @@
         // each attack once, in the last phase it is used in (its biggest form); a corrupted one in a corrupted fight
         let ph = 0, corrupt = false;
         for (let p = 3; p >= 1 && !ph; p--) {
-          if ((def.bags[p] || []).includes(name) || (p === 3 && def.finale === name)) ph = p;
+          if ((def.bags[p] || []).includes(name) || (p === 3 && def.finale === name) || (def.extra && def.extra[p].includes(name))) ph = p; // (extra: its answers, which are in no bag)
         }
         if (!ph && def.corruptBags) for (let p = 3; p >= 1 && !ph; p--) if ((def.corruptBags[p] || []).includes(name)) { ph = p; corrupt = true; }
         if (ph) jobs.push({ name, ph, corrupt });

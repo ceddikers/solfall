@@ -43,6 +43,9 @@ Every Japanese string in the game follows this file, so names and terms read the
 | KAIRO, THE CANYON MONK / The Monk | 峡谷の僧 カイロ／カイロ |
 | AUREL, THE FIRST LIGHT / Aurel | 始まりの光 オーレル／オーレル |
 | SOL, THE FALLING SUN / Sol | 堕ちる太陽 ソル／ソル |
+| OREN, THE LAST VIGIL / Oren | 最後の不寝番 オーレン／オーレン |
+| Given In (his second phase, the corrupted skin) / skin | 堕落／スキン |
+| The Last Candle (his relic) | 最後の蝋燭 |
 | SPARRING POST | 稽古台 |
 
 ## Game terms

@@ -8,7 +8,11 @@ import json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = {'warden': 'boss.js', 'mage': 'mage.js', 'assassin': 'assassin.js', 'knight': 'knight.js', 'wolf': 'wolf.js',
-         'leviathan': 'leviathan.js', 'kairo': 'kairo.js', 'champion': 'champion.js', 'sol': 'sol.js'}
+         'leviathan': 'leviathan.js', 'kairo': 'kairo.js', 'champion': 'champion.js', 'sol': 'sol.js', 'vigil': 'vigil.js'}
+# names that are neither the comment's first words nor the attack's id made readable
+NAMES = {'vigil': {'cuts': 'Vigil Cuts', 'vow': 'Falling Vow', 'spill': 'The Spill', 'breath': 'Held Breath', 'flame': 'Borrowed Flame',
+                   'upwell': 'Upwelling', 'dark': 'Following Dark', 'stilts': 'Stiltwalk', 'blackflames': 'Black Flames',
+                   'crown': 'Tendril Crown', 'slump': 'Fake Collapse'}}
 SKIP = {'reckoning', 'answer', 'antiair'}  # (a boss's Reckoning is its own moment, named on the screen when it comes)
 
 
@@ -88,6 +92,7 @@ for boss, f in FILES.items():
             continue
         text = clean(comment_above(src, fn)) if fn else ''
         name, body = name_of(atk, text)
+        name = NAMES.get(boss, {}).get(atk, name)
         if not body:
             # no comment over it: the boss's defeat-screen tips that name it, if any do
             key = re.sub(r'\d+$', '', atk).lower()

@@ -11,11 +11,16 @@
   // the bosses a run is drawn from. A boss file loaded later adds itself (G.BOSS_IDS.push), so a
   // missing or broken file simply leaves it out.
   G.BOSS_IDS = ['warden', 'mage', 'assassin', 'knight'];
+  G.PRACTICE_IDS = []; // (v3.3a) others the proving ring offers, though a run never draws them as a trial
   G.setBoss = function (id) {
     G.boss = G.bosses[id] || G.bosses.warden;
     G.arena.setTheme(G.boss.theme || 'warden');
     return G.boss;
   };
+
+  // (v3.3a) A boss has three phases, each a third of its bar, unless it says otherwise (B.phases = 2: halves).
+  G.phasesOf = (B) => (B && B.phases) || 3;
+  G.phaseFloor = (B, n) => Math.floor(B.maxHp * (G.phasesOf(B) - n) / G.phasesOf(B)); // the health phase n ends at
 
   // ------------------------------------------------------------------ helpers the boss files share
   const K = G.kit = {};
@@ -226,7 +231,12 @@
     B.damage = function (amount, t, info) {
       // toppled at nothing: any blow ends it, plainly (E is the finishing blow, see finish.js)
       // (blows still in the air as it goes down pass through: the choice comes once it is down)
-      if (B.toppled) { if (!B.down) return false; B.body.flash = 1; B.finishOff(false); return true; }
+      if (B.toppled) {
+        if (!B.down) return false;
+        B.body.flash = 1;
+        if (B.onLastHit) B.onLastHit(); else B.finishOff(false); // (onLastHit: one whose end is always the hero's own last blow, Oren)
+        return true;
+      }
       if (!B.active || B.dead || B.dying || B.invuln) return false;
       // crystals, clones and the like take the blow themselves
       if (t.kind === 'extra') return t.ref.onHit(amount, info, t);
@@ -243,7 +253,8 @@
       if (b.exposed) mult *= 1.3;
       if (B.vuln) mult *= B.vuln(t, info);
       const dmg = Math.round(amount * mult);
-      const floorHp = B.phase === 1 ? Math.floor(B.maxHp * 2 / 3) : B.phase === 2 ? Math.floor(B.maxHp / 3) : 0;
+      // (B.holdHp: health nothing takes it below until it has played out a scene of its own there, B.onHold: Oren)
+      const hold = B.holdHp ? B.holdHp() : 0, floorHp = Math.max(G.phaseFloor(B, B.phase), hold);
       B.hp = Math.max(floorHp, B.hp - dmg);
       G.player.stats.dmg += dmg; G.flow.dealt(dmg); G.sets.dealt(amount, info); G.relics.dealt(amount, info); G.run.tally(dmg, info);
       // (an ember burning, info.tick, hurts without a flinch, a number or any stagger)
@@ -266,7 +277,8 @@
       }
       if (B.onHit && !info.tick) B.onHit(dmg, info);
       if (B.hp <= 0) die();
-      else if (B.phase < 3 && B.hp <= floorHp) beginPhase(B.phase + 1);
+      else if (hold && B.hp <= hold) B.onHold();
+      else if (B.phase < G.phasesOf(B) && B.hp <= floorHp) beginPhase(B.phase + 1);
       else if (!B.staggered && B.poise >= B.poiseMax && !B.steadfast) stagger(); // (B.steadfast: a working that no blow stops; the stagger waits for the next blow after it)
       return true;
     };
@@ -313,7 +325,7 @@
     }
     // thrown down from outside the fight (the Dying Light pair)
     B.forceStagger = function () {
-      if (B.active && !B.dead && !B.dying && !B.invuln && !B.staggered && !B.ward) stagger();
+      if (B.active && !B.dead && !B.dying && !B.invuln && !B.staggered && !B.ward && !(B.bound && B.bound())) stagger();
     };
     // (v3.1g) Its move is cut short from outside: Eos's Still Point, a blow turned at the last instant.
     // Not a stagger: whatever it was doing stops, what it had thrown is gone, and it rocks back and
@@ -421,6 +433,7 @@
       G.onBossToppled();
       B.script = toppleScript();
     }
+    B.fell = die;
     // fin: the hero's finishing blow (E); otherwise a plain blow ended it
     B.finishOff = function (fin) {
       if (!B.toppled) return false;
@@ -565,7 +578,7 @@
       return B.lastAtk;
     }
     function* think() {
-      const low = B.phase === 3 && B.hp < B.maxHp * 0.12;
+      const low = B.phase === G.phasesOf(B) && B.hp < B.maxHp * 0.12;
       // (the time its last attack took to come back to rest is taken out of the wait, so the pace is as it was)
       yield* wait(Math.max(0.12, B.gaps[B.phase] * G.diff().pace * (low ? 0.6 : 1) - (B.recT || 0)));
       B.recT = 0;

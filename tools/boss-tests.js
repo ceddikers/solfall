@@ -92,6 +92,9 @@
 
     for (const h of list) {
       if (h.dead) continue;
+      // (v3.3a) a boss's own hazard can ask for a jump, a dash, or to stay down
+      const ask = h.bot ? h.bot(P) : null;
+      if (ask === 'jump') jump = true; else if (ask === 'down') stayDown = true; else if (ask === 'dash') st.dashDir = P.x < G.W / 2 ? 1 : -1;
       if (h.kind === 'wave') {
         const dx = P.x - h.x;
         if (dx * h.dir > 0 && Math.abs(dx) < 105) jump = true;
@@ -238,7 +241,7 @@
     for (const name of names) {
       for (let phase = 1; phase <= 3; phase++) {
         const corrupt = !!(def.corruptBags && (def.corruptBags[phase] || []).includes(name));
-        const inBag = def.bags[phase].includes(name) || (phase === 3 && def.finale === name) || corrupt;
+        const inBag = def.bags[phase].includes(name) || (phase === 3 && def.finale === name) || corrupt || !!(def.extra && def.extra[phase].includes(name));
         if (!inBag) continue;
         if (window.TEST_ONLY && !window.TEST_ONLY.includes(name)) continue;
         G.debug.corrupt = corrupt; // (its own attacks are tested in a corrupted fight, at that pace)

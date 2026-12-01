@@ -126,7 +126,7 @@
   };
   const heroById = {};
   for (const h of G.HEROES) heroById[h.id] = h;
-  G.formOpen = (id) => !!(G.solMemo || (G.solMemo = G.store.load('sol', {}) || {}))[id]; // (beaten Sol with them)
+  G.formOpen = (id) => !!(G.solMemo || (G.solMemo = G.store.load('sol', {}) || {}))[id] || G.skins.won(id); // (a run won with them, whoever it ended in: v3.3d)
   G.formOn = (id) => !!(G.settings.form || {})[id] && G.formOpen(id) && !!G.FORMS[id];
   const formCache = {};
   G.formed = (h) => (h && G.formOn(h.id) ? formCache[h.id] || (formCache[h.id] = Object.assign({}, h, G.FORMS[h.id], { form: true, how: Object.assign({}, h.how, G.FORMS[h.id].how) })) : h);
@@ -320,6 +320,8 @@
   };
 
   R.reset = function () {
+    R.solRetried = false; // (v3.3d: it was never cleared, so only the first run after the page loaded had its rise again)
+    R.finalRoll = Math.random(); // (v3.3d) the hidden roll for who the run ends in (finals.js), saved with it
     R.trial = 1; R.boons = {}; R.order = []; R.offer = []; R.relic = null; R.relicOffer = []; R.phoenixUsed = false; R.phoenixN = 0;
     R.awake = 0; R.sun = 0; // the relics' awakening (0 to 3) and the Rising Sun's measure: relics.js
     R.omens = []; R.lastOmens = []; R.ult = 0;
@@ -424,14 +426,16 @@
   // (v2.9a) Six of the seven bosses, then the last portal opens on Sol (sol.js): she is the seventh fight,
   // and the run is won when she is beaten. One boss is left out of every run again.
   G.TRIALS = 6;
-  R.trialsWon = () => R.beaten.filter((id) => id !== 'sol').length;
-  R.solOpen = () => R.trialsWon() >= G.TRIALS && !R.beaten.includes('sol');
+  // (v3.3d) or on another final: who it is, is finals.js's to say. solOpen: the last portal is open.
+  R.final = () => G.finals.pick(R);
+  R.trialsWon = () => R.beaten.filter((id) => !G.isFinal(id)).length;
+  R.solOpen = () => R.trialsWon() >= G.TRIALS && !R.runWon();
   R.left = () => (R.trialsWon() >= G.TRIALS ? [] : G.BOSS_IDS.filter((id) => !R.beaten.includes(id)));
   R.foe = function () {
-    if (!R.current) { const left = R.left(); R.current = R.solOpen() ? 'sol' : G.pick(left.length ? left : G.BOSS_IDS); }
+    if (!R.current) { const left = R.left(); R.current = R.solOpen() ? R.final() : G.pick(left.length ? left : G.BOSS_IDS); }
     return R.current;
   };
-  R.runWon = () => R.beaten.includes('sol');
+  R.runWon = () => R.beaten.some(G.isFinal);
   // After a normal victory, now and then a portal already beaten turns corrupted (never the one just
   // beaten, at most two waiting at once, each boss once per run). Returns the boss id, or null.
   R.CORRUPT_CHANCE = 0.3;

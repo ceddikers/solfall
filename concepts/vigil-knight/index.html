@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oren, the Last Vigil</title>
+<style>
+  :root { color-scheme: dark; --bg: #07080e; --line: #2a3144; --ink: #dfe5f1; --dim: #95a0b6; --gold: #ffbe60; --uv: #a794ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px; }
+  h1 { font: 400 26px/1.2 Georgia, serif; letter-spacing: .06em; margin: 0; }
+  #note { color: var(--dim); margin: 4px 0 12px; min-height: 1.5em; }
+  #view { display: block; width: 100%; aspect-ratio: 16 / 9; background: #05060b; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .row > span { color: var(--dim); flex: 0 0 76px; }
+  .moves { display: contents; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 3px; padding: 7px 13px; min-height: 40px; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+  #p2 button[aria-pressed="true"], #p0 button[aria-pressed="true"] { border-color: var(--uv); color: var(--uv); }
+  @media (max-width: 640px) { #view { aspect-ratio: 4 / 3; } .row > span { flex-basis: 100%; } }
+  body.sheet main { max-width: none; padding: 0; } body.sheet main > *:not(#view) { display: none; } body.sheet #view { aspect-ratio: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Oren, the Last Vigil</h1>
+  <p id="note"></p>
+  <canvas id="view"></canvas>
+  <div class="row"><span>Phase 1</span><div class="moves" id="p1"></div></div>
+  <div class="row"><span>Change</span><div class="moves" id="p0"></div></div>
+  <div class="row"><span>Phase 2</span><div class="moves" id="p2"></div></div>
+  <div class="row"><span>View</span>
+    <button type="button" id="all">Play all in order</button>
+    <button type="button" id="slow">Slow motion</button>
+    <button type="button" id="pause">Pause</button>
+    <button type="button" id="near">View: medium</button>
+    <button type="button" id="shape">Outline only</button>
+  </div>
+</main>
+<script src="../../js/util.js"></script>
+<script>
+  // just enough of the game for its effects and finishing pass to run on their own
+  G.settings = { shake: 1, flash: 1, polish: true }; G.arena = {}; G.cam = { x: 0, y: 0 };
+  G.hitstop = 0; G.t = 0; G.pal = () => ({ rim: '170,190,220', boss: '255,190,96', hot: '255,240,208' });
+</script>
+<script src="../../js/fx.js"></script>
+<script src="../../js/draw.js"></script>
+<script src="../../js/post.js"></script>
+<script src="model.js"></script>
+<script src="moves.js"></script>
+<script src="stage.js"></script>
+</body>
+</html>

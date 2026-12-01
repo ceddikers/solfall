@@ -18,7 +18,10 @@
     leviathan: { k: 'own', name: G.T('Hold fast'), desc: G.T('Win without using Dawnbreak'), pay: 20, ok: (c) => !c.ult },
     kairo: { k: 'own', name: G.T('Sunbreaker'), desc: G.T('Break the Gathered Sun within three seconds'), pay: 20, ok: (c) => (c.sunbreak || 0) >= 1 },
     champion: { k: 'own', name: G.T('Read the rack'), desc: G.T('Beat Aurel without being caught by a feint'), pay: 25, ok: (c) => !c.feintHit },
+    vigil: { k: 'own', name: G.T('Five for five'), desc: G.T('Turn all five flames gold without being hit'), pay: 25, ok: (c) => (c.flames || 0) >= 1 },
   };
+  // a last boss's fight is longer (v3.3d)
+  const LONG = { vigil: { k: 'swift', name: G.T('Swift'), desc: G.T('Win in under 5:00'), pay: 20, ok: () => G.time < 300 } };
   // (v3.2q) one more for each of the seven run bosses, for answering one of its new moves (v3.2g to v3.2m) well.
   // Some belong to an aspect's own move, so they wait for a run that meets that aspect.
   const NEW = {
@@ -34,11 +37,11 @@
     { id: 'camp.bell', name: G.T('Bellringer'), desc: G.T('Ring the old bell five times without letting it fall quiet'), pay: 10 },
     { id: 'camp.keep', name: G.T('Lamplighter'), desc: G.T('Keep the lantern off the ground for ten blows'), pay: 10 },
   ];
-  const BOSSES = ['warden', 'mage', 'assassin', 'knight', 'wolf', 'leviathan', 'kairo', 'champion'];
+  const BOSSES = ['warden', 'mage', 'assassin', 'knight', 'wolf', 'leviathan', 'kairo', 'champion', 'vigil'];
 
   const FE = G.feats = { c: {} };
   FE.BOSSES = BOSSES; FE.CAMP = CAMP;
-  FE.of = (boss) => EVERY.concat(OWN[boss], NEW[boss] || []).map((f) => Object.assign({ id: boss + '.' + f.k }, f));
+  FE.of = (boss) => EVERY.map((f) => (f.k === 'swift' && LONG[boss]) || f).concat(OWN[boss], NEW[boss] || []).map((f) => Object.assign({ id: boss + '.' + f.k }, f));
   FE.done = (id) => !!M.feats[id];
   FE.count = () => Object.keys(M.feats).filter((k) => M.feats[k]).length;
   FE.total = BOSSES.length * (EVERY.length + 1) + Object.keys(NEW).length + CAMP.length;

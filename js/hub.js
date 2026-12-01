@@ -327,10 +327,10 @@
   function label(s) {
     if (ownBay(s)) {
       // the Wardrobe: mastery, and the costume worn
-      const h = G.HEROES[s.hero], MA = G.mastery, lv = MA.level(h.id), nx = MA.next(h.id), c = MA.worn(h.id), n = MA.unlocked(h.id).length;
+      const h = G.HEROES[s.hero], MA = G.mastery, lv = MA.level(h.id), nx = MA.next(h.id), c = MA.worn(h.id);
       const lvs = lv ? G.roman(lv) : '0';
-      const mast = nx ? G.T('Mastery {0} ({1} of {2} toward the next costume: a trial won is 1, a run won 4)', lvs, MA.xp(h.id), nx) : G.T('Mastery {0} (every costume unlocked)', lvs);
-      return [c ? G.T('The Wardrobe: {0}', c.name) : G.T('The Wardrobe: {0}’s own colours', h.name), (c ? c.note + ' ' : '') + mast, n ? G.T('change costume ({0} to choose from)', n + 1) : ''];
+      const mast = nx ? G.T('Mastery {0} ({1} of {2} toward the next costume: a trial won is 1, the last fight 6)', lvs, MA.xp(h.id), nx) : G.T('Mastery {0} (every costume unlocked)', lvs);
+      return [c ? G.T('The Wardrobe: {0}', c.name) : G.T('The Wardrobe: {0}’s own colours', h.name), (c ? c.note + ' ' : '') + mast, G.T('open')];
     }
     if (s.id === 'echo') {
       const h = G.HEROES[s.hero];
@@ -346,7 +346,7 @@
     if (s.id === 'shrine') return [G.T('The Shrine'), G.T('◆ {0} Sunshards', G.meta.shards), G.T('spend them')];
     if (s.id === 'rack') {
       const h = G.HEROES.find((x) => x.id === G.run.hero), f = G.FORMS[h.id];
-      if (!G.formOpen(h.id)) return [G.T('The Weapon Rack'), G.T('Beat Sol with {0} to unlock a second weapon', h.name), ''];
+      if (!G.formOpen(h.id)) return [G.T('The Weapon Rack'), G.T('Win a run with {0} to unlock a second weapon', h.name), ''];
       return G.formOn(h.id) ? [G.T('The Weapon Rack'), G.T('{0} carries the {1}. {2}', h.name, f.formName, f.blurb), G.T('take up the {0}', h.weapon)]
         : [G.T('The Weapon Rack'), G.T('The {0}: {1}', f.formName, f.blurb), G.T('take up the {0}', f.formName.toLowerCase())];
     }
@@ -384,26 +384,14 @@
   function use(s) {
     const P = G.player;
     if (ownBay(s)) {
-      // the Wardrobe: the next costume unlocked, or back to the hero's own colours
-      const h = G.HEROES[s.hero], MA = G.mastery;
-      if (!MA.unlocked(h.id).length) { G.audio.play('uiMove'); say(G.T('Win trials as {0} to unlock a costume ({1} of {2})', h.name, MA.xp(h.id), MA.next(h.id))); return; }
-      const c = MA.cycle(h.id), x = P.x, f = P.facing;
-      G.run.reset(); HUB.offer();
-      P.reset(); G.flow.reset(); G.moments.reset(); G.sets.reset();
-      P.x = x; P.facing = f; P.ember = G.PLAYER.SEG * P.segs;
-      G.ui.buildRun();
-      const hh = G.hero();
-      G.audio.play('heal'); G.audio.play('whoosh');
-      F.ring(P.x, P.y - 30, { r0: 10, r1: 150, life: 0.45, color: hh.hot, width: 6 });
-      F.burst(P.x, P.y - 30, { n: 22, color: hh.col, speed: [30, 200], life: [0.5, 1.1], size: [2, 4], grav: -160, wob: 120, jitter: 18 });
-      G.costumeFx('special', P.x, P.y - 34);
-      say(c ? c.name : G.T('{0}’s own colours', h.name));
+// (v3.3b) the Wardrobe has a screen of its own (closet.js). Dressing no longer begins the run's choices again.
+      G.closet.open(G.HEROES[s.hero].id);
       return;
     }
     if (s.id === 'rack') {
       // (v3.0e) take the second weapon from the rack, or put it back
       const h = G.HEROES.find((x) => x.id === G.run.hero);
-      if (!G.formOpen(h.id)) { G.audio.play('uiMove'); say(G.T('Beat Sol with {0} to unlock', h.name)); return; }
+      if (!G.formOpen(h.id)) { G.audio.play('uiMove'); say(G.T('Win a run with {0} to unlock', h.name)); return; }
       G.settings.form = Object.assign({}, G.settings.form || {}, { [h.id]: !G.formOn(h.id) }); G.saveSettings();
       const x = P.x, f = P.facing;
       G.run.reset(); HUB.offer();
@@ -887,6 +875,7 @@
         ctx.globalAlpha = 1;
       }
       if (solW[h.id]) crown(ctx, cx, FLOOR - 150 + Math.sin(t * 1.4 + i) * 2.5, t, i); // (v3.0a: beat Sol)
+      if (G.skins.won(h.id)) for (let j = 0; j < 5; j++) G.finals.flame(ctx, cx + (j - 2) * 11, FLOOR - 176 - 6 * Math.cos((j - 2) * 0.7), 11, t + j, false); // (v3.3d: beat Oren, his five candles)
       const ab = (ascW[h.id] || {}).best || 0;
       if (ab) {
         ctx.globalCompositeOperation = 'lighter';

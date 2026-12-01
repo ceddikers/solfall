@@ -194,8 +194,8 @@
       F.spawn({ x: P.x + P.facing * rnd(4, 22), y: P.y - rnd(20, 44), vx: rnd(-30, 30), vy: -rnd(20, 90), life: rnd(0.2, 0.4), size: rnd(1.6, 2.8), color: GOLD });
     }
     // the last tenth of the boss's health
-    if (B.active && !B.dying && !B.dead && B.phase === 3 && !B.invuln) {
-      if (!M.push && B.hp < B.maxHp * 0.1) {
+    if (B.active && !B.dying && !B.dead && B.phase === G.phasesOf(B) && !B.invuln) {
+      if (!M.push && !B.holdHp && B.hp < B.maxHp * 0.1) {
         M.push = true;
         G.ui.callout(G.T('ONE LAST PUSH'), G.T('{0} is almost spent', B.short));
         G.audio.play('bell'); F.flash(G.pal().hot, 0.25, 0.4); F.shake(10);

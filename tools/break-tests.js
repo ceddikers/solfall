@@ -15,8 +15,9 @@ window.breakTests = function (boss, seeds) {
   const keep = { freeze: G.debug.freeze, god: G.debug.god, boss: G.debug.boss, force: G.debug.forceAttack, hero: G.settings.hero };
   G.debug.freeze = true; G.settings.hero = 'eos'; G.debug.boss = boss;
   const B0 = G.bosses[boss];
-  for (let phase = 1; phase <= 3; phase++) {
+  for (let phase = 1; phase <= G.phasesOf(B0); phase++) {
     const names = boss === 'warden' ? Object.keys(B0.ATTACKS || {})
+      : B0.extra ? B0.bags[phase].concat(B0.extra[phase]) // (v3.3a: a boss whose answers change with its phase)
       : B0.bags[phase].concat(B0.answer || [], B0.antiAir || [], B0.finale && phase === 3 ? B0.finale : []);
     for (const atk of [...new Set(names)]) for (const s of seeds || [1]) {
       let where = 'stage';

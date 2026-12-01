@@ -12,7 +12,7 @@
     numbers: { values: [false, true], label: (v) => (v ? G.T('On') : G.T('Off')) },
     polish: { values: [false, true], label: (v) => (v ? G.T('On') : G.T('Off')) },
     hints: { values: [false, true], label: (v) => (v ? G.T('On') : G.T('Off')) },
-    firstFoe: { values: ['random'].concat(G.BOSS_IDS), label: (v) => (G.bosses[v] ? G.bosses[v].short : G.T('Random')) },
+    firstFoe: { get values() { return ['random'].concat(G.BOSS_IDS, G.practiceIds()); }, label: (v) => (G.bosses[v] ? G.bosses[v].short : G.T('Random')) },
     music: { slider: true },
     sfx: { slider: true },
   };
@@ -108,6 +108,7 @@
     if (/^tal\d$/.test(ta)) U.fillFeats(Number(ta.slice(3)));
     const ja = U.current === 'journal' && items[U.focus] ? items[U.focus].dataset.act || '' : '';
     if (/^jour\d$/.test(ja)) U.fillJournal(Number(ja.slice(4)));
+    if (U.current === 'closet' && items[U.focus]) G.closet.focus(items[U.focus].dataset.act || ''); // (v3.3b)
   };
   U.show = function (name, push) {
     if (push && U.current) U.stack.push(U.current);
@@ -171,6 +172,7 @@
     else if (/^boon\d$/.test(name)) G.takeBoon(Number(name.slice(4)));
     else if (name === 'endrun') G.toHub('gate');
     else if (name === 'endcamp') G.epilogue.finish();
+    else if (name === 'endwear') { const w = U.endSkin; if (w && G.mastery.wear(w.hero, w.skin)) { G.audio.play('uiSelect'); $('endWear').textContent = G.T('Worn'); } }
     else if (name === 'rest') G.toRest();
     else if (name === 'reroll') G.rerollBoons();
     else if (name === 'shrine') U.showShrine();
@@ -178,6 +180,8 @@
     else if (/^cleanse\d$/.test(name)) cleanse(Number(name.slice(7)));
     else if (/^temper\d$/.test(name)) temper(Number(name.slice(6)));
     else if (/^merch\d$/.test(name)) merchBuy(Number(name.slice(5)));
+    else if (name === 'closet') G.closet.open(U.heroShown); // (v3.3b: from the hero screen)
+    else if (U.current === 'closet' && G.closet.act(name)) { /* its own */ }
     else if (name === 'how') U.show('how', true);
     else if (name === 'guide') G.guide.open(false);
     else if (name === 'gprev') G.guide.turn(-1);
@@ -213,6 +217,11 @@
       if (a === 'left' || a === 'right') { G.guide.turn(a === 'right' ? 1 : -1); return; }
       if (a === 'pause') { G.guide.close(); return; }
     }
+    // (v3.3b) the Wardrobe: the heroes' names are one row, and only left and right turn from one to another
+    if (U.current === 'closet') {
+      const to = G.closet.step(a, items);
+      if (to >= 0) { U.setFocus(to); G.audio.play('uiMove'); return; }
+    }
     if (a === 'up') { U.setFocus((U.focus - 1 + n) % n); G.audio.play('uiMove'); }
     else if (a === 'down') { U.setFocus((U.focus + 1) % n); G.audio.play('uiMove'); }
     else if (a === 'left' || a === 'right') {
@@ -244,7 +253,7 @@
       c.querySelector('.cdesc').textContent = h.blurb;
       c.querySelector('.hhp').textContent = G.T('Health {0} \u00b7 {1}', (G.DIFFS[G.settings.difficulty] || G.DIFFS[1]).hp + h.hp, h.specialName);
       c.querySelector('.hlines').innerHTML = h.lines.map((l) => '<li>' + l + '</li>').join('');
-      G.drawHeroPortrait(c.querySelector('canvas'), h);
+      G.drawHeroPortrait(c.querySelector('canvas'), G.costumed(h));
     });
     U.show('hero', true);
     U.setFocus(Math.max(0, G.HEROES.findIndex((h) => h.id === G.settings.hero)));
@@ -447,7 +456,7 @@
   // ---- (v2.8a) The Boss Journal: a page for each boss, an entry for each of its moves. A move you have not
   // met is only a blank line; once met, its name, the phases it comes in, what it does and how to read it
   // (js/journal-data.js, made from the bosses' own notes), and how often it has hit you and felled you.
-  const J_ORDER = ['warden', 'mage', 'assassin', 'knight', 'wolf', 'leviathan', 'kairo', 'champion', 'sol'];
+  const J_ORDER = ['warden', 'mage', 'assassin', 'knight', 'wolf', 'leviathan', 'kairo', 'champion', 'sol', 'vigil'];
   const jRec = (b) => (G.meta.journal || {})[b] || {};
   U.showJournal = function () {
     Array.from(el.journalTabs.children).forEach((it, i) => {
@@ -779,8 +788,9 @@
     const P = G.player, B = G.boss;
     // the portraits on the hero screen are alive
     if (U.current === 'hero') {
-      Array.from(el.heroCards.children).forEach((c, i) => G.drawHeroPortrait(c.querySelector('canvas'), G.HEROES[i]));
+      Array.from(el.heroCards.children).forEach((c, i) => { if (c.classList.contains('focus')) U.heroShown = G.HEROES[i].id; G.drawHeroPortrait(c.querySelector('canvas'), G.costumed(G.HEROES[i])); }); // (v3.3b: as they are dressed)
     }
+    if (U.current === 'closet') G.closet.update(dt);
     if (H.hintT > 0) { H.hintT -= dt; if (H.hintT <= 0) el.hint.classList.remove('show'); }
     if (el.hud.classList.contains('off')) return;
 
@@ -878,6 +888,9 @@
     H.chip = H.chip > pct ? Math.max(pct, H.chip - dt * (0.08 + (H.chip - pct) * 1.4)) : pct;
     const cs = Math.round(H.chip * 1000) / 10;
     if (cs !== H.chipShown) { H.chipShown = cs; el.bchip.style.width = cs + '%'; }
+    // (v3.3a) a boss with two phases: its bar is cut once, in the middle, and it has two marks
+    const two = G.phasesOf(B) === 2;
+    if (two !== H.two) { H.two = two; document.getElementById('bhud').classList.toggle('two', two); }
     if (B.phase !== H.phase) {
       H.phase = B.phase;
       const cols = B.hudCols[B.phase];
@@ -1117,7 +1130,7 @@
     knight: G.T('His thrown sword comes back to him sooner.'), kairo: G.T('His Gathered Sun bar is a quarter longer.'),
     champion: G.T('He feints from the start, and more often.'), sol: G.T('The cold of the eclipse sets in faster.'),
     mage: G.T('It fires one more ice shard.'), assassin: G.T('Its mirror attack sends one more image.'),
-    leviathan: G.T('It bites once more before it sticks fast.'),
+    leviathan: G.T('It bites once more before it sticks fast.'), vigil: G.T('He pounces a fourth time in Rampage.'),
   };
   U.TWIST = TWIST;
   U.showEnd = function (res) {
@@ -1131,12 +1144,12 @@
       ['+' + (s.shards + fromMotes), G.T('Sunshards')],
     ]);
     $('endStats').lastElementChild.firstElementChild.classList.add('gold');
-    const road = R.beaten.filter((id) => id !== 'sol').map((id, i) => {
+    const road = R.beaten.filter((id) => !G.isFinal(id)).map((id, i) => {
       const b = G.bosses[id], cor = R.cleansed.includes(id);
       return '<span' + (cor ? ' class="cor"' : '') + '><i>' + G.roman(i + 1) + '</i>' + esc(b ? b.short.replace(/^The /, '') : id) + (cor ? '<b>' + G.T('CORRUPTED') + '</b>' : '') + '</span>';
     });
     if (R.champWon && G.bosses.champion) road.push('<span><i>\u2726</i>' + esc(G.bosses.champion.short) + '</span>');
-    road.push('<span class="sol"><i>☀</i>' + G.T('Sol') + '</span>');
+    road.push('<span class="sol"><i>' + (R.final() === 'sol' ? '☀' : '✧') + '</i>' + esc(G.bosses[R.final()].short) + '</span>');
     $('endRoad').innerHTML = road.join('');
     const relic = G.relicDef(R.relic), held = R.held();
     $('endBuild').innerHTML = (relic ? '<span class="t-relic">' + esc(G.relics.title(relic.id)) + '</span>' : '')
@@ -1146,7 +1159,9 @@
     const un = [];
     if (res.solFirst) un.push(G.T('Dawn at the Vigil: the camp wakes up to morning.'));
     if (res.solHeroFirst) un.push(G.T('A sun crown over {0} in the Hall of Echoes.', H.name));
-    if (res.solHeroFirst && G.FORMS[H.id]) un.push(G.T('A second weapon for {0}, the {1}: take it from the weapon rack in the yard.', H.name, G.FORMS[H.id].formName)); // (v3.0e)
+    if (res.vigilHeroFirst) un.push(G.T('Five candles over {0} in the Hall of Echoes.', H.name)); // (v3.3d)
+    if (res.skin) un.push(G.T('The {0} skin for {1}.', G.T(res.skin.name), H.name));
+    if (res.formNew && G.FORMS[H.id]) un.push(G.T('A second weapon for {0}, the {1}: take it from the weapon rack in the yard.', H.name, G.FORMS[H.id].formName)); // (v3.0e)
     if (res.ascBeat) {
       un.push(G.T('Ascension +{0} beaten with {1}.', res.ascBeat, H.name));
       // (v3.0d) what that step gives the hero
@@ -1162,6 +1177,10 @@
     if (res.meta.relic) un.push(G.T('Trophy: {0} joins the relics you can be offered.', res.meta.relic.name));
     for (const l of res.meta.lines) if (l.indexOf('Feat: ') === 0) { const fm = /^Feat: ([\s\S]*?)\s*\+\d+$/.exec(l); un.push(fm ? G.T('Feat: {0}', fm[1]) : l); }
     $('endUnlocks').innerHTML = un.length ? un.map((u) => '<li>' + esc(u) + '</li>').join('') : '<li class="none">' + G.T('Nothing new this time.') + '</li>';
+    // (v3.3d) a corrupted skin just won, as it looks, and a button to wear it
+    $('endSkin').style.display = $('endWear').style.display = res.skin ? '' : 'none';
+    U.endSkin = res.skin ? { hero: R.hero, skin: res.skin } : null;
+    if (res.skin) { $('endWear').textContent = G.T('Wear it'); G.drawHeroPortrait($('endSkin'), G.dressed(G.formed(G.HEROES.find((h) => h.id === R.hero)), res.skin)); }
     U.hud(false);
     U.lockUntil = performance.now() + 900;
     U.show('end');

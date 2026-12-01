@@ -33,7 +33,7 @@
   };
   // a boss beaten: by trial and grade (S 1.5, A 1.25, B 1.1); a corrupted boss pays double
   MO.onVictory = function (grade, id) {
-    if (G.practice || id === 'sol') return 0;
+    if (G.practice || G.isFinal(id)) return 0;
     const K = { S: 1.5, A: 1.25, B: 1.1, C: 1 };
     let n = (20 + 4 * (R().trial - 1)) * (K[grade] || 1);
     if (R().corrupt) n *= 2;

@@ -76,7 +76,7 @@
   X.feed = function () {
     const B = G.boss;
     if (!B || !B.maxHp || B.dead || B.dying) return;
-    const top = B.maxHp * (1 - (B.phase - 1) / 3);
+    const top = B.maxHp * (1 - (B.phase - 1) / G.phasesOf(B));
     B.hp = Math.min(top, B.hp + B.maxHp * 0.04);
     lastHp = B.hp;
     const c = B.core || { x: B.body.x, y: B.body.y - 60 };

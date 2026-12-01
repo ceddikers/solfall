@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>run</title>
+<!-- Loads the game and then runs window.PAGE from /tools/<js>, for headless screenshots: tools/run-page.html?skins&js=skin-shots.js&shot=closet -->
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  let html = await (await fetch('/index.html')).text();
+  html = html.replace(/<head>/i, '<head><base href="/">').replace(/<\/body>/i,
+    '<style>#fade{display:none!important} *{transition:none!important;animation:none!important}</style><script src="/tools/' + q.get('js') + '"><\/script><script>setTimeout(async()=>{try{await PAGE(new URLSearchParams(location.search))}catch(e){const d=document.createElement("pre");d.textContent=e.stack;d.style.cssText="position:fixed;left:0;top:0;z-index:1e6;color:#fff;background:#600";document.body.appendChild(d);console.error(e.stack)}},400)<\/script></body>');
+  document.open(); document.write(html); document.close();
+})();
+</script>

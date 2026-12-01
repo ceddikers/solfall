@@ -186,7 +186,7 @@
         let phase = 0, corrupt = false;
         for (let p = 1; p <= 3 && !phase; p++) {
           const own = !!(def.corruptBags && (def.corruptBags[p] || []).includes(name));
-          if ((def.bags && def.bags[p] && def.bags[p].includes(name)) || (p === 3 && def.finale === name) || own) { phase = p; corrupt = own; }
+          if ((def.bags && def.bags[p] && def.bags[p].includes(name)) || (p === 3 && def.finale === name) || (def.extra && def.extra[p].includes(name)) || own) { phase = p; corrupt = own; }
         }
         if (!phase) continue;
         G.debug.corrupt = corrupt;

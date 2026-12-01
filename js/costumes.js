@@ -1,6 +1,6 @@
 // Solfall - hero mastery and costumes (v2.8a).
-// Each hero earns mastery by winning with them: a trial, a corrupted portal or Aurel's duel is 1, a whole
-// run won is 3 more. Mastery I (3) and II (10) each unlock one costume for that hero. A costume is worn
+// Each hero earns mastery by winning with them: a trial, a corrupted portal or Aurel's duel is 1. The
+// last fight is 6 in all: 1, 3 for the run won, and 2 for who it was. Mastery I (3) and II (10) each unlock one costume for that hero. A costume is worn
 // from the hero's own empty bay in the Hall of Echoes (the Wardrobe). It changes how the hero looks (their
 // colours, one piece worn on the head) and how their skills look: the light of every cut, shot, special and
 // dash, and a burst of its own on each, each costume its own (petals, embers, hex sparks, spirit fire ...).
@@ -62,13 +62,37 @@
       fx: 'motes', fxCol: '255,226,160', acc: 'sunrays', accCol: '255,222,150' };
   }
 
+  // (v3.3b) The corrupted skin, one for each hero: Oren beaten with them in a run. skin: 'vigil' hands the
+  // drawing of the body, the weapon, every skill and some of the sounds to skins.js.
+  const VIGIL_STYLE = {
+    vesper: ['#050409', '#14111f', '#262236', '#474063'], aster: ['#040609', '#10141f', '#20273a', '#3d4766'],
+    lune: ['#060410', '#171226', '#2c2444', '#54477a'], eos: ['#08040a', '#1b1019', '#33202f', '#5e4057'],
+  };
+  G.VIGIL_COSTUME = {};
+  for (const id in VIGIL_STYLE) {
+    const s = VIGIL_STYLE[id];
+    G.VIGIL_COSTUME[id] = { id: 'vigil-' + id, name: 'Given In', skin: 'vigil', note: 'Cracked black armour, a candle burning black, and one gold eye.',
+      col: '160,126,255', hot: '238,230,255', css: '#a07eff', style: { dark: s[0], mid: s[1], plate: s[2], hi: s[3] },
+      fx: 'ichor', fxCol: '138,104,255', acc: '' };
+  }
+
   // ------------------------------------------------------------------ mastery
   const MA = G.mastery = {};
   MA.LEVELS = LEVELS;
   MA.xp = (hero) => M.mastery[hero] || 0;
   MA.level = (hero) => LEVELS.filter((x) => MA.xp(hero) >= x).length;
   MA.next = (hero) => LEVELS.find((x) => MA.xp(hero) < x) || null; // xp for the next level, or null at the top
-  MA.unlocked = (hero) => (G.COSTUMES[hero] || []).slice(0, MA.level(hero)).concat(G.ascBest(hero) >= 1 && G.ASC_COSTUME[hero] ? [G.ASC_COSTUME[hero]] : []);
+  MA.unlocked = (hero) => (G.COSTUMES[hero] || []).slice(0, MA.level(hero)).concat(G.ascBest(hero) >= 1 && G.ASC_COSTUME[hero] ? [G.ASC_COSTUME[hero]] : [])
+    .concat((G.skins.won(hero) || G.skins.preview) && G.VIGIL_COSTUME[hero] ? [G.VIGIL_COSTUME[hero]] : []);
+  // every look a hero has, won or not (the Wardrobe): null is their own colours
+  MA.looks = (hero) => [null].concat(G.COSTUMES[hero] || [], G.ASC_COSTUME[hero] || [], G.VIGIL_COSTUME[hero] || []);
+  // how one not yet won is come by, in a line
+  MA.how = function (hero, c) {
+    const i = (G.COSTUMES[hero] || []).indexOf(c), name = G.HEROES.find((h) => h.id === hero).name;
+    if (i >= 0) return G.T('Reach {0} mastery with {1} ({2} so far)', LEVELS[i], name, MA.xp(hero));
+    if (c.skin) return G.skins.known() ? G.T('Beat Oren with {0}', name) : G.T('Not yet met');
+    return G.T('Beat Ascension +1 with {0}', name);
+  };
   // win with a hero: returns the costume this unlocks, if any (earning() is the same rule as Sunshards)
   MA.gain = function (hero, n) {
     if (!M.earning() || !hero || !(n > 0)) return null;
@@ -80,22 +104,26 @@
   };
   // the costume a hero wears (null: their own colours)
   MA.worn = function (hero) {
-    const id = (G.settings.costume || {})[hero];
+    const id = hero in MA.tryOn ? MA.tryOn[hero] : (G.settings.costume || {})[hero];
     return MA.unlocked(hero).find((c) => c.id === id) || null;
   };
-  // the Wardrobe: on to the next unlocked costume, or back to the hero's own
-  MA.cycle = function (hero) {
-    const list = [null].concat(MA.unlocked(hero)), now = MA.worn(hero);
-    const next = list[(list.indexOf(now) + 1) % list.length];
-    G.settings.costume = Object.assign({}, G.settings.costume || {}, { [hero]: next ? next.id : null });
+  // the Wardrobe: put one on (null: their own colours). False when it has not been won. One put on only
+  // through ?skins (skins.js) is worn until the page closes and is not saved.
+  MA.tryOn = {};
+  MA.wear = function (hero, c) {
+    if (c && !MA.unlocked(hero).includes(c)) return false;
+    delete MA.tryOn[hero];
+    if (c && c.skin && !G.skins.won(hero)) { MA.tryOn[hero] = c.id; return true; }
+    G.settings.costume = Object.assign({}, G.settings.costume || {}, { [hero]: c ? c.id : null });
     G.saveSettings();
-    return next;
+    return true;
   };
 
   // A hero as worn: their own record with the costume's light on it (cached, one per costume)
   const cache = {};
-  G.costumed = function (h) {
-    const c = h && MA.worn(h.id);
+  G.costumed = function (h) { return h ? G.dressed(h, MA.worn(h.id)) : h; };
+  // in any costume, worn or not (null: their own)
+  G.dressed = function (h, c) {
     if (!c) return h;
     const key = c.id + (h.form ? '+form' : ''); // (v3.0e: a costume over a second form is its own record)
     return cache[key] || (cache[key] = Object.assign({}, h, { col: c.col, hot: c.hot, css: c.css, costume: c }));
@@ -105,8 +133,8 @@
   // kind: 'hit' (a blow lands), 'swing' (a cut starts), 'shot' (an arrow or lance flies), 'trail' (one in
   // flight, now and then), 'special', 'dash'
   const COUNT = { hit: 7, swing: 3, shot: 3, trail: 1, special: 12, dash: 4 };
-  G.costumeFx = function (kind, x, y, ang) {
-    const h = G.hero(), c = h && h.costume;
+  G.costumeFx = function (kind, x, y, ang, who) {
+    const h = who || G.hero(), c = h && h.costume;
     if (!c || !G.fx) return;
     const n = COUNT[kind] || 3, col = c.fxCol, F = G.fx, r = G.rand;
     const big = kind === 'special' ? 1.5 : kind === 'trail' ? 0.6 : 1;
@@ -139,6 +167,10 @@
           break;
         case 'motes':
           F.spawn({ x: jx, y: jy, vx: vx * 0.3, vy: -r(60, 170), grav: -50, drag: 2, wob: 60, size: r(1.6, 3.2) * big, life: r(0.5, 1.1), color: i % 3 ? col : '226,200,255' });
+          break;
+        case 'ichor':
+          F.spawn({ kind: 'chunk', x: jx, y: jy, vx: vx * 0.8, vy: vy * 0.8 - 70, grav: 900, size: r(2, 3.6) * big, life: r(0.35, 0.7), color: '6,4,14', rot: r(0, 3), vr: r(-8, 8) });
+          if (i % 2) F.spawn({ kind: 'spark', x: jx, y: jy, vx: vx * 0.9, vy: vy * 0.9, grav: 300, drag: 1.5, size: r(1.2, 2), life: r(0.15, 0.35), color: col });
           break;
         case 'ink':
           F.spawn({ kind: 'smoke', x: jx, y: jy, vx: vx * 0.4, vy: vy * 0.4, drag: 3, size: r(3, 6) * big, grow: 10, life: r(0.3, 0.6), color: '14,12,18', a: 0.55 });
