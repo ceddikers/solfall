@@ -21,7 +21,11 @@
 
   // One arrow along +x with its point at (0, 0): a leaf-shaped head, a shaft and three long vanes. u is the
   // half-width of the head, so the whole of it grows with the charge.
+  // (v3.5) 'dark' is true in a corrupted skin, or a costume's record, with a yumi of its own: { shaft, vortex, limbs }
+  const own = (d, f) => (d && d !== true && d.yumi && d.yumi[f] ? d.yumi : null);
   function shaft(ctx, len, u, col, hot, dark) {
+    if (own(dark, 'shaft')) { ctx.globalCompositeOperation = 'source-over'; dark.yumi.shaft(ctx, len, u, col, hot); return; }
+    dark = dark === true;
     const w = Math.max(0.9, u * 0.26);
     ctx.globalCompositeOperation = 'source-over';
     ctx.lineCap = 'round';
@@ -64,6 +68,8 @@
   // The vortex where it bores: a dark eye with arms wound into it, seen from the side (so it is narrow along
   // the flight and drawn out behind like a funnel). a: how far it has opened.
   function vortex(ctx, R, col, hot, t, a, dark) {
+    if (own(dark, 'vortex')) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; dark.yumi.vortex(ctx, R, col, hot, t, a); ctx.restore(); return; }
+    dark = dark === true;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.scale(0.5, 1);
@@ -93,7 +99,8 @@
   }
 
   // an arrow in flight, or boring through a foe (s.open: how far its vortex has opened, 0 to 1)
-  KY.drawShot = function (ctx, s, col, hot, dark) {
+  KY.drawShot = function (ctx, s, col, hot, worn) {
+    const dark = worn === true;
     const z = KY.size(s.k, s.moon), c = s.moon ? MOON : s.full ? GOLD : col, a = Math.min(1, s.t / 0.03 + 0.4);
     ctx.save();
     ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
@@ -107,10 +114,10 @@
     }
     if (s.vort > 0.02) { // (it stays in the foe while the arrow goes on through it: s.back is how far behind the head)
       ctx.save(); ctx.translate(-(s.back || 0), 0);
-      vortex(ctx, (26 + 58 * s.k) * (s.moon ? 1.35 : 1), c, hot, s.t, smooth(s.vort), dark);
+      vortex(ctx, (26 + 58 * s.k) * (s.moon ? 1.35 : 1), c, hot, s.t, smooth(s.vort), worn);
       ctx.restore();
     }
-    shaft(ctx, z.len, s.tap ? 3.2 : z.th * 0.66, c, hot, dark);
+    shaft(ctx, z.len, s.tap ? 3.2 : z.th * 0.66, c, hot, worn);
     if (!s.tap) threads(ctx, z.len, z.th * 1.15, dark ? UV : c, s.t, 0.35 + 0.65 * s.k, s.moon ? 4 : s.k > 0.6 ? 3 : 2);
     if (s.moon) crescent(ctx, -z.len * 0.34, 0, z.th * 1.15, s.t * 5, dark, 0.8);
     ctx.restore();
@@ -129,7 +136,8 @@
   // is. Standing, she carries it tipped forward, clear of the floor; she kneels to draw, and then its foot rests on
   // the floor (asked, from a photograph of kneeling archers). LOW: from the grip down to its foot, which is how
   // high her hand is when she kneels (KNEEL in player.js). o: { k, nock (an arrow is on the string), moon, pull, twang, nx (where the string is held) }
-  KY.drawBow = function (ctx, W, h, o, gold, dark) {
+  KY.drawBow = function (ctx, W, h, o, gold, worn) {
+    const dark = worn === true;
     ctx.save();
     ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
     const c = o.moon ? MOON : gold ? GOLD : h.col, hot = dark ? UVHOT : h.hot, p = o.pull || 0;
@@ -142,6 +150,7 @@
       ctx.quadraticCurveTo(bulge - 0.6, 11, 0.8 - p, 18); ctx.quadraticCurveTo(-1.6 - 1.4 * p, 24, lx, ly); ctx.stroke();
     };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (own(worn, 'limbs')) worn.yumi.limbs(ctx, limbs, p, c, gold); else {
     ctx.strokeStyle = G.rgba(dark ? UV : c, 0.95); ctx.lineWidth = 4; limbs();
     ctx.strokeStyle = dark ? INK : '#150d26'; ctx.lineWidth = 2.7; limbs();
     // the bindings, and the wrapped grip
@@ -149,6 +158,7 @@
     for (const [x, y] of [[1.8 - p * 1.2, -35.5], [3.4 - p * 0.6, -27], [3.9 - p * 0.6, -18], [3.2, -9], [3.2, 9], [1.8 - p * 0.8, 16]]) line(ctx, [x - 1.8, y, x + 1.8, y]);
     ctx.fillStyle = dark ? INK : G.rgba(hot, 1); ctx.fillRect(0.1, -3, 3, 6.4);
     ctx.strokeStyle = G.rgba(c, 1); ctx.lineWidth = 0.7; line(ctx, [0.2, -1, 3, 0.2]); line(ctx, [0.2, 1.2, 3, 2.4]);
+    }
     if (dark) G.skins.thorny(ctx, [[3.6, -21, 4, -7], [0.4, -38, 1.5, -8], [3.2, 10, 4.5, 5], [0.2, 19.5, 4, 4]], gold);
     const nx = p > 0.02 ? o.nx : -5.8 + (o.twang ? Math.sin(G.t * 90) * 2.6 * o.twang : 0);
     ctx.globalCompositeOperation = 'lighter';
@@ -158,9 +168,9 @@
       // the arrow on the string: it grows out past the bow as she draws
       const len = 24 + 26 * o.k, u = 1.9 + 4.4 * o.k;
       ctx.save(); ctx.translate(nx + len, 0);
-      shaft(ctx, len, u, c, hot, dark);
+      shaft(ctx, len, u, c, hot, worn);
       if (o.k > 0.12) threads(ctx, len, 2 + 7 * o.k, dark ? UV : c, G.t, 0.6 * o.k, 2);
-      if (o.k >= 1) vortex(ctx, 12 + Math.sin(G.t * 9), c, hot, G.t, 0.7, dark);
+      if (o.k >= 1) vortex(ctx, 12 + Math.sin(G.t * 9), c, hot, G.t, 0.7, worn);
       ctx.restore();
     }
     if (o.moon) crescent(ctx, 2 + Math.cos(G.t * 2.4) * 9, Math.sin(G.t * 2.4) * 11, 4.6, G.t * 1.4, dark, 0.95);

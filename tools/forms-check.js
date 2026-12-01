@@ -22,7 +22,7 @@ window.PAGE = async function (q) {
     for (const k in I.down) I.down[k] = false;
     pin = null; I.aim.attack = false; I.aim.flare = false;
     G.settings.hero = hero; G.run.hero = hero; G.settings.form = { [hero]: true };
-    if (q.get('skin')) G.mastery.wear(hero, G.VIGIL_COSTUME[hero]);
+    if (q.get('look')) { G.mastery.unlocked = (h) => G.mastery.looks(h).filter(Boolean); G.mastery.wear(hero, G.mastery.looks(hero)[Number(q.get('look'))]); } else if (q.get('skin')) G.mastery.wear(hero, G.VIGIL_COSTUME[hero]);
     G.settings.difficulty = 1; G.seed(5); G.startPractice(1, boss || 'knight');
     let t = 0; while (t < 25 && (!G.boss.active || G.boss.invuln || !G.playerControl())) { step(); t += D; }
     G.debug.god = true;
@@ -408,7 +408,7 @@ window.PAGE = async function (q) {
     const t = body(), mid = (n, z) => snap(n, (P.x + t.cx) / 2, P.y - 66, z || 2.2);
     if (who === 'switch') {
       for (const hero of ['vesper', 'aster', 'lune', 'eos']) {
-        if (q.get('skin')) G.mastery.wear(hero, G.VIGIL_COSTUME[hero]);
+        if (q.get('look')) { G.mastery.unlocked = (h) => G.mastery.looks(h).filter(Boolean); G.mastery.wear(hero, G.mastery.looks(hero)[Number(q.get('look'))]); } else if (q.get('skin')) G.mastery.wear(hero, G.VIGIL_COSTUME[hero]);
         for (const f of [false, true]) {
           begin(hero, f); give('swopen', 'swhand'); stand(-1, 60); P.fidget = null; P.idleNext = 99; secs(0.6); P.ready = true; secs(0.1); snap(hero + ': ready', P.x, P.y - 50, 4);
         }

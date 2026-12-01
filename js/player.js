@@ -103,8 +103,10 @@
   // (v3.3b) the hero's own sounds: a skin puts a layer on a few of them (skins.js)
   const snd = (name, opts) => G.skins.play(name, opts, H);
   // a cut mark in the air: light, or in a corrupted skin a rip that closes
-  const cutFx = (x, y, ang, len, w, col, hot, life) => { if (skin(H)) G.skins.rip(x, y, ang, len, Math.max(3, w * 1.6), { life: (life || 0.2) * 1.4 }); else G.fx.cut(x, y, ang, len, w, col, hot, life); };
+  const cutFx = (x, y, ang, len, w, col, hot, life) => { const T = G.looks.of(H); if (T) G.looks.slit(T, x, y, ang, len, Math.max(3, w * 1.6), { life: (life || 0.2) * 1.4 }); else if (skin(H)) G.skins.rip(x, y, ang, len, Math.max(3, w * 1.6), { life: (life || 0.2) * 1.4 }); else G.fx.cut(x, y, ang, len, w, col, hot, life); };
   const skin = (h) => G.skins.on(h);
+  // (v3.5) what draws this hero: a corrupted skin, a costume, or neither (an empty record: then the plain one is drawn)
+  const look = (h) => G.looks.at(h), tone = (h) => G.looks.tone(h);
 
   const P = G.player = {};
   G.shots = [];
@@ -163,7 +165,7 @@
     for (let i = 0; i < STYLE[H.id].tail.n; i++) P.scarf.push({ x: P.x, y: P.y - 40 });
     G.shots.length = 0; G.stuck.length = 0; P.burst = null;
     G.wind = 0; G.slick = 0;
-    G.skins.clear();
+    G.skins.clear(); G.looks.clear();
   };
   // (v3.3b) a change of costume where they stand (the Wardrobe): nothing else of theirs changes
   P.dress = function () { H = G.hero(); STAR = H.col; HOT = H.hot; P.hero = H; };
@@ -271,7 +273,8 @@
     P.swapCd = 1.2; P.atkCd = 0.18; P.squash = -0.12;
     G.ui.buildHp(P.maxHp); G.ui.buildRun();
     snd('tink'); snd('whoosh');
-    G.fx.ring(P.x, P.y - 30, { r0: 10, r1: 120, life: 0.35, color: H.hot, width: 5 });
+    const T = G.looks.of(H); // (v3.5: in a costume, two of its own strokes cross where one weapon goes and the other comes)
+    if (T) { for (const [s, w] of [[-0.95, 7], [0.95, 5]]) G.looks.slit(T, P.x, P.y - 32, s, 130, w, { life: 0.35 }); } else G.fx.ring(P.x, P.y - 30, { r0: 10, r1: 120, life: 0.35, color: H.hot, width: 5 });
     G.fx.burst(P.x, P.y - 34, { n: 16, color: H.col, speed: [60, 260], life: [0.3, 0.7], size: [2, 4], kind: 'spark' });
     G.fx.text(P.x, P.y - 84, (H.form ? H.formName : G.T('{0}’s {1}', H.name, H.weapon)).toUpperCase(), { color: H.hot, size: 15, life: 0.9 });
     return true;
@@ -1468,6 +1471,7 @@
     const back = at.ang + Math.PI; // the light bursts out the way the arrow went in
     G.fx.burst(at.x, at.y, { n: a.heavy ? 9 : 5, color: a.heavy ? GOLD : STAR, angle: back, spread: 1.6, speed: [120, 420], life: [0.12, 0.3], kind: 'spark', size: [1.4, 2.6] });
     G.fx.ring(at.x, at.y, { r0: 3, r1: a.heavy ? 34 : 22, life: 0.18, color: a.heavy ? GOLD : HOT, width: a.heavy ? 3.5 : 2.5 });
+    if (G.looks.of(H)) G.looks.mark(G.looks.of(H), 'bloom', at.x, at.y, { r: last ? 58 : a.heavy ? 34 : 24, heavy: !!a.heavy, life: last ? 0.6 : 0.42, i: b.n });
     if (skin(H)) G.skins.mark('bloom', at.x, at.y, { r: last ? 58 : a.heavy ? 34 : 24, heavy: !!a.heavy, life: last ? 0.6 : 0.42 });
     G.fx.stop(a.heavy ? 0.03 : 0.012); G.fx.shake(a.heavy ? 3.5 : 1.6);
     if (last) {
@@ -1508,7 +1512,7 @@
       const ang = at.ang + wob, cx = Math.cos(ang), sy = Math.sin(ang);
       const nx = at.x - cx * len, ny = at.y - sy * len;
       ctx.globalCompositeOperation = 'source-over';
-      if (skin(H)) G.skins.rooted(ctx, at.x, at.y, nx, ny, ang, fade, a.heavy, a.seed, G.ease.outCubic(G.clamp(a.t / 0.3, 0, 1))); else {
+      if (look(H).rooted) look(H).rooted(ctx, at.x, at.y, nx, ny, ang, fade, a.heavy, a.seed, G.ease.outCubic(G.clamp(a.t / 0.3, 0, 1))); else {
       ctx.strokeStyle = G.rgba('18,10,30', 0.9 * fade); ctx.lineWidth = a.heavy ? 3.2 : 2.4;
       ctx.beginPath(); ctx.moveTo(at.x + cx * 3, at.y + sy * 3); ctx.lineTo(nx, ny); ctx.stroke();
       ctx.strokeStyle = G.rgba(a.heavy ? GOLD : STAR, 0.75 * fade); ctx.lineWidth = 1.1;
@@ -1569,7 +1573,7 @@
     if (struck && G.boon('starborn')) { P.ember = Math.min(C.SEG * P.segs, P.ember + C.SEG * 0.5); P.emberFlash = 1; } // (v3.0d)
     for (const o of G.hazards.slashables()) if (G.dist(o.x, o.y, cx, cy) < R + o.r) o.slash();
     snd('slam');
-    if (skin(H)) G.skins.mark('thorns', cx, P.y, { R, heat, life: 0.6 });
+    if (skin(H)) G.skins.mark('thorns', cx, P.y, { R, heat, life: 0.6 }); else if (G.looks.of(H)) G.looks.mark(G.looks.of(H), 'slam', cx, P.y, { R, heat, life: 0.6 });
     G.fx.stop(0.08 * k); G.fx.shake(15 * k); G.fx.punch(0.02 * k); G.fx.flash(STAR, 0.16 * k, 0.25);
     G.fx.ring(cx, FLOOR - 4 < P.y ? P.y - 4 : P.y - 4, { r0: 20, r1: R, life: 0.4, color: HOT, width: 10 });
     G.fx.ring(cx, P.y - 4, { r0: 10, r1: R * 0.7, life: 0.3, color: STAR, width: 6 });
@@ -1812,7 +1816,7 @@
   }
   function drawRing(ctx, r, prog, alpha, col, hot, grow) {
     if (prog <= 0 || alpha <= 0.01) return;
-    if (skin(H)) { G.skins.ring(ctx, r, prog, alpha, col === STAR ? G.skins.UV : col, hot, grow); return; }
+    if (look(H).ring) { look(H).ring(ctx, r, prog, alpha, skin(H) && col === STAR ? G.skins.UV : col, hot, grow); return; }
     const N = 20, sw = r.sweep * prog, rx = r.rx * grow, ry = r.ry * grow;
     ctx.save(); ctx.rotate(r.tilt);
     for (let pass = 0; pass < 2; pass++) {
@@ -1903,6 +1907,7 @@
   function drawn(a) {
     const o = a.owe, len = G.dist(a.x0, a.y0, P.x, P.y), cx = (a.x0 + P.x) / 2, cy = (a.y0 + P.y) / 2 - 30;
     o.line = { cx, cy, ang: o.ang, len: len + 170 }; // (for a Hanging Cut)
+    if (G.looks.of(H)) G.looks.slit(G.looks.of(H), cx, cy, o.ang, len + 110, 10 + 5 * a.lvl, { life: o.t + 0.2 });
     if (skin(H)) G.skins.rip(cx, cy, o.ang, len + 110, 10 + 5 * a.lvl, { life: o.t + 0.2 }); // (it closes a moment after the blade is home)
     else G.fx.cut(cx, cy, o.ang, len + 110, 6 + 3 * a.lvl, STAR, HOT, 0.13);
     G.fx.cut(cx, cy, o.ang, len + 170, 1.4 + 0.5 * a.lvl + (o.counter ? 1.6 : 0), a.heavy || o.counter ? GOLD : HOT, HOT, o.t + 0.1);
@@ -2217,8 +2222,8 @@
   function drawSigs(ctx) {
     if (!P.pin && !P.stars) return;
     const ts = G.boss.targets();
-    if (P.pin && skin(H)) {
-      G.skins.pinned(ctx, P.pin, P.x + P.facing * 8, P.y - 40, Math.min(1, P.pin.t / 1.2), P.pin.n >= C.PIN_MAX, !!P.fly);
+    if (P.pin && look(H).pinned) {
+      look(H).pinned(ctx, P.pin, P.x + P.facing * 8, P.y - 40, Math.min(1, P.pin.t / 1.2), P.pin.n >= C.PIN_MAX, !!P.fly);
       ctx.globalCompositeOperation = 'lighter';
     } else if (P.pin) {
       const p = P.pin, x = p.wx, y = p.wy, k = Math.min(1, p.t / 1.2), full = p.n >= C.PIN_MAX;
@@ -2539,7 +2544,7 @@
     if (g.i >= g.n) P.xgo = null;
   }
   function drawCross(ctx) {
-    const X = P.cross, g = P.xgo, dark = skin(H);
+    const X = P.cross, g = P.xgo, dark = tone(H);
     if (!X && !g) return;
     const t = crossPart((X || g).id);
     if (!t) return;
@@ -2637,7 +2642,7 @@
       for (const o of G.hazards.slashables()) if (G.dist(o.x, o.y, cx, cy) < p.r + o.r) o.slash();
       P.squash = -0.28;
       snd('slam');
-      if (skin(H)) G.skins.mark('thorns', cx, P.y, { R: p.r, heat: r.all ? 3 : 0, life: 0.6 });
+      if (skin(H)) G.skins.mark('thorns', cx, P.y, { R: p.r, heat: r.all ? 3 : 0, life: 0.6 }); else if (G.looks.of(H)) G.looks.mark(G.looks.of(H), 'slam', cx, P.y, { R: p.r, heat: r.all ? 3 : 0, life: 0.6 });
       G.fx.shake(12); G.fx.thud(cx, P.y, r.all ? 2 : 1.4, { col: r.all ? GOLD : STAR });
       G.fx.ring(cx, P.y - 4, { r0: 16, r1: p.r, life: 0.34, color: r.all ? GOLD : HOT, width: 8 });
       G.fx.burst(cx, P.y - 6, { n: 10, color: '22,18,32', speed: [150, 520], angle: -Math.PI / 2, spread: 2.2, life: [0.5, 1], size: [4, 9], kind: 'chunk', grav: 1500 });
@@ -3075,14 +3080,14 @@
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (const s of G.shots) {
-      if (s.yumi) { G.kyudo.drawShot(ctx, s, STAR, HOT, skin(H)); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
+      if (s.yumi) { G.kyudo.drawShot(ctx, s, STAR, HOT, tone(H)); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
       if (s.wave) {
         // Crescent: an arc of light that fades as it travels
         const k = s.arc ? Math.min(1, (s.life - s.t) / 0.12) : 1 - s.t / s.life;
         ctx.save();
         ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
         if (s.big) ctx.scale(s.big, s.big);
-        if (skin(H)) { G.skins.wave(ctx, k, s.sk || (s.sk = 1 + Math.random() * 90), s.col, s.hot); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
+        if (look(H).wave) { look(H).wave(ctx, k, s.sk || (s.sk = 1 + Math.random() * 90), s.col, s.hot); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
         ctx.strokeStyle = G.rgba(s.col || STAR, 0.45 * k); ctx.lineWidth = 16;
         ctx.beginPath(); ctx.arc(-26, 0, 44, -0.85, 0.85); ctx.stroke();
         ctx.strokeStyle = G.rgba(s.hot || HOT, 0.95 * k); ctx.lineWidth = 5;
@@ -3094,7 +3099,7 @@
         // a slim arrow; it fades at the end of its range
         const k = Math.min(1, (s.life - s.t) / 0.08), len = s.heavy ? 0.034 : 0.024;
         const tx = s.x - s.vx * len, ty = s.y - s.vy * len;
-        if (skin(H)) { G.skins.arrow(ctx, s.x, s.y, tx, ty, k, s.heavy); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
+        if (look(H).arrow) { look(H).arrow(ctx, s.x, s.y, tx, ty, k, s.heavy); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
         ctx.strokeStyle = G.rgba(s.heavy ? GOLD : STAR, 0.5 * k); ctx.lineWidth = s.heavy ? 10 : 6;
         ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(s.x, s.y); ctx.stroke();
         ctx.strokeStyle = G.rgba(HOT, k); ctx.lineWidth = s.heavy ? 3.4 : 2.2;
@@ -3104,7 +3109,7 @@
       // the Star Lance: a streak with a spearhead; just thrown, it is still drawn coming off the hand
       const off = s.vox ? Math.max(0, 1 - s.t / 0.1) : 0, x = s.x + (s.vox || 0) * off, y = s.y + (s.voy || 0) * off;
       const tail = Math.min(0.05, s.t + 0.012), tx = x - s.vx * tail, ty = y - s.vy * tail;
-      if (skin(H)) { G.skins.lance(ctx, x, y, tx, ty, Math.atan2(s.vy, s.vx)); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
+      if (look(H).lance) { look(H).lance(ctx, x, y, tx, ty, Math.atan2(s.vy, s.vx)); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
       ctx.strokeStyle = G.rgba(STAR, 0.35); ctx.lineWidth = 16;
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
       ctx.strokeStyle = G.rgba(HOT, 1); ctx.lineWidth = 5;
@@ -3236,7 +3241,7 @@
 
   function drawTail(ctx, h, pts) {
     if (pts.length < 2) return;
-    if (skin(h) && G.skins.tail(ctx, h, pts)) return;
+    if (look(h).tail && look(h).tail(ctx, h, pts)) { ctx.globalCompositeOperation = 'source-over'; return; }
     const st = STYLE[h.id], tl = st.tail;
     if (tl.glow) {
       // a ribbon of light: Vesper's scarf, Lune's hair
@@ -3289,7 +3294,7 @@
         // a straight lance of light for the dash thrust
         ctx.scale(s.dir, 1);
         const len = (s.heavy ? 158 : 128) * rs * head, h = (s.heavy ? 17 : 11) * th * (1 - k * 0.7);
-        if (skin(H)) { G.skins.thrust(ctx, 2, -35, len, h, alpha, s.heavy, s.sk || (s.sk = 1 + Math.random() * 90)); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
+        if (look(H).thrust) { look(H).thrust(ctx, 2, -35, len, h, alpha, s.heavy, s.sk || (s.sk = 1 + Math.random() * 90)); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
         ctx.fillStyle = G.rgba(s.heavy ? GOLD : STAR, 0.7 * alpha);
         ctx.beginPath(); ctx.moveTo(2, -35 - h); ctx.lineTo(2 + len, -35); ctx.lineTo(2, -35 + h); ctx.closePath(); ctx.fill();
         ctx.fillStyle = G.rgba(HOT, alpha);
@@ -3316,7 +3321,7 @@
       R *= rs;
       const end = G.lerp(a0, a1, head);
       const start = G.lerp(a0, a1, Math.max(0, head - 0.8 + k * 0.5));
-      if (skin(H)) { G.skins.cut(ctx, { cx, cy, R, a0: start, a1: end, w: (s.heavy ? 46 : 26) * th, k, alpha, heavy: s.heavy, seed: s.sk || (s.sk = 1 + Math.random() * 90), who: H.id }); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
+      if (look(H).cut) { look(H).cut(ctx, { cx, cy, R, a0: start, a1: end, w: (s.heavy ? 46 : 26) * th, k, alpha, heavy: s.heavy, seed: s.sk || (s.sk = 1 + Math.random() * 90), who: H.id }); ctx.restore(); ctx.globalCompositeOperation = 'lighter'; continue; }
       crescent(ctx, cx, cy, R, start, end, (s.heavy ? 46 : 26) * th);
       ctx.fillStyle = G.rgba(STAR, 0.75 * alpha); ctx.fill();
       if (s.heavy) {
@@ -3513,6 +3518,7 @@
   // (v2.6f) the pose at rest, with the hero's idle move on top while one is running
   function weaponPose(h, s, breath) {
     const W = weaponPose0(h, s, breath);
+    if (s.flT > 0 && look(h).flourish && !s.atk) return flourishPose(h, s, W);
     return s.fidget && !s.atk && !s.recov && !s.cast && s.onGround ? fidgetPose(h, s.fidget, W) : W;
   }
   // (v3.4d) the greatsword: carried on his shoulder, both hands on the grip. Its sweep goes round level, so it is
@@ -3642,6 +3648,16 @@
   }
 
 
+  // (v3.5) A costume's own flourish, over the same time. It comes out of the pose at rest, and whatever is next takes it
+  // from where it is.
+  function flourishPose(h, s, W) {
+    const k = G.clamp(s.flT / C.FLOURISH_T, 0, 1), rest = weaponPose0(h, Object.assign({}, s, { flT: 0 }), 0), e = smooth(k / 0.16), p = look(h).flourish(k, rest, h);
+    const q = ownPose(h, Object.assign({}, rest, { len: W.len }), p);
+    if (wk(h) === 'blade') return q;
+    q.ang = rest.ang + (e < 1 ? G.angDiff(rest.ang, q.ang) * e : q.ang - rest.ang);
+    for (const c of ['fx', 'fy', 'bx', 'by']) q[c] = G.lerp(rest[c], q[c], e);
+    return q;
+  }
   // ---- (v2.6f) Idle moves, one each, over FIDGET_DUR seconds: in from the rest pose and back to it
   // (the weapon at rest is eased in drawBody, so it never jumps). Vesper lifts the blade to look along it
   // and turns it over; Aster lets the maul over the top to stand on its head and leans on it, then heaves
@@ -3649,8 +3665,23 @@
   // sheath and clicks it home.
   const FIDGET_DUR = { vesper: 1.8, aster: 2.2, lune: 1.6, eos: 1.6 };
   const fidgetIn = (u, a, b) => smooth(G.clamp(u / a, 0, 1)) * (1 - smooth(G.clamp((u - (1 - b)) / b, 0, 1)));
+  // (v3.5) A costume's pose { fx, fy, ang, bx, by }, put on the pose as it stands. Both of Aster's hands are on the
+  // haft. Eos's is { out, tilt } (the blade in its sheath) or { free: [fx, fy, ang] } (in his hand).
+  function ownPose(h, W, p) {
+    if (wk(h) === 'blade') {
+      if (p.free) return freeBlade(p.free[0], p.free[1], p.free[2], [W.sx, W.sy, W.sang], p.vis != null ? { vis: p.vis } : {});
+      return sheathed(W.sx + (p.dx || 0), W.sy + (p.dy || 0), W.sang + (p.tilt || 0), Object.assign({ out: p.out || 0 }, p.hand ? { fx: G.lerp(W.fx, p.hand[0], p.hand[2]), fy: G.lerp(W.fy, p.hand[1], p.hand[2]) } : {}));
+    }
+    const q = Object.assign({}, W, p);
+    if (wk(h) === 'maul' && h.weapon !== 'gauntlet') { const g = p.grip || 7.5; q.bx = q.fx - Math.cos(q.ang) * g; q.by = q.fy - Math.sin(q.ang) * g; }
+    if (h.weapon === 'greatsword') { q.bx = q.fx - Math.cos(q.ang) * 6.5; q.by = q.fy - Math.sin(q.ang) * 6.5; }
+    if (wk(h) === 'maul' || h.weapon === 'greatsword') q.behind = q.ang < -1.7;
+    return q;
+  }
   function fidgetPose(h, f, W) {
     const u = G.clamp(f.t / f.dur, 0, 1), SH = -35;
+    const own = look(h).fidget && look(h).fidget(u, W, h); // (v3.5: a costume's own, over the same time)
+    if (own) return ownPose(h, W, own);
     if (h.weapon === 'greatsword') { // brought down off his shoulder, and looked along
       const e = fidgetIn(u, 0.34, 0.34), ang = G.lerp(W.ang, -0.62, e), fx = G.lerp(W.fx, 9, e), fy = G.lerp(W.fy, -27, e);
       return Object.assign({}, W, { fx, fy, bx: fx - Math.cos(ang) * 6.5, by: fy - Math.sin(ang) * 6.5, ang, behind: ang < -1.7 });
@@ -3848,7 +3879,7 @@
     const k = G.clamp(t / 0.09, 0, 1), len = 16 + 22 * k;
     ctx.save();
     ctx.translate(W.bx, W.by); ctx.rotate(W.jang);
-    if (skin(h)) { G.skins.javelin(ctx, len, k); ctx.restore(); return; }
+    if (look(h).javelin) { look(h).javelin(ctx, len, k); ctx.restore(); return; }
     ctx.globalCompositeOperation = 'lighter';
     glowAt(ctx, STAR, 4, 0, 26, 0.5 + 0.4 * k);
     ctx.lineCap = 'round';
@@ -3864,7 +3895,7 @@
     ctx.save();
     ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
     const len = W.len + 3, c = gold ? GOLD : h.col;
-    if (skin(h)) { G.skins.sword(ctx, len, gold); ctx.restore(); return; }
+    if (look(h).sword) { look(h).sword(ctx, len, gold); ctx.restore(); return; }
     glowAt(ctx, c, len * 0.55, 0, len * 0.66, 0.55);
     ctx.fillStyle = '#060a14'; ctx.fillRect(-6.5, -1.2, 8, 2.4); // grip
     ctx.fillStyle = G.rgba(c, 1); poly(ctx, [-9.4, 0, -7.4, -1.8, -5.6, 0, -7.4, 1.8]); ctx.fill(); // pommel
@@ -3883,7 +3914,7 @@
   function drawGauntlet(ctx, x, y, ang, h, st, gold, k) {
     ctx.save();
     ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k, k);
-    if (skin(h)) { G.skins.gauntlet(ctx, gold); ctx.restore(); return; }
+    if (look(h).gauntlet) { look(h).gauntlet(ctx, gold); ctx.restore(); return; }
     const c = gold ? GOLD : h.col;
     glowAt(ctx, c, 3, 0, 22, gold ? 0.8 : 0.6);
     ctx.fillStyle = st.plate;
@@ -3899,7 +3930,7 @@
     ctx.save();
     ctx.translate(W.fx, W.fy); ctx.rotate(W.ang);
     const L = W.len, c = gold ? GOLD : h.col;
-    if (skin(h)) G.skins.maul(ctx, L, gold); else {
+    if (look(h).maul) look(h).maul(ctx, L, gold); else {
     // banded haft
     ctx.strokeStyle = '#050c08'; ctx.lineWidth = 4.4; line(ctx, -16, 0, L - 6, 0);
     ctx.strokeStyle = st.plate; ctx.lineWidth = 2.4; line(ctx, -16, 0, L - 6, 0);
@@ -3940,7 +3971,7 @@
     const c = gold ? GOLD : h.col;
     glowAt(ctx, c, 0, 0, gold ? 28 : 20, gold ? 0.7 : 0.35);
     // a tall recurve: dark limbs with a lit edge, hooked at the tips
-    for (const sgn of [-1, 1]) {
+    if (look(h).bow) look(h).bow(ctx, gold); else for (const sgn of [-1, 1]) {
       ctx.strokeStyle = '#150d26'; ctx.lineWidth = 3.6;
       ctx.beginPath(); ctx.moveTo(1.6, 0); ctx.quadraticCurveTo(3.4, sgn * 9, -1.2, sgn * 15.5); ctx.quadraticCurveTo(-4, sgn * 18.5, -7.4, sgn * 18); ctx.stroke();
       ctx.strokeStyle = G.rgba(c, 1); ctx.lineWidth = 1.5;
@@ -3969,6 +4000,7 @@
     ctx.save();
     ctx.translate(W.sx, W.sy); ctx.rotate(W.sang);
     const L = KAT + 3, lit = marks >= 3 && !P.cold ? GOLD : h.hot; // (v3.1l: gold only while a True Draw can still be had)
+    if (look(h).scabbard) look(h).scabbard(ctx, L); else {
     ctx.fillStyle = '#16070d';
     ctx.beginPath();
     ctx.moveTo(-0.6, -2.1); ctx.quadraticCurveTo(L * 0.6, -2.3, L, -3.1);
@@ -3977,6 +4009,7 @@
     ctx.strokeStyle = G.rgba(h.col, 0.55); ctx.lineWidth = 0.7; ctx.stroke();
     ctx.fillStyle = st.hi; ctx.fillRect(-0.8, -2.5, 2.6, 5);                                   // the collar at its mouth
     ctx.fillStyle = G.rgba(h.col, 0.95); poly(ctx, [L - 2.4, -3.3, L + 1.7, -2.4, L + 0.3, -0.7, L - 2.8, -0.5]); ctx.fill(); // end cap
+    }
     // (v3.1e) six notches down the sheath, one for every cut that landed; all six, and it is traced in gold
     const N = C.SHEATH_COMBOS, full = fill >= N, pulse = 0.7 + 0.3 * Math.sin(G.t * 6);
     for (let i = 0; i < N; i++) {
@@ -4007,6 +4040,7 @@
     ctx.save();
     ctx.translate(W.hx, W.hy); ctx.rotate(W.ang);
     const c = gold ? GOLD : h.col, len = W.vis;
+    if (look(h).katana) { look(h).katana(ctx, len, gold, W.tip && len > 8); ctx.restore(); return; } // (v3.5)
     ctx.fillStyle = '#0d0508'; ctx.fillRect(-9.6, -1.3, 9.8, 2.6);
     ctx.strokeStyle = G.rgba(h.col, 0.75); ctx.lineWidth = 0.6;
     for (const gx of [-8, -5.8, -3.6, -1.4]) line(ctx, gx, -1.3, gx + 1.3, 1.3);
@@ -4276,7 +4310,7 @@
   // Used for the live hero, dash afterimages and the portraits on the hero-select screen.
   function drawBody(ctx, h, s) {
     // (v2.8a) a costume's own tones over the hero's (costumes.js)
-    const st = h.costume ? (h.costume.st || (h.costume.st = Object.assign({}, STYLE[h.id], h.costume.style))) : STYLE[h.id], col = h.col, id = h.id;
+    const st = h.costume ? (h.costume.st || (h.costume.st = Object.assign({}, STYLE[h.id], h.costume.style, (G.looks.of(h) || 0).limb))) : STYLE[h.id], col = h.col, id = h.id;
     const a = s.atk, air = !s.onGround, sp = Math.abs(s.vx);
     const ru = rolling(s), tuck = ru ? smooth(ru / 0.22) * (1 - smooth((ru - 0.8) / 0.2)) : 0;
     const run = !air && sp > 40 && !ru && !(a && a.great), idle = !air && !run && !a && !ru;
@@ -4486,7 +4520,9 @@
     ctx.save();
     upper();
     if (skin(h)) G.skins.back(ctx, h, sw);
-    if (id === 'vesper') backVesper(ctx, h, st, sw, -24);
+    const T = G.looks.of(h); // (v3.5: a costume's own clothes, in place of the hero's)
+    if (T && T.outBack) T.outBack(ctx, h, sw, -24, { qa, low: crouch > 1 ? -crouch - 0.6 : 99, len: 1 - 0.65 * tuck });
+    else if (id === 'vesper') backVesper(ctx, h, st, sw, -24);
     else if (id === 'lune') backLune(ctx, h, st, sw, -24, qa, crouch > 1 ? -crouch - 0.6 : 99, 1 - 0.65 * tuck);
     else if (id === 'eos') backEos(ctx, h, st, sw, -24);
     ctx.restore();
@@ -4581,7 +4617,8 @@
       DR.limb(ctx, G.lerp(k.jx, k.ex, 0.3), G.lerp(k.jy, k.ey, 0.3), G.lerp(k.jx, k.ex, 0.88), G.lerp(k.jy, k.ey, 0.88), A[1] + 1, A[2] + 0.8); ctx.fill();
       if (front) { ctx.strokeStyle = G.rgba(col, 0.6); ctx.lineWidth = 0.7; ctx.stroke(); }
       if (front && skin(h)) G.skins.arm(ctx, h, sx, shY, k);
-      if (id === 'eos') {
+      if (T && T.sleeve) T.sleeve(ctx, h, { front, sx, sy: shY, k, sw });
+      else if (id === 'eos') {
         // a wide sleeve hangs from her forearm; its hem trails the arm on its own spring, so it
         // billows behind a cut and swings on past when the arm stops
         const mx2 = G.lerp(k.jx, k.ex, 0.5), my2 = G.lerp(k.jy, k.ey, 0.5), key = front ? 'slf' : 'slb';
@@ -4628,15 +4665,15 @@
           if (t < gw[0] || t > gw[1]) continue;
           const q = greatPose(h, Object.assign({}, s, { atk: Object.assign({}, a, { t }) }), -35, 0, air);
           ctx.globalAlpha = ga * 0.1 * (5 - j);
-          G.forms.greatsword(ctx, Object.assign({}, q, { fy: q.fy - LIFT, ang: q.ang - leanNow * 0.85 - spine * 0.8 }), 0, false, gold, h.col, h.hot, skin(h), { ghost: true });
+          G.forms.greatsword(ctx, Object.assign({}, q, { fy: q.fy - LIFT, ang: q.ang - leanNow * 0.85 - spine * 0.8 }), 0, false, gold, h.col, h.hot, tone(h), { ghost: true });
         }
         ctx.globalAlpha = ga;
       }
-      G.forms.greatsword(ctx, V, n, a && a.reck, gold && o.size < 1.5, h.col, h.hot, skin(h), o);
+      G.forms.greatsword(ctx, V, n, a && a.reck, gold && o.size < 1.5, h.col, h.hot, tone(h), o);
       ctx.restore();
     };
     const weapon = () => {
-      if (s.sw && !s.vanish) G.forms.swap(ctx, W, s.ready && swapWants(), s.sw.open > 0, s.sw.hand / C.SW_HAND[1], h.hot, skin(h), h.id === 'aster' ? 1.9 : 1); // (v3.4e: hers are wide of her fists)
+      if (s.sw && !s.vanish) G.forms.swap(ctx, W, s.ready && swapWants(), s.sw.open > 0, s.sw.hand / C.SW_HAND[1], h.hot, tone(h), h.id === 'aster' ? 1.9 : 1); // (v3.4e: hers are wide of her fists)
       if (h.weapon === 'twin') drawSword(ctx, W, h, gold); // (v3.0e: the second weapons, each drawn as itself)
       else if (h.weapon === 'gauntlet') {
         drawGauntlet(ctx, W.fx, W.fy, W.ang, h, st, gold || (s.punch && P.fistKind() === 'all'), 1.3);
@@ -4646,11 +4683,11 @@
         // she rolls round the bow: it stays level in her hands, the string eased, and comes up with her
         ctx.save(); ctx.setTransform(flat);
         const k = s.kyu ? G.clamp(s.kyu.t / C.KY_FULL, 0, 1) : 0, pull = (W.pull || 0) * (1 - tuck);
-        G.kyudo.drawBow(ctx, held, h, { k, nock: tuck < 0.25 && !!s.kyu, moon: s.moon, pull, nx: -5.8 - 13 * pull }, k >= 1, skin(h));
+        G.kyudo.drawBow(ctx, held, h, { k, nock: tuck < 0.25 && !!s.kyu, moon: s.moon, pull, nx: -5.8 - 13 * pull }, k >= 1, tone(h));
         ctx.restore();
       } else if (h.weapon === 'yumi') {
         const nock = s.kyu || (a && a.kind === 'shot' && !a.swung), k = s.kyu ? G.clamp(s.kyu.t / C.KY_FULL, 0, 1) : nock ? G.clamp(a.t / a.a0, 0, 1) * (a.yumi || 0) : 0;
-        G.kyudo.drawBow(ctx, W, h, { k, nock, moon: s.moon, pull: W.pull || 0, twang: W.twang, nx: -Math.hypot(W.fx - W.bx, W.fy - W.by) }, gold || k >= 1, skin(h));
+        G.kyudo.drawBow(ctx, W, h, { k, nock, moon: s.moon, pull: W.pull || 0, twang: W.twang, nx: -Math.hypot(W.fx - W.bx, W.fy - W.by) }, gold || k >= 1, tone(h));
       }
       else if (wk(h) === 'sword') drawSword(ctx, W, h, gold);
       else if (wk(h) === 'maul') drawMaul(ctx, W, h, st, gold, s.heat || 0, s.heatFx || 0);
@@ -4663,8 +4700,10 @@
     if (h.weapon === 'twin') drawSword(ctx, { fx: W.bx, fy: W.by, ang: W.ang + (a ? 0.7 : 0.4), len: W.len * 0.82 }, h, gold);
     if (h.weapon === 'gauntlet') drawGauntlet(ctx, W.bx, W.by, W.ang + 0.4, h, st, gold, 1.2);
     if (W.behind) weapon(); // the shouldered maul sits behind the body
-    if (id === 'aster') pauldron(ctx, h, st, -9.4, SHY - 1 + pa1, 0.9, st.mid);
-    if (id === 'vesper') bodyVesper(ctx, h, st, sw, -24);
+    if (T && T.pauldron) T.pauldron(ctx, h, -9.4, SHY - 1 + pa1, 0.9, false);
+    else if (id === 'aster') pauldron(ctx, h, st, -9.4, SHY - 1 + pa1, 0.9, st.mid);
+    if (T && T.outBody) T.outBody(ctx, h, sw, -24);
+    else if (id === 'vesper') bodyVesper(ctx, h, st, sw, -24);
     else if (id === 'aster') bodyAster(ctx, h, st, sw, -24);
     else if (id === 'eos') bodyEos(ctx, h, st, sw, -24);
     else bodyLune(ctx, h, st);
@@ -4678,20 +4717,25 @@
     ctx.save();
     ctx.translate(hx, hy - breath * 0.35 + 6 * tuck); // (in the roll, her chin goes down to her chest)
     ctx.translate(1, -41); ctx.rotate(ht + 0.9 * tuck); ctx.translate(-1, 41);
-    if (id === 'vesper') headVesper(ctx, h, st, hood);
+    if (T && T.outHead) { ctx.save(); ctx.translate(1, -46.6); T.outHead(ctx, h, id === 'vesper' ? hood : id === 'lune' ? moon : id === 'eos' ? hat : 0); ctx.restore(); }
+    else if (id === 'vesper') headVesper(ctx, h, st, hood);
     else if (id === 'aster') headAster(ctx, h, st);
     else if (id === 'eos') headEos(ctx, h, st, hat);
     else headLune(ctx, h, st, moon);
-    G.costumeHead(ctx, h); // (v2.8a)
+    if (!T || !T.outHead) G.costumeHead(ctx, h); // (v2.8a)
     if (skin(h)) G.skins.head(ctx, h);
     if (id === 'lune' || id === 'eos') anchorHere(); // her hair, their hat ribbons: tied at the head
     ctx.restore();
-    if (id === 'vesper') plateVesper(ctx, h, st);
+    if (T && T.outPlate) T.outPlate(ctx, h);
+    else if (id === 'vesper') plateVesper(ctx, h, st);
     if (skin(h)) G.skins.plate(ctx, h);
     if (!W.behind) weapon();
     arm(true);
-    if (id === 'aster') pauldron(ctx, h, st, 9.2, SHY - 1 + pa0, 1, st.plate);
+    if (T && T.pauldron) T.pauldron(ctx, h, 9.2, SHY - 1 + pa0, 1, true);
+    else if (id === 'aster') pauldron(ctx, h, st, 9.2, SHY - 1 + pa0, 1, st.plate);
     if (skin(h)) G.skins.shoulder(ctx, h);
+    if (s.fidget && look(h).fidgetFx && !a && !s.recov && !s.cast && s.onGround) look(h).fidgetFx(ctx, G.clamp(s.fidget.t / s.fidget.dur, 0, 1), h); // (v3.5)
+    if (s.flT > 0 && look(h).flourishFx) look(h).flourishFx(ctx, G.clamp(s.flT / C.FLOURISH_T, 0, 1), h);
     if (W.javelin) drawJavelin(ctx, W, h, s.cast.t);
     ctx.restore();
 
@@ -4781,7 +4825,7 @@
     // dash afterimages: fading copies of the hero in the dash pose
     for (const gh of P.ghosts) {
       const k = gh.life / 0.26;
-      if (skin(H)) G.skins.smear(ctx, gh.x, gh.y, gh.f, k, gh.sk || (gh.sk = 1 + Math.random() * 90));
+      if (look(H).smear) look(H).smear(ctx, gh.x, gh.y, gh.f, k, gh.sk || (gh.sk = 1 + Math.random() * 90));
       glowAt(ctx, STAR, gh.x, gh.y - 34, 38, 0.3 * k);
       ctx.globalAlpha = 0.34 * k; G.skins.faint = true;
       drawBody(ctx, H, { x: gh.x, y: gh.y, facing: gh.f, vx: gh.f * C.DASH_SPEED, vy: 0, onGround: false, squash: 0, runT: 0, atk: gh.atk || null, primed: false, hurtFlash: 0, dash: !gh.atk });
@@ -4832,9 +4876,9 @@
     if (!P.vanish) { drawTail(ctx, H, P.scarf); drawBody(ctx, H, P); }
     ctx.globalAlpha = 1;
     drawSlashes(ctx);
-    if (P.debt && !P.vanish) G.forms.debt(ctx, P.x, P.y - 112, P.debt.list, P.debt.t, C.OWE_T, P.debt.pop, skin(H)); // (v3.4d: whichever weapon he holds)
+    if (P.debt && !P.vanish) G.forms.debt(ctx, P.x, P.y - 112, P.debt.list, P.debt.t, C.OWE_T, P.debt.pop, tone(H)); // (v3.4d: whichever weapon he holds)
     // (v3.4c) Aster's lit punches, over her head so that nothing she does hides them
-    if (P.punch && !P.vanish) G.forms.knuckles(ctx, P.x, P.y - 106, P.facing, P.punch.list, P.fistKind(), Math.min(1, P.punch.t), P.punch.pop, STAR, HOT, skin(H));
+    if (P.punch && !P.vanish) G.forms.knuckles(ctx, P.x, P.y - 106, P.facing, P.punch.list, P.fistKind(), Math.min(1, P.punch.t), P.punch.pop, STAR, HOT, tone(H));
 
     // mend channel
     if (P.healT > 0) {

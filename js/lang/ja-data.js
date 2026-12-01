@@ -399,8 +399,8 @@ G.i18n.patch(() => {
   // ---------------------------------------------------------------- costumes (costumes.js)
   const COST = {
     ronin: { name: '紅の浪人', note: '旅人の赤い外套に白い鉢巻。斬るたびに花びらが舞う。' },
-    paladin: { name: '星明かりの聖騎士', note: '光輪の下に白と金の鎧。攻撃のたびに光の羽が舞い落ちる。' },
-    oni: { name: '鬼砕き', note: '朱塗りの鎧に炎の冠。大槌から火の粉が散る。' },
+    paladin: { name: '星明かりの聖騎士', note: '白と金の鎧に翼の兜。攻撃のたびに光の羽が舞い落ちる。' },
+    oni: { name: '鬼砕き', note: '角のある半面に鉄の金棒。打った床が溶岩のようにひび割れる。' },
     frame: { name: '鋼鉄機', note: 'パイロットの鉛色のスーツに光るバイザー。衝撃が六角形の光になって砕ける。' },
     shrine: { name: '巫女の射手', note: '紅白の巫女装束に狐面。矢が狐火を残す。' },
     idol: { name: '星光のアイドル', note: 'ピンクと白のステージ衣装に大きなリボン。撃つたびにきらめく。' },
@@ -408,7 +408,7 @@ G.i18n.patch(() => {
     ink: { name: '墨の旅人', note: '水墨画のような黒と紙の白。斬ると墨が飛び散る。' },
   };
   for (const h in G.COSTUMES) byId(G.COSTUMES[h], COST);
-  for (const h in G.ASC_COSTUME) Object.assign(G.ASC_COSTUME[h], { name: '昇華', note: '光の冠の下に淡い紫と金。攻撃のたびに光が立ちのぼる。アセンション+1で解放。' });
+  for (const h in G.ASC_COSTUME) Object.assign(G.ASC_COSTUME[h], { name: '昇華', note: '淡い紫と金、蝕の太陽の姿。攻撃のたびに光が立ちのぼる。アセンション+1で解放。' });
 
   // ---------------------------------------------------------------- items (motes.js)
   byId(G.ITEMS, {

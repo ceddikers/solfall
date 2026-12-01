@@ -11,8 +11,12 @@
 
   // ------------------------------------------------------------------ Vesper: Crosscut
   // One cut, as a long thin blade of light through (0, 0). lean: which way it slants (1 is a cut from the left).
+  // (v3.5) 'dark' is true in a corrupted skin, or a costume's record (looks.js), which draws its own where it has one.
+  const own = (d, f) => (d && d !== true && d[f] ? d : null), black = (d) => d === true;
   function cut(ctx, r, lean, a, col, hot, dark) {
     ctx.save(); ctx.rotate(lean * -0.86);
+    if (own(dark, 'cross')) { dark.cross(ctx, r, lean, a, col, hot); ctx.restore(); return; }
+    dark = black(dark);
     const w = r * 0.13;
     shape(ctx, [-r, 0, -r * 0.3, -w, r * 0.55, -w * 0.8, r, 0, r * 0.3, w, -r * 0.55, w * 0.8]);
     ctx.fillStyle = dark ? INK : G.rgba(hot, 0.95 * a); if (dark) ctx.globalAlpha *= a; ctx.fill();
@@ -27,7 +31,7 @@
     ctx.scale(k, k); ctx.rotate(0.5 * pop * pop);
     if (left) cut(ctx, r, 1, a, c, hot, dark);
     if (right) cut(ctx, r, -1, a, c, hot, dark);
-    if (left && right) { shape(ctx, [0, -r * 0.2, r * 0.2, 0, 0, r * 0.2, -r * 0.2, 0]); ctx.fillStyle = G.rgba(dark ? UV : c, a); ctx.fill(); }
+    if (left && right) { shape(ctx, [0, -r * 0.2, r * 0.2, 0, 0, r * 0.2, -r * 0.2, 0]); ctx.fillStyle = G.rgba(black(dark) ? UV : c, a); ctx.fill(); }
     ctx.restore();
   };
 
@@ -41,9 +45,10 @@
     list.forEach((p, i) => {
       const s = (ready ? 6 : 5) * (i === n - 1 ? 1 + 0.7 * pop : 1);
       ctx.save(); ctx.translate((i - (n - 1) / 2) * 16, ready ? Math.sin(G.t * 7 + i) * 0.5 : 0); if (p === 'side') ctx.scale(face, 1); else ctx.rotate(TURN[p]);
+      if (own(dark, 'knuckle')) { dark.knuckle(ctx, s, ready, all, c, hot); ctx.restore(); return; }
       shape(ctx, [-s, -s, -s * 0.1, -s, s * 1.15, 0, -s * 0.1, s, -s, s, s * 0.1, 0]);
-      ctx.fillStyle = dark ? INK : G.rgba(ready ? hot : c, 1); ctx.fill();
-      ctx.strokeStyle = G.rgba(dark ? (all ? GOLD : UV) : all ? GOLD : '7,19,13', 1); ctx.lineWidth = 1.3; ctx.stroke();
+      ctx.fillStyle = black(dark) ? INK : G.rgba(ready ? hot : c, 1); ctx.fill();
+      ctx.strokeStyle = G.rgba(black(dark) ? (all ? GOLD : UV) : all ? GOLD : '7,19,13', 1); ctx.lineWidth = 1.3; ctx.stroke();
       ctx.restore();
     });
     ctx.restore();
@@ -61,7 +66,10 @@
     own: [6, -3.6, 30, -4.6, 33, -3.2, 37, -5.2, 50, -6.4, 61, -1.6, 54, 5.6, 45, 8, 28, 6.2, 6, 4] };
   function bladeShape(ctx, gold, col, hot, dark, big) {
     const lw = 1 / Math.sqrt(big || 1);
-    const c = gold ? GOLD : col, edge = dark ? UV : c;
+    const c = gold ? GOLD : col;
+    if (own(dark, 'great')) { dark.great.draw(ctx, gold, c, hot, lw, shape); return; }
+    dark = black(dark);
+    const edge = dark ? UV : c;
     shape(ctx, dark ? BLADE.dark : BLADE.own);
     ctx.fillStyle = dark ? INK : '#3a1727'; ctx.fill();
     ctx.strokeStyle = G.rgba(edge, 1); ctx.lineWidth = 1.1 * lw; ctx.stroke();
@@ -79,7 +87,8 @@
     for (let i = b.length - 2; i >= 0; i -= 2) p.push(b[i], b[i + 1]);
     ctx.save(); shape(ctx, p); ctx.clip();
     bladeShape(ctx, gold, col, hot, dark, big);
-    shape(ctx, dark ? BLADE.dark : BLADE.own); ctx.clip(); // (the lit edges stay on the metal)
+    shape(ctx, own(dark, 'great') ? dark.great.pts : black(dark) ? BLADE.dark : BLADE.own); ctx.clip(); // (the lit edges stay on the metal)
+    dark = black(dark);
     for (const e of [x0, x1]) {
       if (e == null) continue;
       const q = cutAt(e), way = () => { ctx.beginPath(); ctx.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) ctx.lineTo(q[i], q[i + 1]); };
@@ -96,12 +105,14 @@
   };
   FM.greatsword = function (ctx, W, n, reck, gold, col, hot, dark, o) {
     o = o || {};
+    const worn = dark, gs0 = own(worn, 'great'); // (v3.5: the metal is the costume's; what is read on it, the cracks and what he owes, is as it was)
+    dark = black(worn);
     const c = gold ? GOLD : col, k = Math.max(0.08, W.lenK == null ? 1 : W.lenK), edge = dark ? UV : c, size = o.size || 1;
     ctx.save();
     ctx.translate(W.fx, W.fy); ctx.rotate(W.ang); const roll = W.roll == null ? 1 : W.roll; ctx.scale(k, Math.abs(roll) < 0.2 ? (roll < 0 ? -0.2 : 0.2) : roll);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.globalCompositeOperation = 'source-over';
-    if (o.ghost) { bladeShape(ctx, gold, col, hot, dark); ctx.restore(); return; }
+    if (o.ghost) { bladeShape(ctx, gold, col, hot, worn); ctx.restore(); return; }
     if ((!dark || n) && !o.stump) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= (0.28 + 0.14 * n + (reck ? 0.15 : 0)) / Math.sqrt(size);
       ctx.drawImage(G.fx.glow(n ? OWE : c), 2, -24 * Math.sqrt(size), 62 * size, 48 * Math.sqrt(size)); ctx.restore();
@@ -118,8 +129,8 @@
     const g1 = 1.5 + 0.9 * strain, g2 = 2.4 + 2.6 * strain;
     const gaps = n >= 2 ? [g2 * opened, G.lerp(g1, g2, opened), g2 * opened] : n === 1 ? [0, g1 * opened, 0] : [0, 0, 0];
     ctx.save(); ctx.translate(6 * (1 - size), 0); ctx.scale(size, Math.max(size, o.thick || 0)); // (however great it grows, it grows out of the guard)
-    if (o.stump) bladePart(ctx, null, 22, 1, gold, col, hot, dark);
-    else if (gaps[0] + gaps[1] + gaps[2] < 0.05) bladeShape(ctx, gold, col, hot, dark, size);
+    if (o.stump) bladePart(ctx, null, 22, 1, gold, col, hot, worn);
+    else if (gaps[0] + gaps[1] + gaps[2] < 0.05) bladeShape(ctx, gold, col, hot, worn, size);
     else {
       const X = [null]; const G0 = [0];
       [22, 36, 50].forEach((x, i) => { if (gaps[i] > 0.05) { X.push(x); G0.push(gaps[i]); } });
@@ -143,7 +154,7 @@
       for (const p of at) {
         const m = ((p.x0 == null ? 6 : p.x0) + (p.x1 == null ? 60 : p.x1)) / 2;
         ctx.save(); ctx.translate(m + p.dx, p.dy); ctx.rotate(p.rot); ctx.translate(-m, 0);
-        bladePart(ctx, p.x0, p.x1, beat, gold, col, hot, dark, size);
+        bladePart(ctx, p.x0, p.x1, beat, gold, col, hot, worn, size);
         ctx.restore();
       }
     }
@@ -159,6 +170,7 @@
       }
     }
     ctx.restore();
+    if (gs0 && gs0.great.guard) { ctx.scale(1, 1 + 0.35 * (size - 1)); gs0.great.guard(ctx, gold, c, hot, shape); ctx.restore(); return; }
     // the sun, half risen, and the guard it rises from
     ctx.fillStyle = G.rgba(edge, 0.95); ctx.beginPath(); ctx.arc(9.5, 0, 3, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill();
     for (const q of [-0.8, 0, 0.8]) { ctx.beginPath(); ctx.moveTo(9.5 + Math.cos(q) * 4, Math.sin(q) * 4); ctx.lineTo(9.5 + Math.cos(q) * 6.6, Math.sin(q) * 5.6); ctx.stroke(); }
@@ -177,9 +189,10 @@
     const k = 1 + 0.4 * pop; ctx.scale(k, k);
     list.forEach((v) => {
       for (let i = 0; i < v; i++) {
+        if (own(dark, 'debt')) { ctx.save(); ctx.translate(px, 0); dark.debt(ctx, beat, OWE, OWEHOT); ctx.restore(); px += gap; continue; }
         shape(ctx, [px, -8, px + 4.4, -1.4, px + 0.6, 7.4, px - 4.2, 0.6]);
-        ctx.fillStyle = dark ? INK : G.rgba(OWE, beat); ctx.fill();
-        ctx.strokeStyle = dark ? G.rgba(OWE, beat) : 'rgba(40,10,14,0.95)'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = black(dark) ? INK : G.rgba(OWE, beat); ctx.fill();
+        ctx.strokeStyle = black(dark) ? G.rgba(OWE, beat) : 'rgba(40,10,14,0.95)'; ctx.lineWidth = 1.2; ctx.stroke();
         ctx.strokeStyle = G.rgba(OWEHOT, beat); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px - 1, -4.6); ctx.lineTo(px + 1.4, -0.6); ctx.lineTo(px - 0.6, 3.6); ctx.stroke();
         px += gap;
       }
@@ -197,7 +210,7 @@
   // a gold edge (Opening Blow waits); hand: a gold ring that runs out (Handover waits for a special).
   FM.swap = function (ctx, W, ready, open, hand, hot, dark, big) {
     if (!ready && !open && !(hand > 0)) return;
-    const x = W.hx != null ? W.hx : W.fx, y = W.hy != null ? W.hy : W.fy, c = dark ? UV : hot;
+    const x = W.hx != null ? W.hx : W.fx, y = W.hy != null ? W.hy : W.fy, c = black(dark) ? UV : hot;
     ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
     const r1 = 10 * big, r2 = 10 * big + 5;
     if (ready || open) {

@@ -530,6 +530,12 @@
     const u = G.clamp(p.t / K.PASS_T, 0, 1), fade = 1 - G.clamp((p.t - K.PASS_T) / (K.PASS_END - K.PASS_T), 0, 1), dk = skinned();
     const ang = Math.atan2(a.cy - p.y, a.cx - p.x), rim = dk ? UV : col(p.set), body = dk ? '#06030f' : null;
     const at = (v, lift) => ({ x: G.lerp(p.x, a.cx, v), y: G.lerp(p.y, a.cy, v) - Math.sin(Math.PI * v) * lift });
+    const T = G.looks.of(G.player.hero); // (v3.5: in a costume, its own stroke goes behind it. The element keeps its colour and shape.)
+    if (T && u > 0.04 && fade > 0) {
+      const pts = [];
+      for (let i = 0; i <= 8; i++) { const q = at(Math.max(0, u - 0.5) + (u - Math.max(0, u - 0.5)) * i / 8, 24); pts.push({ x: q.x, y: q.y, w: 6 * Math.sin(Math.PI * (0.06 + 0.82 * i / 8)) }); }
+      ctx.save(); T.band(ctx, pts, { a: 0.7 * fade, k: 0, seed: p.seed || 3, kind: 'streak' }); ctx.restore();
+    }
     ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (p.set === 'ember') {
       for (let i = 0; i < K.PASS_EMBERS; i++) {

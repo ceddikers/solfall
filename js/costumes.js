@@ -4,6 +4,7 @@
 // from the hero's own empty bay in the Hall of Echoes (the Wardrobe). It changes how the hero looks (their
 // colours, one piece worn on the head) and how their skills look: the light of every cut, shot, special and
 // dash, and a burst of its own on each, each costume its own (petals, embers, hex sparks, spirit fire ...).
+// Since v3.5 each is a whole skin: its clothes, weapons, effects, ultimate, idle and flourish are in looks-*.js.
 // Costumes are cosmetic: nothing they do changes damage, reach or timing.
 // They are original takes on anime archetypes (the wandering ronin, the oni, the mecha pilot, the shrine
 // archer, the idol, the thunder swordsman), not any one show's characters.
@@ -20,12 +21,12 @@
       { id: 'ronin', name: 'Crimson Ronin', note: 'A wanderer’s red coat and a white headband; her cuts scatter blossom.',
         col: '255,96,112', hot: '255,222,226', css: '#ff6070', style: { dark: '#14070b', mid: '#3a101c', plate: '#6e1a2a', hi: '#c23a4e' },
         fx: 'petals', fxCol: '255,182,204', acc: 'band', accCol: '246,240,236' },
-      { id: 'paladin', name: 'Starlit Paladin', note: 'White and gold plate under a halo; feathers of light fall from every blow.',
+      { id: 'paladin', name: 'Starlit Paladin', note: 'White and gold plate and a winged helm; feathers of light fall from every blow.',
         col: '255,214,120', hot: '255,250,226', css: '#ffd678', style: { dark: '#1a1826', mid: '#4a4462', plate: '#cfc6e2', hi: '#fff2c8' },
-        fx: 'feathers', fxCol: '255,246,220', acc: 'halo', accCol: '255,226,150' },
+        fx: 'feathers', fxCol: '196,190,166', acc: 'halo', accCol: '255,226,150' },
     ],
     aster: [
-      { id: 'oni', name: 'Oni Breaker', note: 'Lacquered red armour and a crown of flame; her maul throws embers.',
+      { id: 'oni', name: 'Oni Breaker', note: 'A horned half-mask and an iron club; the floor cracks like lava where it lands.',
         col: '255,112,60', hot: '255,224,186', css: '#ff703c', style: { dark: '#140705', mid: '#3a110b', plate: '#7a1d10', hi: '#d2442a' },
         fx: 'embers', fxCol: '255,150,70', acc: 'flame', accCol: '255,150,60' },
       { id: 'frame', name: 'Steel Frame', note: 'A pilot’s gunmetal suit with a lit visor; impacts break into hex light.',
@@ -50,14 +51,14 @@
     ],
   };
 
-  // (v3.0d) The Ascendant costume, one for each hero: Ascension +1 beaten with them. Pale violet and gold
-  // under a crown of rays; every blow sheds rising motes of light. Each keeps its hero's own build.
+  // (v3.0d) The Ascendant costume, one for each hero: Ascension +1 beaten with them. Pale violet and gold,
+  // the sun in eclipse (v3.5); every blow sheds rising motes of light. Each keeps its hero's own build.
   const ASC_STYLE = { vesper: ['#100c1c', '#2a2244', '#dcd2f2', '#ffe2a0'], aster: ['#120c18', '#30243e', '#d2c4ea', '#ffd88e'],
     lune: ['#140c1e', '#382a52', '#eadcfa', '#fff0c0'], eos: ['#0e0a18', '#262040', '#e2d6f4', '#ffd890'] };
   G.ASC_COSTUME = {};
   for (const id in ASC_STYLE) {
     const s = ASC_STYLE[id];
-    G.ASC_COSTUME[id] = { id: 'ascendant-' + id, name: 'Ascendant', ascendant: true, note: 'Pale violet and gold under a crown of rays; every blow sheds rising light. From Ascension +1.',
+    G.ASC_COSTUME[id] = { id: 'ascendant-' + id, name: 'Ascendant', ascendant: true, note: 'Pale violet and gold, for the sun in eclipse; every blow sheds rising light. From Ascension +1.',
       col: '226,200,255', hot: '255,250,240', css: '#e2c8ff', style: { dark: s[0], mid: s[1], plate: s[2], hi: s[3] },
       fx: 'motes', fxCol: '255,226,160', acc: 'sunrays', accCol: '255,222,150' };
   }

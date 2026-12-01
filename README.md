@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.4i.
+Version 3.5e.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -118,6 +118,53 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## The older costumes as full skins (v3.5e)
+
+Asked: "lets get the other skins built too and their animations". The eight mastery costumes and the four Ascendant
+ones are now whole skins, as the corrupted ones are. Each has its own clothes and outline, both weapons, attacks, shots,
+dashes, specials, second-weapon moves, weapon changes, afterimages, ultimate, idle, flourish and a quiet layer of sound.
+They still unlock at 3 and 10 mastery and at Ascension +1, and keep their names and colours.
+
+| Hero | Skin | Attacks | Ultimate |
+|---|---|---|---|
+| Vesper | Crimson Ronin | brushed red cuts that break into petals | the cuts hang as red lines and burst into blossom |
+| Vesper | Starlit Paladin | cuts made of feathers; the lance is a banner spear | the cuts join into wings that fold shut |
+| Aster | Oni Breaker | flame-edged swings; the floor cracks like lava | an oni's hand comes down |
+| Aster | Steel Frame | hex plates and exhaust; its parts open with Heat | plates lock round the hammer and fire it |
+| Lune | Shrine Archer | fox-fire, and charms that burn on Moon Burst | foxes run through the moon, with gates behind |
+| Lune | Starlight Idol | ribbons, and stars that pop in a chain | the moon is a mirror ball |
+| Eos | Thunder Iaido | jagged cuts with a fork that snaps shut | storm cloud, one jagged line, and the thunder comes late |
+| Eos | Ink Wanderer | dry brushstrokes that drip; what he owes is a red seal | a painting, split by one stroke and stamped |
+| All | Ascendant | a solar eclipse: crescents, golden cracks, moon phases, narrow arcs | a ring; a whole sun; an eclipse; a horizon |
+
+The corrupted skins have their own idles and flourishes now: something in them stirs, and they put it down. The rest of
+them is as it was.
+
+**What never changes:** attack poses and timing, damage, reach and the fight's dice. Nor does what you react to: the gold
+on finishers and full draws, Heat, notches and nocks, the lance's tether, cracks in the greatsword and what is owed.
+A crown's element keeps its colour. Boss warnings are drawn again over every solid shape, and each ultimate's scene is
+behind the bosses.
+
+**Code:** `js/looks.js` has what they share. A skin gives `band()` (how it paints one stroke), and its cuts, thrusts,
+waves, rings and hanging slits are made of it. The rest is optional, and the game draws its own where there is none.
+Each hero's are in `js/looks-*.js`; the corrupted idles and flourishes are in `js/looks-vigil.js`.
+
+**Checked** (`tools/looks-check.js`, unless it says otherwise):
+- `part=hash`: one scripted fight ends the same in every look, with both weapons (40 in all). What draws the normal and corrupted looks
+  is as it was in v3.4i, but for Eos's greatsword, whose drawing varies from run to run in v3.4i too, so that says nothing there.
+- `part=warn`: a warning is laid over the whole arena and each step is compared with the same step in the normal look.
+  In a fight no skin hides more of it. In an ultimate the most is 1.9 points more (Vesper's Paladin and
+  Ascendant); Thunder and Ink hide 0.1 or less. The clock and dice go by the step here. The impact frames and the name across
+  the screen go by the clock, and an earlier version of this check gave results that were luck.
+- `part=smooth`: none of the 64 idles and flourishes jumps. It found that Eos's katana did as it left the sheath (fixed).
+- `skin-check.js`, `part=kills`: every boss's death plays to its end in every skin (112). All 224 older rule checks pass, and so
+  do the Wardrobe's.
+- `skin-check.js`, `part=cost&pair=1`: the game's own share of a frame is 0.5 to 1.5 ms longer in a fight and 0.6 to 2.8 in an ultimate
+  (6.0 ms at most). That leaves out the browser's painting, which a hidden browser cannot measure fairly.
+- Stills of every skin: poses, idles, flourishes, attacks and ultimates, both weapons, and switching.
+
+**Not checked:** the sounds by ear, how it feels to play, speed on a slow computer, and the Japanese by a reader of it.
 
 ## Lune's yumi: the first of the second-weapon playstyles (v3.4a)
 

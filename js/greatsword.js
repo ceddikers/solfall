@@ -35,6 +35,8 @@
   }
   let items = [], seq = null, skid = null, veil = 0, ducked = false;
   const snd = (n, o) => G.skins.play(n, o, G.player.hero);
+  // (v3.5) the blade's own metal, where bits of it fly
+  const metal = () => { const T = G.looks.of(G.player.hero); return (T && T.great && T.great.metal) || '58,23,39'; };
   const dark = () => !!(G.player.hero && G.skins.on && G.skins.on(G.player.hero));
   const quiet = (on) => { if (on === ducked) return; ducked = on; G.audio.duck(on ? 0.2 : 1); };
   GS.clear = function () { items = []; seq = null; skid = null; veil = 0; quiet(false); };
@@ -167,7 +169,7 @@
       else if (it.k === 'tear' && !it.done && it.t > 0.09) {
         it.done = true; snd('oweTear', { n: it.n });
         const { x, y } = GS.steel(P);
-        G.fx.burst(x, y, { n: 9, color: dark() ? '10,6,20' : '58,23,39', kind: 'shard', speed: [120, 460], life: [0.3, 0.7], size: [3, 6], grav: 1000 });
+        G.fx.burst(x, y, { n: 9, color: dark() ? '10,6,20' : metal(), kind: 'shard', speed: [120, 460], life: [0.3, 0.7], size: [3, 6], grav: 1000 });
         G.fx.burst(x, y, { n: 8, color: OWE, kind: 'spark', speed: [120, 420], life: [0.14, 0.4], size: [1.4, 2.6] });
       }
     }
@@ -301,7 +303,7 @@
         const u = cl(it.t / (it.life * 0.7)), k = 1 - u * u, a = Math.min(1, (it.life - it.t) / 0.08);
         for (const s of it.list) {
           ctx.save(); ctx.globalAlpha = a; ctx.translate(P.x + Math.cos(s.a) * s.r * k, P.y - 38 + Math.sin(s.a) * s.r * k); ctx.rotate(s.a + Math.PI);
-          poly(ctx, [-s.s, -s.s * 0.4, s.s * 1.5, 0, -s.s, s.s * 0.5]); ctx.fillStyle = dk ? INK : '#3a1727'; ctx.fill(); ctx.strokeStyle = G.rgba(dk ? UV : OWE, 1); ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
+          poly(ctx, [-s.s, -s.s * 0.4, s.s * 1.5, 0, -s.s, s.s * 0.5]); ctx.fillStyle = dk ? INK : metal() === '58,23,39' ? '#3a1727' : G.rgba(metal(), 1); ctx.fill(); ctx.strokeStyle = G.rgba(dk ? UV : OWE, 1); ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore();
         }
       }
     }
@@ -312,7 +314,7 @@
         const u = smooth((q.t - s.t0 - 0.05 * s.i) / (HOME - s.t0 - 0.05 * s.i)), e = u * u, bow = Math.sin(Math.PI * e) * s.bow;
         const x = G.lerp(s.x, h.x, e), y = G.lerp(s.y, h.y, e) - Math.abs(bow) * 0.9, k = G.lerp(s.k, 1, e) * 1.3;
         ctx.save(); ctx.translate(x, y); ctx.scale(P.facing, 1); ctx.rotate(G.lerp(s.rot, -2.5, e) + Math.sin(Math.PI * e) * (s.i - 1) * 1.6); ctx.scale(k, k);
-        G.forms.greatPiece(ctx, s.i + 1, dk, P.hero.col, P.hero.hot);
+        G.forms.greatPiece(ctx, s.i + 1, G.looks.tone(P.hero), P.hero.col, P.hero.hot);
         ctx.restore();
       }
     }

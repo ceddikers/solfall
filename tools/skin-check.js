@@ -11,7 +11,10 @@ window.PAGE = async function (q) {
     G.seed(77); G.t = 0; G.startPractice(1, boss || 'knight');
     let t = 0; while (t < 20 && (!G.boss.active || G.boss.invuln)) { G.step(D); t += D; }
   };
-  const wear = (h, on) => G.mastery.wear(h, on ? G.VIGIL_COSTUME[h] : null);
+  // look=1..3: a costume in place of the corrupted skin (kills, cost)
+  const look = Number(q.get('look') || 0);
+  if (look) G.mastery.unlocked = (h) => G.mastery.looks(h).filter(Boolean);
+  const wear = (h, on) => G.mastery.wear(h, on ? (look ? G.mastery.looks(h)[look] : G.VIGIL_COSTUME[h]) : null);
   const R0 = Math.random;
 
   // ---- the same fight, in and out of the skin
@@ -82,6 +85,24 @@ window.PAGE = async function (q) {
       const med = (a) => a.sort((x, y) => x - y)[a.length >> 1].toFixed(2), top = (a) => a[Math.floor(a.length * 0.95)].toFixed(2);
       return 'fight ' + med(ms.fight) + ' ms (95%: ' + top(ms.fight) + '), ultimate ' + med(ms.ult) + ' ms (95%: ' + top(ms.ult) + ')';
     };
+    // pair=1: only the time the game takes to say what to draw (no reading back, so not the browser's painting of it),
+    // turn about, five times each: the middle of them
+    if (q.get('pair')) {
+      const once = (skin) => {
+        G.settings.hero = heroes[0]; G.run.hero = heroes[0]; wear(heroes[0], skin); G.debug.god = true; G.debug.forceAttack = 'none'; start();
+        P.x = 600; P.ember = 999; const f = [], u = [], shot = (set) => { const t = performance.now(); G.render(); set.push(performance.now() - t); };
+        for (let i = 0; i < 240; i++) { if (i % 30 === 0) I.pressed.attack = true; if (i % 90 === 45) I.pressed.dash = true; G.step(D); if (i % 4 === 0) shot(f); }
+        P.ult = 100; I.pressed.ult = true;
+        for (let i = 0; i < 260; i++) { G.step(D); if (i % 4 === 0) shot(u); }
+        const mean = (x) => { x.sort((m, n) => m - n); x = x.slice(0, Math.ceil(x.length * 0.9)); return x.reduce((m, n) => m + n, 0) / x.length; };
+        return [mean(f), mean(u)];
+      };
+      once(false); once(true);
+      const A = [], B = []; for (let i = 0; i < 5; i++) { A.push(once(false)); B.push(once(true)); }
+      const mid = (x, j) => x.map((v) => v[j]).sort((m, n) => m - n)[2].toFixed(2);
+      console.log('CHECK pair ' + heroes[0] + ' ' + ((G.hero().costume || {}).id) + ': fight ' + mid(A, 0) + ' ms plain, ' + mid(B, 0) + ' worn; ultimate ' + mid(A, 1) + ' plain, ' + mid(B, 1) + ' worn');
+      console.log('CHECK done'); return;
+    }
     cost(false); cost(true);
     console.log('CHECK cost, plain: ' + cost(false)); console.log('CHECK cost, skin:  ' + cost(true));
   }

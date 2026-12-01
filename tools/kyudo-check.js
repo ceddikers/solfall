@@ -13,7 +13,7 @@ window.PAGE = async function (q) {
   const say = (ok, t) => console.log('CHECK ' + (ok ? 'ok   ' : 'FAIL ') + t), note = (t) => console.log('NOTE  ' + t);
   G.formOpen = () => true;
   G.settings.hero = 'lune'; G.run.hero = 'lune'; G.settings.form = { lune: true };
-  if (q.get('skin')) G.mastery.wear('lune', G.VIGIL_COSTUME.lune);
+  if (q.get('look')) { G.mastery.unlocked = (h) => G.mastery.looks(h).filter(Boolean); G.mastery.wear('lune', G.mastery.looks('lune')[Number(q.get('look'))]); } else if (q.get('skin')) G.mastery.wear('lune', G.VIGIL_COSTUME.lune);
   G.debug.freeze = true; G.debug.forceAttack = 'none';
   let pin = null; // where the foe is held, so a shot's distance is the one asked for
   const step = (n) => { for (let i = 0; i < (n || 1); i++) { if (pin != null && G.boss.body) { G.boss.body.x = pin; G.boss.body.vx = 0; } G.step(D); for (const k in I.pressed) I.pressed[k] = false; } };

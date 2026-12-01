@@ -21,7 +21,8 @@ window.PAGE = async function (q) {
     return;
   }
   // ---- a contact sheet of the skills, in a fight
-  if (!q.get('plain')) G.mastery.wear(hero, G.VIGIL_COSTUME[hero]);
+  // (look=: which of the hero's looks, in place of the corrupted one)
+  if (q.get('look')) { G.mastery.unlocked = (h) => G.mastery.looks(h).filter(Boolean); G.mastery.wear(hero, G.mastery.looks(hero)[Number(q.get('look'))]); } else if (!q.get('plain')) G.mastery.wear(hero, G.VIGIL_COSTUME[hero]);
   const cv = document.querySelector('canvas#game') || document.querySelector('canvas');
   const cols = 5, w = 320, zoom = Number(q.get('zoom') || 1.15), h = 220, tiles = [];
   const snap = (label) => {
@@ -48,7 +49,7 @@ window.PAGE = async function (q) {
   cut(1, 0.11); cut(2, 0.1); press('attack'); step(0.13); snap('finisher'); step(0.08); snap('finisher, after'); step(0.06); snap('finisher, later');
   fresh(420); I.down.up = true; press('attack'); step(0.1); snap('up cut'); I.down.up = false;
   fresh(420); press('dash'); step(0.1); press('attack'); step(0.14); snap('thrust');
-  const ults = { aster: [0.5, 0.2, 0.12, 0.12, 0.12, 0.15, 0.2, 0.25], lune: [0.6, 0.5, 0.35, 0.4, 0.4, 0.45, 0.25, 0.12, 0.12, 0.15], eos: [0.55, 0.3, 0.12, 0.4, 0.5, 0.12, 0.12, 0.12, 0.15] };
+  const ults = { aster: [0.5, 0.2, 0.12, 0.12, 0.12, 0.15, 0.2, 0.25], lune: [0.6, 0.5, 0.35, 0.4, 0.4, 0.45, 0.25, 0.12, 0.12, 0.15], eos: [0.55, 0.3, 0.12, 0.4, 0.5, 0.12, 0.12, 0.12, 0.15, 0.28] };
   if (hero !== 'vesper') {
     const near = () => { fresh(600); P.x = G.boss.body.x - (hero === 'lune' ? 190 : 120); P.facing = 1; snap.at = (P.x + G.boss.body.x) / 2; step(0.05); };
     if (hero === 'aster') {

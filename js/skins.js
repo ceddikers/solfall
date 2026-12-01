@@ -44,9 +44,12 @@
     if (!fine) { ctx.strokeStyle = G.rgba(edge || UV, 0.26 * a); ctx.lineWidth = (w || 1.6) * 3; ctx.stroke(p); }
     ctx.fillStyle = INK; ctx.globalAlpha = g * Math.min(1, a); ctx.fill(p); ctx.globalAlpha = g;
     ctx.strokeStyle = G.rgba(edge || UV, Math.min(1, a * 1.1)); ctx.lineWidth = w || 1.6; ctx.stroke(p);
-    if (base && a * g > 0.15) { if (!mask) mask = new Path2D(); mask.addPath(p, base.multiply(ctx.getTransform())); any = true; }
+    keep(ctx, p, a * g);
   }
   SK.core = core;
+  // (v3.5) remember a solid shape, drawn this strongly: the costumes' are kept too (looks.js)
+  function keep(ctx, p, a) { if (base && a > 0.15) { if (!mask) mask = new Path2D(); mask.addPath(p, base.multiply(ctx.getTransform())); any = true; } }
+  SK.keep = (ctx, p, a) => keep(ctx, p, (a == null ? 1 : a) * ctx.globalAlpha);
   SK.warn = function (ctx) {
     if (any && mask && G.hazards.list.length) { ctx.save(); ctx.clip(mask); G.hazards.draw(ctx, 'under'); ctx.restore(); }
     base = null; mask = null; any = false; // (the closet and the Hall draw skins too, with no fight under them)
@@ -638,7 +641,7 @@
   };
   SK.play = function (name, opts, h) {
     const layer = SK.on(h) ? (OWN[h.id] || {})[name] || COMMON[name] : null;
-    if (!layer) { A.play(name, opts); return; }
+    if (!layer) { A.play(name, opts); const own = G.looks.layer(h, name); if (own) A.play(own); return; } // (v3.5: a costume's own layer)
     A.play(name, Object.assign({}, opts, { pitch: ((opts && opts.pitch) || 1) * 0.88 }));
     A.play(layer);
   };

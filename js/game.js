@@ -541,6 +541,7 @@
     G.drawShots(ctx);
     G.player.draw(ctx);
     G.skins.draw(ctx);
+    G.looks.draw(ctx); // (v3.5)
     G.great.drawFront(ctx);
     G.skins.warn(ctx); // (v3.3b: no black shape of a skin's can hide a warning)
     G.hazards.draw(ctx, 'over');
