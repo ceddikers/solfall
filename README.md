@@ -2,7 +2,7 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.4h.
+Version 3.4i.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
 bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
@@ -141,11 +141,11 @@ longer it is inside, with a vortex; "distance and charge length are most vital".
 - **Kneeling** (asked, with a photograph of kyudo archers). Standing, the bow is carried tipped, clear of the floor.
   She kneels to draw, and its foot rests on the floor. What can hit her does not change, but the arrow leaves her
   lower (35 px up, not 51).
-- **Boring through.** A drawn arrow hits once on its way in (12 to 38 by charge), then slows and hurts every 0.07 s
+- **Boring through.** A drawn arrow hits once on its way in (14 to 43 by charge), then slows and hurts every 0.07 s
   while any of it is inside (4 to 8 each, at most 3 to 14 times). At the full, about 8 ticks on the Assassin, 9 on
   the Knight and 14 on the Leviathan.
 - **Distance** multiplies all of it: x0.65 within 140 px, x1 at 420, x1.3 from 800. Long Reach counts her as 30%
-  further off. A full draw does 70 to 138 to the Knight and 95 to 188 to the Leviathan, near to far.
+  further off. A full draw does 73 to 144 to the Knight and 98 to 194 to the Leviathan, near to far.
 - **It is one blow.** Starlight (6 to 26), stagger, boons, relics and the recap answer the way in, once. The ticks go
   through as `info.tick`. With `info.inside` a guard cannot turn them (a boss can guard the way in, and then nothing
   follows). The Gloam mark strengthens only the way in.
@@ -240,6 +240,19 @@ Bots, every boss at Standard trials I, III and V, 105 fights for each weapon:
 swapping, guards, toppled foes, walls and owed damage that kills. Also stills in and out of the corrupted skins
 (`shot=`), the Wardrobe preview, and that a skin leaves each hero's test fight exactly as it was. **Not checked:** the
 sounds by ear, how it feels to play, and the Japanese by a reader of it.
+
+### Lune hits a little harder (v3.4i)
+
+Asked: "maybe bump up lune damage slightly". Both weapons, the moonbow a little more, since the yumi had pulled 13% ahead
+of it (the aim is about 10%).
+
+- **Moonbow:** arrows of 6, 6 and 14 (5, 6, 13), so 8% more for the three. Moon Burst is the same.
+- **Yumi:** a drawn arrow's way in is 14 to 43 (12 to 38). Measured on the Knight, Leviathan and Assassin, that is 3 to 8% more a drawn
+  shot, at each draw and distance tried. Quick shots and ticks are the same. (Each tick is rounded, so raising them
+  by 5% gave from 1 to 20% more.)
+- Bots (Standard trials III and V, 224 fights each): moonbow 55.3 a second, won 47% (was 52.8, 45%); yumi 59.6, 42% (59.9,
+  45%); switching with a Switch boon 57.8, 39% (56.5, 45%), and with the chosen boons 56.5, 46% (55.7, 42%). Those
+  differences are about what chance gives. A change this small shows in the shots, not in 224 fights.
 
 ## Boons for switching weapons (v3.4e)
 

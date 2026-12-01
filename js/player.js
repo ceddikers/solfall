@@ -32,7 +32,7 @@
     // of distance and multiple). KY_BORE: its speed inside. The most ticks
     // are only for a long way through (a full draw gives a thin foe about 8, a broad one all 14). Under the Moonlit
     // Arrow: KY_MOON times the damage, KY_MOON_SLOW times as fast inside, and up to KY_MOON_N more ticks.
-    KY_FULL: 1.4, KY_TAP: 0.2, KY_TAP_DMG: 9, KY_IN: [12, 38], KY_TICK: [4, 8], KY_MAX: [3, 14], KY_GAP: 0.07,
+    KY_FULL: 1.4, KY_TAP: 0.2, KY_TAP_DMG: 9, KY_IN: [14, 43], KY_TICK: [4, 8], KY_MAX: [3, 14], KY_GAP: 0.07,
     KY_BORE: [620, 300], KY_FAR: [[140, 0.65], [420, 1], [800, 1.3]], KY_MOON: 1.25, KY_MOON_N: 5, KY_MOON_SLOW: 0.72, KY_GAIN: [6, 26], KY_WALK: 0.3,
     // With the string drawn, a dash on the ground is a roll (asked: "a repositioning roll"): further and slower than
     // a dash, quick at first. It is covered but for its very end (ROLL_IFR; at a dash's 0.24 s the bot was hit coming

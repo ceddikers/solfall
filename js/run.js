@@ -60,15 +60,15 @@
       hp: -2, run: 352, air: 2, weapon: 'bow', // (v2.4c: two less health, for more damage: was -1 with arrows of 4, 5, 10)
       reach: 1, thick: 1, poise: 0.7,
       combo: [
-        { dmg: 5, cd: 0.28, wind: 0.03 },
+        { dmg: 6, cd: 0.28, wind: 0.03 }, // (v3.4i: 5, 6, 13; asked: "maybe bump up lune damage slightly")
         { dmg: 6, cd: 0.28, wind: 0.03 },
-        { dmg: 13, cd: 0.56, wind: 0.1 },
+        { dmg: 14, cd: 0.56, wind: 0.1 },
       ],
       down: 4, special: 'burst', specialName: 'Moon Burst', verb: 'burst', // (v3.1f: was the Moon Volley, a fan of five arrows)
       blurb: 'Fragile and nimble. Fights from range, hits hardest up close.',
       lines: ['Moonbow: arrows in any direction, strongest up close and weaker at long range; she slows while firing', 'Arrows that hit stay in the foe. Moon Burst sets them all off', 'Triple jump; firing downward in the air lifts you; two less health'],
       how: {
-        attack: 'Moonbow: arrows (5, 6), then a piercing arrow (13). Up to 60% stronger up close, weaker far off.',
+        attack: 'Moonbow: two arrows (6 each), then a piercing arrow (14). Up to 60% stronger up close, weaker far off.',
         aim: 'Fires at the mouse or the way you hold. Firing down in the air lifts you.',
         dash: 'Three jumps instead of two, but two less health.',
         special: 'Moon Burst: every arrow stuck in the foe bursts, 6 each (12 for a piercing one), and you spring back. Up to 12 stay in, for 6 seconds. Not spent if none are in.',
