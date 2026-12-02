@@ -68,6 +68,7 @@ Every Japanese string in the game follows this file, so names and terms read the
 | trial (trial IV) | 試練（試練IV） |
 | portal / the Last Portal | 門／最後の門 |
 | corrupted / cleanse / corruption | 穢れた／浄化する／穢れ |
+| the Corrupted Way (at a fork) | 穢れた道 |
 | stagger (bar) / staggered / break the stagger | 崩し（ゲージ）／体勢が崩れる／崩す |
 | perfect dodge | ジャスト回避 |
 | combo, string / finisher | 連撃／フィニッシュ |

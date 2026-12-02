@@ -353,6 +353,7 @@
     // the portals (rest.js): bosses beaten this run, the one being fought, whether it is corrupted,
     // the portals corrupted and waiting, those already cleansed, and the relics they paid
     R.beaten = []; R.current = null; R.corrupt = false; R.corrupted = []; R.cleansed = []; R.extraRelics = [];
+    R.corruptMiss = 0; // (v3.5f) forks in a row with no corrupted way
     R.offerKind = 'boon';
     R.purged = []; R.cleanses = 0; // corrupted boons cleansed at the fountain, and how often it has been used
     // who was met on the road last (rest.js), boons tempered by the smith, and an omen pledged at the altar
@@ -384,7 +385,7 @@
     const out = {};
     for (const k of Object.keys(R)) {
       const v = R[k];
-      if (typeof v === 'function' || k === 'CORRUPT_CHANCE') continue;
+      if (typeof v === 'function') continue;
       if (k === 'offer') out.offer = (v || []).map((b) => ({ id: b.id, relic: !!b.relicReward }));
       else if (k === 'relicOffer') out.relicOffer = (v || []).map((r) => r.id);
       else if (k === 'replaced') out.replaced = v ? v.id : null;
@@ -406,6 +407,7 @@
     // (a boon that no longer exists, from an older build, is dropped)
     R.order = (R.order || []).filter((id) => G.boonDef(id));
     for (const id of Object.keys(R.boons || {})) if (!G.boonDef(id)) delete R.boons[id];
+    R.corruptMiss = (s && s.corruptMiss) || 0;
     if (!R.stats) R.stats = { dealt: {}, taken: {} };
     if (!R.fight) R.fight = { dealt: {}, taken: {} };
     if (!R.sum) R.sum = { t: 0, hits: 0, perfect: 0, shards: 0 };
@@ -441,11 +443,10 @@
     for (const o of [R.stats.taken, R.fight.taken]) o[k] = (o[k] || 0) + dmg;
   };
 
-  // A run is seven fights (v2.6c: one for each boss; it was six), then (to come) an eighth that is
-  // always the same final one. The first is
+  // A run is six trials, then the final boss behind the Last Portal (finals.js). The first is
   // drawn at random; after each, on the road between (rest.js), you choose the next by walking into
-  // its portal. Each boss is fought once. A beaten boss's portal may turn corrupted: an optional,
-  // far harder fight for a second relic (see G.diff and rollCorruption).
+  // its portal. Each boss is fought once. One of a fork's two ways may be corrupted: down it waits an optional,
+  // far harder fight with a boss already beaten, for a second relic (see G.diff and rollCorruption).
   G.RUN_FIGHTS = 7;
   // (v2.9a) Six of the seven bosses, then the last portal opens on Sol (sol.js): she is the seventh fight,
   // and the run is won when she is beaten. One boss is left out of every run again.
@@ -460,16 +461,33 @@
     return R.current;
   };
   R.runWon = () => R.beaten.some(G.isFinal);
-  // After a normal victory, now and then a portal already beaten turns corrupted (never the one just
-  // beaten, at most two waiting at once, each boss once per run). Returns the boss id, or null.
-  R.CORRUPT_CHANCE = 0.3;
-  R.rollCorruption = function (just) {
-    if (R.beaten.length < 2 || R.corrupted.length >= 2 || Math.random() >= R.CORRUPT_CHANCE) return null;
-    const pool = R.beaten.filter((id) => id !== just && !R.corrupted.includes(id) && !R.cleansed.includes(id));
-    if (!pool.length) return null;
-    const id = G.pick(pool);
-    R.corrupted.push(id);
+  // (v3.5f) Asked: "there should be a different calc to get the corrupted portal now". It was 30% after each win,
+  // past the fork whichever way was taken. Now a fork may have a corrupted way (rest.js): no meeting, and a corrupted
+  // boss past it. The chance is 40% at a fork, 20% more for each fork since the last that had one, and 10% more for
+  // each corrupted boon whose drawback is still on you. There are four such forks in a run (after trials II to V), so
+  // a run that comes to the fourth has been shown at least one.
+  const TURN = { BASE: 40, MISS: 20, BANE: 10 }; // (in hundredths)
+  // who could wait down one: beaten this run, but not the last beaten, nor one already cleansed or (an old save) waiting
+  const turnable = () => { const b = R.beaten.filter((id) => !G.isFinal(id)); return b.filter((id, i) => i < b.length - 1 && !R.corrupted.includes(id) && !R.cleansed.includes(id)); };
+  R.corruptChance = () => Math.min(100, TURN.BASE + TURN.MISS * (R.corruptMiss || 0) + TURN.BANE * R.banes().length) / 100;
+  // Once for each fork. Which of its two ways is corrupted (never the one given in keep), or -1. With nobody to wait
+  // there it is not a miss, nor with two already open, which only an old save can have.
+  R.rollCorruption = function (keep) {
+    const roll = Math.random(), side = Math.random() < 0.5 ? 0 : 1;
+    if (!turnable().length || R.corrupted.length >= 2) return -1;
+    if (roll >= R.corruptChance() && !G.debug.corruptWay) { R.corruptMiss = (R.corruptMiss || 0) + 1; return -1; }
+    R.corruptMiss = 0;
+    return keep === 0 || keep === 1 ? 1 - keep : side;
+  };
+  // The corrupted way is taken: only now is it settled who waits. Its portal closes when the next trial is entered.
+  R.openCorrupt = function () {
+    const pool = turnable(), id = pool.length ? G.pick(pool) : null;
+    if (id) R.corrupted.push(id);
     return id;
+  };
+  R.closeCorrupt = function () {
+    const id = R.fork && R.fork.foe;
+    if (id) R.corrupted = R.corrupted.filter((x) => x !== id);
   };
   // A corrupted portal's reward: a second relic, chosen from three you do not hold.
   R.rollRelicReward = function () {
@@ -673,7 +691,7 @@
     });
   }
   // (v2.8a: in a daily trial these picks come from the day: R.seeded)
-  for (const k of ['foe', 'rollCorruption', 'rollRelicReward', 'rollOffer', 'freeBoon', 'freeCurse', 'banish']) {
+  for (const k of ['foe', 'rollCorruption', 'openCorrupt', 'rollRelicReward', 'rollOffer', 'freeBoon', 'freeCurse', 'banish']) {
     const f = R[k];
     if (f) R[k] = function () { const a = arguments; return R.seeded(k, () => f.apply(R, a)); };
   }

@@ -3,8 +3,8 @@
 // lit; the offering turns over its plinths (walk up to one to read it, E to take it); a standing stone
 // redraws it if the Shrine's Second Thoughts allows; and past them stands a portal for every boss.
 // The first trial of a run is drawn at random; every one after it is chosen here, by walking into
-// its portal. A beaten boss's portal is sealed, unless it has turned corrupted: then it is an
-// optional, far harder fight that pays a second relic (run.js, corrupt.js). The seventh portal, for
+// its portal. A fork may have a corrupted way: past it an arch grows out of the ground, an optional,
+// far harder fight with a boss already beaten that pays a second relic (run.js, corrupt.js). The seventh portal, for
 // the final trial, lies dormant. Nothing on the road can hurt you.
 'use strict';
 (function () {
@@ -63,7 +63,9 @@
   // marked with who waits down that way (the fortune-teller, the smith, the altar, the shade, the doorway).
   // The rest of the road is under mist. Take a way and the mist parts: that meeting is there, and past it two
   // portals, drawn then from the bosses not yet beaten. Corrupted portals stand after them.
-  // run.fork = { trial, kinds: [a, b], pick: -1 | 0 | 1, bosses: [], spent } (kept with the run, so it is saved)
+  // (v3.5f) One way may be corrupted ('corrupt' in kinds, run.rollCorruption): no meeting down it, and a corrupted
+  // boss. foe: who it is, once it is taken. risen: its portal has grown (see "the corrupted portal grows").
+  // run.fork = { trial, kinds: [a, b], pick: -1 | 0 | 1, bosses: [], spent, foe, risen } (kept with the run, so it is saved)
   const fogged = () => { const f = R().fork; return !!f && f.pick < 0; };
   // (v3.2d) the road a run opens on: a boon from the offering, then the first boss's portal. No fork, no mist.
   const firstRoad = () => R().trial === 0;
@@ -91,7 +93,7 @@
     out.push({ id: 'fountain', x: FOUNT_X, reach: 70, top: 200 });
     out.push(...ways());
     out.push(...evPlaces());
-    out.push(...portals());
+    out.push(...portals().filter((s) => grown(s.boss) >= 1));
     out.push({ id: 'seventh', x: SEVENTH_X, reach: 100, top: 418 });
     if (R().runWon()) out.push({ id: 'home', x: ARCH_X, reach: 90, top: 330 });
     return out;
@@ -183,7 +185,98 @@
     ctx.restore();
   }
 
+  // ------------------------------------------------------------------ the corrupted portal grows
+  // (v3.5f) Asked: "the portal should sprout from the ground like appear as if its growing out of the ground
+  // abruptly". It is not there until the hero comes near. The floor cracks and shakes, thorned roots stab up, and the
+  // arch shoots up after them, thin and too tall, then snaps out to its full width. Last of all its eye opens.
+  // Once only for each (fork.risen, saved with the run), and it cannot be entered until it stands.
+  const GROW_NEAR = 520, GROW_ARCH = 0.38, GROW_STAND = 0.95, GROW_END = 1.5;
+  let growT = -1; // how long it has been growing, in seconds; -1 when it is not
+  const isFoe = (id) => { const f = R().fork; return !!f && f.foe === id && R().corrupted.includes(id); };
+  // 0: nothing there; up to 1: growing; 1: it stands
+  const grown = (id) => (!isFoe(id) ? 1 : growT >= 0 ? Math.min(1, growT / GROW_STAND) : R().fork.risen ? 1 : 0);
+  function updateGrow(dt) {
+    const s = portals().find((q) => isFoe(q.boss));
+    if (!s) { growT = -1; return; }
+    if (growT < 0) {
+      if (R().fork.risen || REST.fogK > 0.2 || Math.abs(P().x - s.x) > GROW_NEAR) return;
+      growT = 0; R().fork.risen = true;
+      G.audio.play('growCrack');
+    }
+    const was = growT, hit = (at) => was < at && growT >= at;
+    growT += dt;
+    if (growT < GROW_ARCH) {
+      F.shake(1 + 3 * growT / GROW_ARCH);
+      if (Math.random() < dt * 60) F.spawn({ kind: 'shard', x: s.x + rnd(-70, 70), y: FLOOR - 2, vx: rnd(-60, 60), vy: -rnd(80, 240), life: rnd(0.3, 0.6), size: rnd(2, 5), color: '30,12,20', grav: 1000 });
+    }
+    if (hit(GROW_ARCH)) {
+      G.audio.play('growBurst'); F.shake(13);
+      for (const d of [-1, 1]) F.dust(s.x + d * 40, FLOOR, 9, { dir: d, speed: [80, 420], size: [8, 18], up: 60, color: '26,12,20' });
+      F.burst(s.x, FLOOR - 6, { n: 30, color: '30,12,20', kind: 'shard', angle: -Math.PI / 2, spread: 2, speed: [220, 780], life: [0.5, 1.1], size: [4, 11], grav: 1300, jitter: 60 });
+      F.burst(s.x, FLOOR - 10, { n: 14, color: BLOOD, kind: 'spark', angle: -Math.PI / 2, spread: 1.8, speed: [200, 620], life: [0.15, 0.4], size: [1.4, 2.6] });
+    }
+    if (hit(0.62)) { F.shake(6); F.burst(s.x, FLOOR - 130, { n: 14, color: '16,3,10', speed: [60, 260], life: [0.5, 1], size: [4, 8], grav: 200 }); } // (it snaps wide)
+    if (hit(GROW_STAND)) G.audio.play('growEye');
+    if (growT >= GROW_END) growT = -1;
+  }
+  // how wide and how tall the arch is, of 1, at this moment: up first, past its height, and then out
+  function archSize() {
+    if (growT < 0) return [1, 1];
+    const t1 = GROW_ARCH + 0.16, u = G.clamp((growT - GROW_ARCH) / 0.16, 0, 1), w = G.clamp((growT - t1) / 0.12, 0, 1);
+    const ring = (at, a, n) => (growT > at ? a * Math.exp(-(growT - at) * 9) * Math.cos((growT - at) * n) : a);
+    return [(0.26 + 0.74 * w * w) + w * w * ring(t1 + 0.12, 0.1, 24), (1 - Math.pow(1 - u, 3)) * (1 + ring(t1, 0.16, 26))];
+  }
+  // the roots at its feet: [x from its middle, height, which way it leans], the tallest first up
+  const ROOTS = [[-84, 150, 0.32], [86, 128, -0.36], [-112, 84, 0.5], [114, 96, -0.44], [-62, 64, -0.3], [64, 58, 0.34], [-140, 46, 0.55], [142, 40, -0.6]];
+  // (those round a corrupted waystone are its own list, long since grown)
+  const WAY_ROOTS = [[-58, 196, 0.24], [60, 164, -0.22], [-84, 112, 0.4], [88, 124, -0.42], [-112, 62, 0.5], [114, 54, -0.5]];
+  function drawRoots(ctx, x, t, list, edge) {
+    ctx.save(); ctx.lineJoin = 'round'; ctx.fillStyle = '#0c0409'; ctx.strokeStyle = G.rgba(BLOOD, edge == null ? 0.5 : edge); ctx.lineWidth = 1.2;
+    (list || ROOTS).forEach(([dx, h, lean], i) => {
+      const at = GROW_ARCH - 0.1 + i * 0.02, v = list || growT < 0 ? 9 : growT - at; // (since it broke the floor)
+      if (v <= 0) return;
+      const k = Math.min(1, v / 0.12) * (1 + 0.2 * Math.exp(-Math.max(0, v - 0.12) * 10) * Math.cos(Math.max(0, v - 0.12) * 30));
+      const n = 9, mid = [], sway = Math.sin(t * 1.1 + i * 1.9) * 2;
+      for (let j = 0; j <= n; j++) {
+        const u = j / n;
+        mid.push([x + dx + (lean * h * u * u + Math.sin(u * 5 + i * 2) * 4 * u + sway * u) * k, FLOOR + 3 - h * u * k, 8 * (1 - u) * (0.5 + 0.5 * h / 150) + 0.3]);
+      }
+      ctx.beginPath();
+      mid.forEach(([px, py, w], j) => { if (j) ctx.lineTo(px - w, py); else ctx.moveTo(px - w, py); });
+      for (let j = n; j >= 0; j--) ctx.lineTo(mid[j][0] + mid[j][2], mid[j][1]);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (let j = 2; j < n - 1; j += 2) { // thorns, one side and then the other
+        const [px, py, w] = mid[j], d = (j / 2 + i) % 2 ? 1 : -1;
+        ctx.beginPath(); ctx.moveTo(px + d * w * 0.6, py + 4); ctx.lineTo(px + d * (w + 8 * k), py - 6 * k); ctx.lineTo(px + d * w * 0.6, py - 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+  // the floor, split under it: the cracks run out while it shakes, and stay
+  function drawSplit(ctx, x) {
+    const k = growT < 0 ? 1 : G.clamp(growT / GROW_ARCH, 0, 1);
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [w, c, a] of [[4, '8,2,6', 0.9], [1.3, BLOOD, growT < 0 ? 0.4 : 0.85]]) {
+      ctx.strokeStyle = G.rgba(c, a); ctx.lineWidth = w; ctx.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const d = (i - 3) / 3;
+        let px = x + d * 26, py = FLOOR + 3;
+        ctx.moveTo(px, py);
+        for (let j = 1; j <= 6 * k; j++) { px += d * (19 + 6 * Math.sin(i * 3 + j * 2)) + Math.sin(i * 5 + j * 4) * 5; py += 2.4 + 2 * Math.abs(Math.sin(i * 2 + j)); ctx.lineTo(px, py); }
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  {
+    const A = G.audio, S = A.synth;
+    A.define('growCrack', () => { S.noise({ dur: 0.42, vol: 0.2, type: 'lowpass', f0: 190, f1: 420, q: 1, attack: 0.08 }); for (let i = 0; i < 5; i++) S.noise({ dur: 0.03, delay: 0.05 + i * 0.065, vol: 0.1 + 0.02 * i, type: 'bandpass', f0: 900 + ((i * 3) % 5) * 240, q: 1.4 }); });
+    A.define('growBurst', () => { S.tone({ type: 'sine', f0: 110, f1: 38, dur: 0.5, vol: 0.4 }); S.noise({ dur: 0.4, vol: 0.3, type: 'lowpass', f0: 1800, f1: 160, q: 0.8 }); for (let i = 0; i < 4; i++) S.noise({ dur: 0.06, delay: 0.04 + i * 0.05, vol: 0.14 - 0.02 * i, type: 'bandpass', f0: 700 + 300 * ((i * 2) % 3), q: 2 }); });
+    A.define('growEye', () => { S.tone({ type: 'sawtooth', f0: 62, f1: 74, dur: 0.6, vol: 0.07, attack: 0.12 }); S.tone({ type: 'sine', f0: 466, f1: 440, dur: 0.5, vol: 0.04, attack: 0.1 }); });
+  }
+
   REST.enter = function () {
+    growT = -1;
     REST.t = 0; REST.taken = -1; REST.near = null; REST.msgT = 0;
     REST.taken2 = -1; REST.extra = false; REST.awakeT = -1; REST.newT = 0;
     enterFork();
@@ -211,6 +304,8 @@
     if (!s) return;
     REST.taken = s.taken; REST.taken2 = s.taken2; REST.extra = !!s.extra;
     REST.ev = !s.ev ? null : s.ev.kind === 'duel' ? makeEvent('duel') : s.ev;
+    growT = -1;
+    if (R().fork && R().fork.foe) REST.ev = null; // (nobody is met down a corrupted way)
     if (fogged()) REST.ev = null; // (a save from before the fork: its meeting waits down a way now)
     REST.fogK = fogged() ? 1 : 0;
     initTurn(); cardFor = null;
@@ -468,10 +563,11 @@
   const MEET = { camp: 1, cache: 1, blood: 1, spring: 1, wager: 1 };
   const CACHE = () => 30 + 6 * R().trial, WAGER_PAY = 70, ROUSE_CHANCE = 0.3;
   const WAY_COL = { fortune: EV_COL.fortune, smith: EV_COL.smith, pledge: EV_COL.pledge, duel: EV_COL.duel, champion: '255,226,186',
-    camp: '255,176,104', cache: '160,226,255', blood: '255,70,96', spring: '255,240,170', wager: '255,206,110' };
-  const wayName = (k) => ({ fortune: G.T('The Fortune-Teller'), smith: G.T('The Wandering Smith'), pledge: G.T('The Omen Altar'), duel: G.T('The Duelling Shade'), champion: G.T('The Doorway'),
+    corrupt: BLOOD, camp: '255,176,104', cache: '160,226,255', blood: '255,70,96', spring: '255,240,170', wager: '255,206,110' };
+  const wayName = (k) => ({ fortune: G.T('The Fortune-Teller'), smith: G.T('The Wandering Smith'), pledge: G.T('The Omen Altar'), duel: G.T('The Duelling Shade'), champion: G.T('The Doorway'), corrupt: G.T('The Corrupted Way'),
     camp: G.T('The Quiet Fire'), cache: G.T('The Mote Cache'), blood: G.T('The Thorn Altar'), spring: G.T('The Star Spring'), wager: G.T('The Wager Stone') }[k]);
   const wayDesc = (k) => ({
+    corrupt: G.T('No meeting. A corrupted boss waits, for a second relic. It closes at your next trial.'),
     camp: G.T('Rest here: one more health for the run.'),
     cache: G.T('Motes left under a cairn: {0}.', CACHE()),
     blood: G.T('Give one health for the run. Take two boons.'),
@@ -500,9 +596,14 @@
       REST.ev = null;
     } else if (run.runWon() || run.solOpen()) { run.fork = null; REST.ev = run.seeded('event', rollEvent); } // (no bosses left to choose: the road as it was)
     else {
-      if (!run.fork || run.fork.trial !== run.trial) run.fork = run.seeded('fork', rollFork);
+      if (!run.fork || run.fork.trial !== run.trial) {
+        run.fork = run.seeded('fork', rollFork);
+        // (v3.5f: one of the two may be corrupted instead. The Champion's way never is, so it is him or that.)
+        const kinds = run.fork.kinds, bad = run.rollCorruption(G.debug.event ? 0 : kinds.indexOf('champion'));
+        if (bad >= 0) kinds[bad] = 'corrupt';
+      }
       const f = run.fork;
-      REST.ev = f.pick >= 0 && !f.spent ? makeEvent(f.kinds[f.pick]) : null;
+      REST.ev = f.pick >= 0 && !f.spent && f.kinds[f.pick] !== 'corrupt' ? makeEvent(f.kinds[f.pick]) : null;
     }
     REST.fogK = fogged() ? 1 : 0;
     // (v3.2c) a wager settled in the last trial is paid, or not, as the hero steps on to the road
@@ -549,8 +650,10 @@
     f.roused = run.seeded('rouse', () => (Math.random() < ROUSE_CHANCE ? f.bosses[Math.random() < 0.5 ? 0 : f.bosses.length - 1] : null));
     f.aspects = {}; for (const id of f.bosses) f.aspects[id] = run.seeded('aspect', () => G.aspects.roll(id)); // (v3.2f) each boss shown may wear an aspect
     run.ways = run.ways || []; run.ways[run.trial] = kind;
-    REST.ev = makeEvent(kind);
-    G.audio.play('uiSelect'); G.audio.play('whoosh'); F.shake(3);
+    const bad = kind === 'corrupt';
+    if (bad) { f.foe = run.openCorrupt(); f.risen = false; f.spent = true; growT = -1; }
+    REST.ev = bad ? null : makeEvent(kind);
+    G.audio.play('uiSelect'); G.audio.play(bad ? 'roar' : 'whoosh'); F.shake(bad ? 8 : 3);
     F.ring(s.x, FLOOR - 110, { r0: 10, r1: 170, life: 0.5, color: c, width: 5 });
     F.burst(s.x, FLOOR - 110, { n: 16, color: c, speed: [40, 220], life: [0.5, 1.1], size: [2, 4], grav: -140, wob: 90 });
     say(G.T('The mist parts'));
@@ -954,6 +1057,7 @@
     }
     REST.near = best;
     updateTurn(dt);
+    updateGrow(dt);
     updateEvent(dt);
     if (best && G.playerControl() && !p.ulting && (I.pressed.heal || I.pressed.confirm)) use(best);
     else if (best && best.id === 'boon' && G.up('banish') > 0 && G.playerControl() && !p.ulting && I.pressed.taunt) { I.pressed.taunt = false; banish(best); } // (not a flourish: player.js reads it after)
@@ -967,7 +1071,7 @@
       if (st === 'open' && offerTaken() && Math.random() < dt * 5) {
         const a = rnd(0, TAU), r = rnd(60, 120);
         F.spawn({ x: s.x + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: -Math.cos(a) * r * 1.6, vy: -Math.sin(a) * r * 1.6, life: 0.6, size: rnd(1.4, 2.6), color: portalCol(s.boss) });
-      } else if (st === 'corrupt') {
+      } else if (st === 'corrupt' && grown(s.boss) >= 1) {
         if (Math.random() < dt * 14) F.spawn({ x: s.x + rnd(-44, 44), y: cy + rnd(-90, 90), vx: rnd(-10, 10), vy: -rnd(30, 80), life: rnd(0.7, 1.4), size: rnd(4, 8), color: '16,3,10', wob: 40, rot: rnd(0, 6) });
         if (Math.random() < dt * 5) F.spawn({ kind: 'spark', x: s.x + rnd(-40, 40), y: cy + rnd(-80, 80), vx: rnd(-120, 120), vy: rnd(-120, 60), life: rnd(0.12, 0.3), size: rnd(1.2, 2.2), color: BLOOD, len: 0.06 });
       }
@@ -1082,6 +1186,10 @@
     } else if (kind === 'wager') { // a pair of scales
       ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 18); ctx.moveTo(-8, 18); ctx.lineTo(8, 18); ctx.moveTo(-17, -12); ctx.lineTo(17, -8); ctx.stroke();
       ctx.beginPath(); ctx.arc(-17, -2, 7, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(17, 4, 7, 0, Math.PI); ctx.closePath(); ctx.fill();
+    } else if (kind === 'corrupt') { // a slit eye, in an arch of thorns
+      ctx.beginPath(); ctx.moveTo(-15, 20); ctx.quadraticCurveTo(-20, -16, 0, -20); ctx.quadraticCurveTo(20, -16, 15, 20); ctx.stroke();
+      for (const d of [-1, 1]) for (const yy of [-8, 5]) { ctx.beginPath(); ctx.moveTo(d * 16, yy - 4); ctx.lineTo(d * 25, yy - 7); ctx.lineTo(d * 16, yy + 3); ctx.closePath(); ctx.fill(); }
+      ctx.beginPath(); ctx.ellipse(0, 3, 4, 13, 0, 0, TAU); ctx.fill();
     } else { // the doorway: a rising sun
       ctx.beginPath(); ctx.arc(0, 8, 10, Math.PI, 0); ctx.closePath(); ctx.fill();
       for (let i = 0; i < 5; i++) { const an = Math.PI + (i + 0.5) / 5 * Math.PI; ctx.beginPath(); ctx.moveTo(Math.cos(an) * 15, 8 + Math.sin(an) * 15); ctx.lineTo(Math.cos(an) * 22, 8 + Math.sin(an) * 22); ctx.stroke(); }
@@ -1179,6 +1287,18 @@
   // The fork: two tall waystones. Each has the mark of who waits down its way cut inside a ring of light, and
   // a lantern burning in that meeting's colour. The one taken stays lit; the other goes dark.
   // (v3.2b) Asked: "i think the ui/etc could look much better". They were two plain slabs with a small mark.
+  // the mist round a corrupted one: it darkens what it covers, so it can't turn bright where it piles up.
+  // front: the low part of it, over the stone's foot
+  function wayMist(ctx, x, t, front) {
+    ctx.save(); ctx.globalCompositeOperation = 'source-over';
+    for (let j = 0; j < (front ? 5 : 8); j++) {
+      const px = x + (front ? -100 + j * 50 : -126 + j * 36) + Math.sin(t * 0.5 + j * 1.8 + front * 2) * 16, py = FLOOR - (front ? 6 : 26 + (j % 3) * 44), r = front ? 54 : 88;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, r), col = j % 2 ? '58,6,22' : '18,3,10', a = (front ? 0.4 : 0.5) + 0.08 * Math.sin(t * 0.9 + j);
+      g.addColorStop(0, G.rgba(col, a)); g.addColorStop(0.5, G.rgba(col, a * 0.5)); g.addColorStop(1, G.rgba(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+    ctx.restore();
+  }
   function drawWays(ctx, t) {
     const f = R().fork;
     if (!f || !f.kinds.length || !seen(FORK_X, 400)) return;
@@ -1188,11 +1308,21 @@
       const on = REST.near && REST.near.id === 'way' && REST.near.i === i;
       const lit = open ? 0.62 + 0.14 * Math.sin(t * 2.4 + i * 2) + (on ? 0.3 : 0) : mine ? 0.6 : 0.06;
       const lean = i ? 5 : -5, cx = x + lean * 0.5, cy = FLOOR - 118;
-      if (live) glow(ctx, c, cx, cy, on ? 210 : 160, 0.2 * lit + (on ? 0.1 : 0));
+      const bad = kind === 'corrupt'; // (v3.5f: its stone is black and split, in thorned roots, its lantern dead and a dark crimson mist round it)
+      const ST = bad ? '#0d060b' : STONE, ST2 = bad ? '#070306' : STONE2;
+      if (live && bad) wayMist(ctx, x, t, 0);
+      if (live) glow(ctx, c, cx, cy, on ? 210 : 160, (0.2 * lit + (on ? 0.1 : 0)) * (bad ? 0.35 : 1));
+      if (bad) drawRoots(ctx, x, t, WAY_ROOTS, live ? 0.5 : 0.12);
       // the stone, on two worn steps
       block(ctx, x, 104, 8, 0, STONE2); block(ctx, x, 84, 7, 8, STONE);
-      poly(ctx, [x - 36, FLOOR - 15, x - 33 + lean, FLOOR - 182, x - 15 + lean, FLOOR - 222, x + 17 + lean, FLOOR - 215, x + 34 + lean, FLOOR - 176, x + 36, FLOOR - 15], STONE);
-      poly(ctx, [x - 36, FLOOR - 15, x - 33 + lean, FLOOR - 182, x - 15 + lean, FLOOR - 222, x - 9 + lean, FLOOR - 180, x - 17, FLOOR - 15], STONE2);
+      poly(ctx, [x - 36, FLOOR - 15, x - 33 + lean, FLOOR - 182, x - 15 + lean, FLOOR - 222, x + 17 + lean, FLOOR - 215, x + 34 + lean, FLOOR - 176, x + 36, FLOOR - 15], ST);
+      poly(ctx, [x - 36, FLOOR - 15, x - 33 + lean, FLOOR - 182, x - 15 + lean, FLOOR - 222, x - 9 + lean, FLOOR - 180, x - 17, FLOOR - 15], ST2);
+      if (bad) {
+        for (const [w, a] of [[4, 0.25], [1.4, 0.9]]) {
+          ctx.strokeStyle = G.rgba(c, a * (live ? 0.75 + 0.25 * Math.sin(t * 5) : 0.25)); ctx.lineWidth = w;
+          for (const l of [[-12, -221, -4, -196, -16, -180, -6, -156], [26, -178, 14, -164, 24, -150, 16, -140], [-30, -60, -14, -72, -8, -58, 8, -76, 14, -82], [-22, -18, -10, -36, 4, -30, 12, -48, 28, -44]]) { ctx.beginPath(); for (let j = 0; j < l.length; j += 2) ctx[j ? 'lineTo' : 'moveTo'](x + lean * 0.6 + l[j], FLOOR + l[j + 1]); ctx.stroke(); }
+        }
+      }
       ctx.fillStyle = G.rgba(RIM, 0.35); ctx.fillRect(x - 15 + lean, FLOOR - 222, 32, 2);
       // the mark, in its ring
       ctx.fillStyle = 'rgba(6,4,14,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, 36, 0, TAU); ctx.fill();
@@ -1217,7 +1347,8 @@
       const sw = Math.sin(t * 1.3 + i * 2) * 2;
       ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(lx, ly - 22); ctx.lineTo(lx + sw, ly - 8); ctx.stroke(); ctx.lineCap = 'butt';
       poly(ctx, [lx + sw - 8, ly - 8, lx + sw + 8, ly - 8, lx + sw + 6, ly + 14, lx + sw - 6, ly + 14], 'rgba(10,8,22,0.9)', G.rgba(live ? c : RIM, live ? 0.7 : 0.3));
-      if (live) { flame(ctx, lx + sw, ly + 12, 9, 15, c, t, 3 + i); glow(ctx, c, lx + sw, ly + 2, 70, 0.3 + 0.06 * Math.sin(t * 9 + i)); }
+      if (live && bad) wayMist(ctx, x, t, 1);
+      else if (live) { flame(ctx, lx + sw, ly + 12, 9, 15, c, t, 3 + i); glow(ctx, c, lx + sw, ly + 2, 70, 0.3 + 0.06 * Math.sin(t * 9 + i)); }
       // flat stones leading on from it, into the mist
       for (let j = 0; j < 5; j++) { ctx.fillStyle = G.rgba(live ? c : RIM, (live ? 0.34 : 0.1) * (1 - j * 0.17)); ctx.beginPath(); ctx.ellipse(x + 60 + j * 30, FLOOR + 7 + (i ? 8 : 0) + (j % 2) * 2, 10 - j, 2.6, 0, 0, TAU); ctx.fill(); }
       pool(ctx, c, x + 20, 120, open ? 0.3 : mine ? 0.24 : 0.04);
@@ -1561,6 +1692,13 @@
       if (!seen(s.x, 200)) continue;
       const st = portalState(s.boss), x = s.x, c = st === 'corrupt' ? BLOOD : portalCol(s.boss), on = REST.near === s;
       const cy = FLOOR - 140, hw = 52, top = FLOOR - 250;
+      // (v3.5f) a corrupted way's portal grows out of the floor. eye: how far open its eye is.
+      const foe = isFoe(s.boss), grow = foe && growT >= 0, eye = grow ? G.clamp((growT - GROW_STAND) / 0.35, 0, 1) : 1;
+      if (foe && !grow && !grown(s.boss)) continue;
+      if (foe) drawSplit(ctx, x);
+      if (grow && growT <= GROW_ARCH) { drawRoots(ctx, x, t); continue; }
+      ctx.save();
+      if (grow) { const [wide, tall] = archSize(); ctx.beginPath(); ctx.rect(x - 400, -PAD, 800, FLOOR + PAD + 30); ctx.clip(); ctx.translate(x, FLOOR); ctx.scale(wide, Math.max(0.01, tall)); ctx.translate(-x, -FLOOR); }
       if (st === 'open') glow(ctx, c, x, cy, on ? 190 : 150, (ready ? 0.34 : 0.16) + (on ? 0.12 : 0));
       if (st === 'corrupt') {
         // darkness spills out of it first
@@ -1590,7 +1728,7 @@
           ctx.strokeStyle = G.rgba(BLOOD, 0.7 * (1 - k * 0.6)); ctx.lineWidth = 2 + (i % 2);
           ctx.beginPath(); ctx.ellipse(x + j, cy, r * 0.45, r, 0, -t * 0.9 + i * 1.1, -t * 0.9 + i * 1.1 + 3.6); ctx.stroke();
         }
-        const blink = Math.max(0, Math.sin(t * 1.7)) ** 6;
+        const blink = 1 - eye * (1 - Math.max(0, Math.sin(t * 1.7)) ** 6);
         ctx.fillStyle = G.rgba('255,90,120', 0.85 * (1 - blink));
         ctx.beginPath(); ctx.ellipse(x, cy - 10, 5 * (1 - blink) + 0.5, 26, 0, 0, TAU); ctx.fill();
       } else {
@@ -1620,6 +1758,8 @@
         for (const side of [-1, 1]) { ctx.fillStyle = G.rgba('255,120,70', 0.45 + 0.25 * Math.sin(t * 7 + side)); ctx.fillRect(x + side * (hw + 8) - 1, top + hw, 2, 150); }
       }
       pool(ctx, c, x, 110, st === 'sealed' ? 0.06 : st === 'corrupt' ? 0.32 : ready ? 0.4 : 0.18);
+      ctx.restore();
+      if (foe) drawRoots(ctx, x, t);
     }
   }
 
@@ -1729,7 +1869,7 @@
     if (s.id === 'seventh') return [G.T('The Last Portal'), run.solOpen() ? (run.corrupted.length ? G.T('Open. The run ends here: corrupted portals left open will close.') : run.final() === 'sol' ? G.T('Open. Light pours out of it: she is waiting on the other side.') : G.T('Open. It is dark inside. Someone is waiting.')) : run.runWon() ? G.T('Spent. Its light is yours.') : G.T('Dormant. It waits for {0} trials won ({1} of {2}).', G.roman(G.TRIALS), run.trialsWon(), G.TRIALS), run.solOpen() ? G.T('step through') : run.runWon() ? G.T('touch it') : ''];
     if (s.id === 'portal') {
       const B = G.bosses[s.boss], st = portalState(s.boss), ready = offerTaken();
-      if (st === 'corrupt') return [G.T('Corrupted: {0}', B.name), G.T('Optional. Far stronger, and it does not count as a trial. Win it for a second relic and triple Sunshards.'), ready ? G.T('enter, if you dare') : G.T('take from the offering first')];
+      if (st === 'corrupt') return [G.T('Corrupted: {0}', B.name), isFoe(s.boss) ? G.T('Optional, far stronger, not a trial. Win a second relic and triple Sunshards. It closes at your next trial.') : G.T('Optional. Far stronger, and it does not count as a trial. Win it for a second relic and triple Sunshards.'), ready ? G.T('enter, if you dare') : G.T('take from the offering first')];
       if (st === 'sealed') return [B.name, run.beaten.includes(s.boss) ? (run.cleansed.includes(s.boss) ? G.T('Beaten, and its corruption cleansed') : G.T('Beaten this run')) : G.T('Sealed'), ''];
       const asp = aspectDef(s.boss);
       return [B.name + (asp ? '  ·  ' + asp.name : ''), G.T('Trial {0} of {1}', next, of) + (asp ? '  ·  ' + asp.desc : '') + (isRoused(s.boss) ? '  ·  ' + G.T('Roused: {0} It pays {1} more Motes.', G.ui.TWIST[s.boss] || '', G.motes.ROUSED) : ''), !ready ? G.T('take from the offering first') : G.relics.pending() ? G.T('awaken your relic at the fire first') : G.T('enter')];
@@ -1762,7 +1902,7 @@
       if (!name) continue;
       const mine = s.id === 'boon' && mineI(s.i), dim = (s.id === 'boon' && closed() && !mine) || (s.id === 'portal' && portalState(s.boss) === 'sealed') || (s.id === 'card' && REST.ev.done);
       const cursed = s.id === 'boon' && shownDef(s.i).cursed;
-      const col = mine ? paint.GOLD : cursed || (s.id === 'portal' && portalState(s.boss) === 'corrupt') ? '255,90,120' : '236,233,244';
+      const col = mine ? paint.GOLD : cursed || (s.id === 'portal' && portalState(s.boss) === 'corrupt') || (s.id === 'way' && run.fork.kinds[s.i] === 'corrupt') ? '255,90,120' : '236,233,244';
       text(ctx, name.toUpperCase(), s.x, FLOOR - s.top, s.id === 'boon' ? 11 : 12, col, mine ? 0.95 : dim ? 0.3 : 0.6);
     }
     if (seen(ALTAR_X, 200) && altars().length && !(near && near.id === 'boon') && !paint.covers(box, ALTAR_X, FLOOR - 200)) {
@@ -1773,7 +1913,7 @@
       text(ctx, fogged() ? G.T('THE FORK  ·  CHOOSE A WAY') : G.T('THE FORK'), FORK_X, FLOOR - 282, 12, fogged() ? paint.GOLD : '236,233,244', fogged() ? 0.6 + 0.25 * Math.sin(REST.t * 3) : 0.55);
     }
     if (Lb) {
-      const corrupt = near.id === 'portal' && portalState(near.boss) === 'corrupt';
+      const corrupt = (near.id === 'portal' && portalState(near.boss) === 'corrupt') || (near.id === 'way' && run.fork.kinds[near.i] === 'corrupt');
       paint.drawLabel(ctx, box, Lb, key, corrupt ? '255,110,140' : '255,255,255', corrupt ? '255,110,140' : paint.GOLD, 0.85 + 0.15 * Math.sin(REST.t * 6));
     }
     if (REST.msgT > 0) text(ctx, REST.msg.toUpperCase(), p.x, p.y - 104, 15, paint.GOLD, Math.min(1, REST.msgT * 2));

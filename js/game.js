@@ -203,7 +203,7 @@
     const R = G.run;
     R.ult = G.player.ult || 0;
     R.current = id; R.corrupt = !!corrupt;
-    if (!corrupt) R.trial++;
+    if (!corrupt) { R.closeCorrupt(); R.trial++; } // (v3.5f: the corrupted way's portal does not wait)
     G.startFight();
   };
   // Through the Champion's doorway (rest.js): his duel. Not a trial; win or lose, back to this road.
@@ -342,8 +342,7 @@
     const depth = G.store.load('depth', {});
     const newDepth = !depth[d] || trial > depth[d];
     if (newDepth) { depth[d] = trial; G.store.save('depth', depth); }
-    // the boss is beaten (or a corrupted one cleansed); the last trial wins the run (the final
-    // fight is still to come); now and then a portal already beaten turns corrupted
+    // the boss is beaten (or a corrupted one cleansed); the final fight wins the run
     const R = G.run, corrupt = R.corrupt, wasWon = R.runWon(), id = G.boss.id;
     if (!G.practice) {
       if (corrupt) { R.corrupted = R.corrupted.filter((x) => x !== id); if (!R.cleansed.includes(id)) R.cleansed.push(id); }
@@ -352,7 +351,6 @@
     const done = !G.practice && R.runWon(), wonNow = done && !wasWon;
     if (!G.practice) { const s = R.sum || (R.sum = { t: 0, hits: 0, perfect: 0, shards: 0 }); s.t += t; s.hits += P.stats.hits; s.perfect += P.stats.perfect; } // (v3.0a: for the end screen)
     if (wonNow) { const wins = G.store.load('wins', {}); wins[d] = (wins[d] || 0) + 1; G.store.save('wins', wins); }
-    const newCorrupt = !G.practice && !corrupt ? R.rollCorruption(id) : null;
     const meta = G.meta.onVictory(grade, id);
     const motes = G.motes.onVictory(grade, id); // (v2.9k)
     // (v3.2c) a wager on this trial (the Wager Stone, rest.js) is settled; it is paid on the road
@@ -380,7 +378,7 @@
     if (R.daily && !G.practice) G.dailyRecord(); // (v2.8a)
     const offer = corrupt ? R.rollRelicReward() : G.isFinal(id) ? (R.offer = []) : R.swDue() ? R.rollSwitch() : R.rollOffer(); // (v3.4g: the Switch offering first, after the first trial)
     R.current = null;
-    return { grade, title, newBest, best: best[d], trial, newDepth, done, wonNow, corrupt, newCorrupt, offer, meta, costume, motes, sol: id === 'sol', solFirst, solHeroFirst, ascOpened, ascBeat, skin, formNew, vigilHeroFirst };
+    return { grade, title, newBest, best: best[d], trial, newDepth, done, wonNow, corrupt, offer, meta, costume, motes, sol: id === 'sol', solFirst, solHeroFirst, ascOpened, ascBeat, skin, formNew, vigilHeroFirst };
   }
 
   // The Champion beaten (champion.js): his trophy and gift (meta.js), and his hilt for the rest of the run.

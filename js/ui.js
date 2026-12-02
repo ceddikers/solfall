@@ -417,7 +417,7 @@
     { name: G.T('A run'), lead: G.T('From the gate to the fall.'), words: [
       [G.T('Trial'), G.T('One fight of a run. Each trial is against another boss and is harder than the last.')],
       [G.T('Portal'), G.T('After each trial the road forks. Take a way to meet who waits there, then two bosses show past it. Walk into a portal to fight that boss.')],
-      [G.T('Corrupted'), G.T('Now and then a beaten boss\u2019s portal turns corrupted: an optional, far harder fight that is not a trial. Win it for a second relic and three times the Sunshards; fall in it and the run ends.')],
+      [G.T('Corrupted'), G.T('Some forks have a corrupted way, with no meeting. Past it waits an optional, far harder fight with a boss you have beaten. Win it for a second relic and three times the Sunshards; fall in it and the run ends. It closes at your next trial.')],
       [G.T('Relic'), G.T('One power chosen at the reliquary before the gate. It lasts the whole run, and stays with you if you fall and go again; it is given up only by going back to the camp.')],
       [G.T('Boon'), G.T('A smaller power chosen after each victory. They add up through the run.')],
       [G.T('Grade'), G.T('S, A, B or C for a victory. Every blow you take lowers it, and so does a fight that runs past two and a half minutes; perfect dodges raise it. A better grade pays more.')],
@@ -1116,11 +1116,10 @@
       : res.newBest ? G.T('New fastest first trial on {0}.', G.diff().name)
       : res.newDepth ? G.T('Your deepest trial yet on {0}.', G.diff().name) : '';
     // The boon (or a corrupted portal's relic) is taken, and the next boss chosen, on the road between
-    // trials (rest.js), not here. A portal that has just turned corrupted is named.
-    const turned = res.newCorrupt && G.bosses[res.newCorrupt] ? G.T('A portal has turned corrupted: {0}', G.bosses[res.newCorrupt].short) : '';
+    // trials (rest.js), not here.
     el.winPick.textContent = [
       res.corrupt ? G.T('A second relic waits on the road') : res.sol ? G.T('The run is won') : res.trial === G.TRIALS ? G.T('Six trials won: the last portal is open') : res.done ? G.T('All {0} trials won', G.roman(G.RUN_FIGHTS)) : G.T('Trial {0} of {1} lies ahead', G.roman(res.trial + 1), G.roman(G.RUN_FIGHTS)),
-      turned || (res.done && waiting ? (waiting > 1 ? G.T('Corrupted portals still wait') : G.T('A corrupted portal still waits')) : ''),
+      res.done && waiting ? (waiting > 1 ? G.T('Corrupted portals still wait') : G.T('A corrupted portal still waits')) : '',
     ].filter(Boolean).join(' \u00b7 ');
     const goOn = !res.done || waiting > 0;
     document.querySelector('#s-win [data-act=endrun]').textContent = !goOn ? G.T('Return to camp') : res.done ? G.T('Leave the run won, return to camp') : G.T('End the run, return to camp');

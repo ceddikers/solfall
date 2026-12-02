@@ -2,11 +2,11 @@
 
 A side-on boss rush for the browser: four heroes, seven three-phase bosses, played as a run of
 ever-harder trials. You pick a hero and a relic before the run and win a boon after each victory.
-Version 3.5e.
+Version 3.5f.
 
 This is an early slice of a planned boss-rush roguelite (short runs, a boon after each boss,
-bosses drawn from a pool). A run is seven trials, one for each boss, each harder than the last: the first boss
-at random, then one of the two shown down the way you take at each fork in the road. A final eighth fight, behind the Last Portal, is still to come.
+bosses drawn from a pool). A run is six trials, each a different boss and harder than the last: the first boss
+at random, then one of the two shown down the way you take at each fork in the road. After six trials the Last Portal opens on the final boss.
 
 ## Play
 
@@ -118,6 +118,43 @@ hero (`tools/feel-check.js`).
 - Settings, Reset progress erases Sunshards, upgrades, trophies and records (it has to be chosen twice).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
+
+## The corrupted way (v3.5f)
+
+Asked: "i think there should be a different calc to get the corrupted portal now", as the old one took no notice of the
+fork; then, of the plan, "lets make that new chance a reality". It was 30% after each win, past the fork whichever way
+was taken.
+
+- **At the fork.** One of the two ways may be corrupted: a black, split waystone wound in thorned roots, its
+  lantern dead, in a dark crimson mist. There is **no meeting**
+  down it. Past the two bosses waits a corrupted one, not settled until the way is taken: beaten this run, but not
+  the last one beaten and not one already cleansed.
+- **The chance**, at the forks after trials II to V: 40%, 20% more for each fork since the last that had one, and
+  10% more for each corrupted boon not cleansed. It counts as offered whether or not it is taken. It is settled as you step
+  on to the road, so a boon taken or cleansed there counts from the next fork. With three forks missed, the fourth has one.
+- **It closes** when the next trial is entered. Skipped, that boss can come back at a later fork.
+- **It grows.** Asked: "the portal should sprout from the ground like appear as if its growing out of the ground
+  abruptly". Come near and the floor cracks, thorned roots stab up, and the arch shoots up thin and too tall, then
+  snaps wide. Its eye opens last. It takes a second to stand, can't be entered before, and grows only once.
+- If the Champion's doorway is one way, only the other can be corrupted. The fight, its rewards, the price of falling
+  in it and Oren's odds are unchanged. A daily trial draws it from the day. An old save's waiting portals stay
+  open until the Last Portal, as they did; with two of them, no more are offered.
+
+| Offered in a run (40,000 runs to trial VI each) | None | One | Two | Three | Four | Average |
+|---|---|---|---|---|---|---|
+| No corrupted boons | 0% | 27% | 50% | 21% | 3% | 2.0 |
+| One from the start | 0% | 14% | 47% | 33% | 6% | 2.3 |
+| Two from the start | 0% | 6% | 38% | 43% | 13% | 2.6 |
+| Three from the start | 0% | 2% | 24% | 50% | 24% | 3.0 |
+
+Code: the roll is in `js/run.js` (`corruptChance`, `rollCorruption`, `openCorrupt`, `closeCorrupt`), the rest in `js/rest.js`
+("the corrupted portal grows").
+
+**Checked** (`tools/road-check.js`): `part=rules`, 30 checks, played on the road itself; `part=odds`, the table above, by
+the game's own roll; `part=real`, a run left and continued from its save, then the portal entered by the button and the
+fight ended through the game's own victory code (the boss's death is set, not fought for); `shot=way` and `shot=old`,
+stills. `finals-check.js` and `forms-check.js` (`part=crowns`) still pass. **Not checked:** the sounds by ear, how it
+feels to play, and the Japanese by a reader of it.
 
 ## The older costumes as full skins (v3.5e)
 
@@ -3940,6 +3977,9 @@ names the next foe, because you pick it.
 **The seventh portal** stands at the far end, taller than the others, with six sockets round its
 arch that light as you beat each boss. It is dormant: the final fight is still to come. Once all six
 are beaten it stirs, with a pale light behind a crack in it, but it does not open (not yet).
+
+(Since v3.5f these are found down a corrupted way at a fork, and close at the next trial: see v3.5f above. The fight
+and its rewards are as below.)
 
 **Corrupted portals.** After a normal victory there is a 30% chance that the portal of a boss you
 have already beaten turns **corrupted** (never the one just beaten, at most two waiting at once, each
