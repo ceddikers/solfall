@@ -270,6 +270,7 @@ G.i18n.add({
   'Rest here: one more health for the run.': 'ここで休む：このランの間、体力+1。',
   'Motes left under a cairn: {0}.': '石積みの下に残されたモート：{0}。',
   'Give one health for the run. Take two boons.': 'このランの体力を1捧げ、恩寵をふたつ得る。',
+  'Give one health for the run. Take two boons. Mending costs more after.': 'このランの体力を1捧げ、恩寵をふたつ得る。以後、回復の値段が上がる。',
   'Drink: Dawnbreak is full for the next trial.': '飲む：次の試練で暁光が満タンになる。',
   'Win the next trial hit twice or less: {0} Motes.': '次の試練を被弾2回以下で勝てば、{0}モート。',
   'Made. It is paid on the road after the next trial.': '賭けは成立。次の試練の後、道で支払われる。',

@@ -50,7 +50,7 @@
   U.init = function () {
     for (const id of ['hud', 'hp', 'ember', 'mend', 'timer', 'bfill', 'bchip', 'pfill', 'bphase', 'card', 'callout',
       'hint', 'lowhp', 'lbTop', 'lbBot', 'diffNote', 'bestLine', 'ver', 'deadLead', 'deadFill', 'deadStats',
-      'pauseBoons', 'boons', 'trial', 'winOver', 'winPick', 'winCards', 'heroName', 'heroCards', 'relicCards', 'relicOver',
+      'boons', 'trial', 'winOver', 'winPick', 'winCards', 'heroName', 'heroCards', 'relicCards', 'relicOver',
       'deadTip', 'winStats', 'winBest', 'gradeLetter', 'gradeTitle', 'gradeSub', 'stage',
       'practiceOver', 'keyList', 'resetItem', 'movesOver', 'movesTitle', 'movesBody', 'movesFoot', 'ult', 'ultFill', 'ultKey',  'flow', 'flowRank', 'flowFill', 'omen', 'shardCount', 'shrineLead', 'shrineList', 'shrineTrophies', 'rerollItem', 'featsLead', 'featsBody', 'featsTabs', 'helpBody', 'helpTabs', 'fountainLead', 'fountainList', 'smithLead', 'smithList', 'merchLead', 'merchList', 'items', 'item0', 'item1', 'item2', 'motes', 'moteCount', 'continueItem', 'quickItem', 'deadRecap', 'winRecap', 'dailyItem', 'journalTabs', 'journalBody']) el[id] = $(id);
     el.segs = Array.from(document.querySelectorAll('#ember .seg'));
@@ -643,20 +643,8 @@
     el.bestLine.textContent = depth
       ? G.T('{0}: deepest trial {1}', G.diff().name, G.roman(depth)) + (best ? G.T(' · fastest first trial {0} ({1})', U.fmtTime(best.time), best.grade) : '')
       : G.T('No victory on {0} yet', G.diff().name);
-    const held = G.run.held(), relic = G.relicDef(G.run.relic);
     el.resetItem.textContent = G.T('Reset progress');
-    const omens = G.run.omens.map((id) => '<p><b>' + G.T('Omen: {0}', G.omenDef(id).name) + '</b> ' + G.omenDef(id).desc + '</p>').join('')
-      + (G.twist() && G.state === 'fight' && TWIST[G.boss.id] ? '<p><b>' + (G.ascLevel() >= 3 ? G.T('Ascension: its own way') : G.T('Roused')) + '</b> ' + TWIST[G.boss.id] + '</p>' : '') // (v3.0c)
-      + (G.state === 'fight' && G.aspects.current() ? '<p><b>' + esc(G.aspects.current().name) + '</b> ' + esc(G.aspects.current().desc) + '</p>' : ''); // (v3.2f)
-    el.pauseBoons.innerHTML = (held.length || relic || omens)
-      ? '<h3>' + G.T('{0}’s run · {1}', G.hero().name, G.diff().name) + '</h3>' + omens
-        + (relic ? '<p><b>' + esc(G.relics.title(relic.id)) + '</b> ' + G.relics.html(relic.id, { next: true }) + '</p>' : '')
-        + (G.run.extraRelics || []).map((id) => G.relicDef(id)).filter(Boolean).map((r) => '<p><b>' + esc(G.relics.title(r.id)) + '</b> ' + G.relics.html(r.id) + ' <i>' + (r.id === 'hilt' ? G.T('(his gift, for this run)') : G.T('(from a corrupted portal)')) + '</i></p>').join('')
-        + G.run.crownSets().map((s) => '<p class="crownline" style="--tagc:' + G.SETS[s].css + '"><b>' + G.T('Crown · {0}', G.SETS[s].crown) + '</b> ' + esc(G.SETS[s].crownDesc) + '</p>').join('')
-        + G.run.duos().map((d) => '<p class="crownline" style="--tagc:#ffaadc"><b>' + G.T('Duo · {0}', esc(d.name)) + '</b> <i>' + d.of.map((s) => G.SETS[s].name).join(' + ') + G.T('.') + '</i> ' + esc(d.desc) + '</p>').join('')
-        + held.map((h) => '<p' + (h.def.cursed ? ' class="cursed"' : '') + '><b>' + h.def.name + (h.n > 1 ? ' ×' + h.n : '') + '</b> ' + (h.def.set ? '<i>' + G.SETS[h.def.set].name + ' · ' + G.SLOT_NAMES[h.def.slot] + G.T('.') + '</i> ' : '') + esc(h.def.desc) + U.pairNote(h.def)
-          + (h.def.cursed ? (G.bane(h.def.id) ? '<span class="bane">' + esc(h.def.bane) + '</span>' : ' <i>' + G.T('(cleansed)') + '</i>') : '') + '</p>').join('')
-      : '';
+    // (v3.5g) the pause menu no longer lists the run's boons: with enough of them it pushed Quit to title off the screen
   };
 
   // ------------------------------------------------------------------ in-fight display

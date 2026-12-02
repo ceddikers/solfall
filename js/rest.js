@@ -88,7 +88,7 @@
   }
   function places() {
     const out = [{ id: 'fire', x: FIRE_X, reach: 90, top: 150 }].concat(altars());
-    if (!R().runWon()) out.push({ id: 'merchant', x: MERCH_X, reach: 60, top: 196 }); // (v2.9k: motes.js)
+    if (!R().runWon() && G.motes.here()) out.push({ id: 'merchant', x: MERCH_X, reach: 60, top: 196 }); // (v2.9k: motes.js)
     if (G.run.rerolls > 0 && REST.taken < 0 && G.run.offerKind === 'boon' && G.run.offer.length) out.push({ id: 'stone', x: STONE_X, reach: 60, top: 190 });
     out.push({ id: 'fountain', x: FOUNT_X, reach: 70, top: 200 });
     out.push(...ways());
@@ -570,7 +570,7 @@
     corrupt: G.T('No meeting. A corrupted boss waits, for a second relic. It closes at your next trial.'),
     camp: G.T('Rest here: one more health for the run.'),
     cache: G.T('Motes left under a cairn: {0}.', CACHE()),
-    blood: G.T('Give one health for the run. Take two boons.'),
+    blood: G.T('Give one health for the run. Take two boons. Mending costs more after.'),
     spring: G.T('Drink: Dawnbreak is full for the next trial.'),
     wager: G.T('Win the next trial hit twice or less: {0} Motes.', WAGER_PAY),
     fortune: G.T('Turn one of three cards: a boon, Motes, or a corrupted boon.'),
@@ -626,7 +626,7 @@
     else if (ev.kind === 'cache') { got = G.T('+{0} Motes', G.motes.add(CACHE())); G.audio.play('segment'); }
     else if (ev.kind === 'blood') {
       if (p.maxHp <= 2) { G.audio.play('empty'); say(G.T('You have too little to give')); return; }
-      run.bonusHp = (run.bonusHp || 0) - 1;
+      run.bonusHp = (run.bonusHp || 0) - 1; run.thorns = (run.thorns || 0) + 1; // (v3.5g: Mending costs more after, motes.js)
       const names = [];
       for (let i = 0; i < 2; i++) { const was = run.crownSets(), dw = run.duos(), b = run.freeBoon(); if (b) { names.push(b.name); crowned(was); duoed(dw); } }
       if (!names.length) names.push(G.T('+{0} Motes', G.motes.add(60)));
@@ -1513,7 +1513,7 @@
   // (v2.9k) the road merchant: hooded, sitting on a crate beside a tall pack hung with glass jars of
   // Motes, a lantern on a pole over him. He nods now and then; the jars glow and dim.
   function drawMerchant(ctx, t) {
-    if (R().runWon() || !seen(MERCH_X, 200)) return;
+    if (R().runWon() || !G.motes.here() || !seen(MERCH_X, 200)) return;
     const { poly, glow, pool, STONE2, DARK, RIM } = paint, x = MERCH_X, C = G.motes.COL, on = REST.near && REST.near.id === 'merchant';
     const nod = Math.pow(Math.max(0, Math.sin(t * 0.7)), 12) * 4;
     // the lantern on its pole

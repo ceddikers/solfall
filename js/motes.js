@@ -206,9 +206,13 @@
   // Each road: mending, two boons and two consumables. Health is whole at the start of every fight, so
   // mending here is one more health for the rest of the run (player.js reads R.bonusHp): 60, then 90,
   // twice a run at most.
-  MO.BOON_PRICE = 75;
+  // (v3.5g: a friend found the Thorn Altar's health bought straight back here. Mending is 80, then 120, and 50
+  // more for each health given at the Thorn Altar; a boon is 90. He is on two roads in three, not every one.)
+  MO.BOON_PRICE = 90;
   MO.MENDS = 2;
-  MO.mendCost = () => 60 + 30 * (R().mendsBought || 0);
+  MO.HERE = 2 / 3;
+  MO.mendCost = () => 80 + 40 * (R().mendsBought || 0) + 50 * (R().thorns || 0);
+  MO.here = () => { const m = R().merch; return !m || !m.away; };
   MO.rollStock = function () {
     const r = R(), ids = (r.offer || []).map((b) => b.id);
     const pool = G.BOONS.filter((b) => G.boon(b.id) < b.max && !ids.includes(b.id) && (!b.heroes || b.heroes.includes(r.hero)) && G.boonOpen(b)
@@ -216,7 +220,7 @@
     let sw = r.offer ? r.offer.some((b) => b.sw) : false; // (v3.4e: one boon for changing weapon on a road at most)
     const boons = G.shuffle(pool.slice()).filter((b) => !b.sw || (!sw && (sw = true))).slice(0, 2).map((b) => b.id);
     const items = G.shuffle(G.ITEMS.map((i) => i.id)).slice(0, 2);
-    r.merch = { boons, items, sold: [] };
+    r.merch = { boons, items, sold: [], away: r.trial > 1 && Math.random() > MO.HERE };
     return r.merch;
   };
   // the rows the merchant shows: { kind, id, name, desc, price, sold, why }

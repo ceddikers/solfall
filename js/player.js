@@ -1634,7 +1634,12 @@
           const hx = mouthX(), hy = mouthY();
           snd('focus', { n: m });
           G.fx.glint(hx, hy, m >= 3 ? 34 : 14 + 6 * m, m >= 3 ? GOLD : HOT, m >= 3 ? 0.3 : 0.16);
-          if (m >= 3) { P.ripe = 0; P.cold = false; G.fx.ring(hx, hy, { r0: 8, r1: 60, life: C.TRUE_WIN, color: GOLD, width: 4 }); G.fx.light(hx, hy, 150, GOLD, 0.3, C.TRUE_WIN); }
+          if (m >= 3) {
+            P.ripe = 0; P.cold = false; G.fx.ring(hx, hy, { r0: 8, r1: 60, life: C.TRUE_WIN, color: GOLD, width: 4 }); G.fx.light(hx, hy, 150, GOLD, 0.3, C.TRUE_WIN);
+            // (v3.5g: asked "was there an indicator" for the charged draw: a gold ring round the whole hero and a spray of sparks)
+            G.fx.ring(P.x, P.y - 22, { r0: 30, r1: 120, life: 0.3, color: GOLD, width: 3 });
+            G.fx.burst(P.x, P.y - 22, { n: 12, kind: 'spark', color: GOLD, speed: [160, 360], life: [0.2, 0.4], size: [1.4, 2.6], len: 0.05 });
+          } else G.fx.ring(P.x, P.y - 22, { r0: 12, r1: 38 + 10 * m, life: 0.16, color: HOT, width: 2 });
         }
         P.atkBuf = 0;
         return;

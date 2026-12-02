@@ -119,6 +119,26 @@ hero (`tools/feel-check.js`).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
 
+## A friend's first win (v3.5g)
+
+A friend won a Merciless run with Eos on their first try of the day and sent notes. What changed:
+
+- **The pause menu** no longer lists the run's boons. With enough of them it pushed Quit to title off the screen.
+  The boon chips on the fight screen still say what each does when the pointer rests on one.
+- **The Thorn Altar and the merchant**: the friend gave a health at the Thorn Altar for two boons and bought it
+  straight back from the merchant. Now Mending is 80, then 120 (was 60, then 90), and 50 more for each health given
+  at the Thorn Altar this run; the altar says so. A boon from him is 90 (was 75). He is on two roads in three, not
+  every one (always on the first).
+- **The Leviathan** (the friend and another player both said they dislike the fight): high water drags less (it took
+  back 36% of each step, now 22%), and the maelstrom pulls less (82 ± 26 a second, now 64 ± 20). Its attacks and
+  health are unchanged. Why they dislike it was not said, so this is a guess at what makes it a slog.
+- **Eos's charge**: asked whether there was any sign the charged draw was ready. Each mark now puts a small ring round
+  him, and the third (the True Draw moment) a big gold ring and a spray of sparks round his whole body, not only the
+  glow at the sheath.
+
+Left as they were: Sol's top-platform rule (finding it is the point) and the ranged string boon firing in four
+directions.
+
 ## The corrupted way (v3.5f)
 
 Asked: "i think there should be a different calc to get the corrupted portal now", as the old one took no notice of the

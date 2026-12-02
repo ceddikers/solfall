@@ -3674,13 +3674,13 @@
     // high water drags at the legs (a dash is untouched): pull back part of what the hero moved this frame
     if (fighting && flooded() && !P.plat && P.y > sea.y - 6 && P.dashT <= 0) {
       const moved = P.x - B.lastPX;
-      if (Math.abs(moved) < 40) P.x = G.clamp(P.x - moved * 0.36, WL + 13, WR - 13);
+      if (Math.abs(moved) < 40) P.x = G.clamp(P.x - moved * 0.22, WL + 13, WR - 13); // (v3.5g: 0.36; friends found the fight a slog)
     }
     B.lastPX = P.x;
     // the maelstrom's current pulls towards the eye (not on the rocks)
     let wind = 0;
     if (live && V.k > 0.5 && !P.plat && P.y > FLOOR - 120) {
-      const dx = V.x - P.x, pull = (82 + 26 * Math.sin(G.t * 0.9)) * (B.pullK == null ? 1 : B.pullK);
+      const dx = V.x - P.x, pull = (64 + 20 * Math.sin(G.t * 0.9)) * (B.pullK == null ? 1 : B.pullK);
       wind = G.sign(dx) * pull * G.clamp(Math.abs(dx) / 140, 0, 1) * (P.onGround ? 1 : 0.15);
     }
     // the undertow (corrupted): the black water runs to its jaws and drags the hero with it. In the
