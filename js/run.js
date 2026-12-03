@@ -194,7 +194,7 @@
     { id: 'splitarrow', name: 'Splitting Arrow', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'The heavy arrow splits into three where it first strikes.' },
     { id: 'glide', name: 'Moonglide', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'Hold the attack in the air and you fall slowly while you fire.' },
     { id: 'drift', name: 'Drifting Step', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'You can walk slowly while you draw the yumi.' }, // (v3.4a)
-    { id: 'steady', name: 'Steady Draw', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'The yumi draws 30% faster.' }, // (v3.5k)
+    { id: 'steady', name: 'Steady Draw', tag: 'Signature', max: 1, heroes: ['lune'], desc: 'The yumi draws 20% faster.' }, // (v3.5k)
     // (v3.0d) each hero's own boon, from Ascension +4 beaten with them
     { id: 'twinstar', name: 'Twin Stars', tag: 'Signature', max: 1, heroes: ['vesper'], asc: 4, desc: 'A second Star Lance trails the first, at half strength.' },
     { id: 'starborn', name: 'Starborn', tag: 'Signature', max: 1, heroes: ['aster'], asc: 4, desc: 'Starfall reaches 30% further, and one that strikes gives back half a segment of Starlight.' },

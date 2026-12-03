@@ -123,32 +123,39 @@ Not done: touch controls, a colour-blind alternative to red-orange warnings, gam
 
 From the friend's notes after a Merciless win with Lune: the yumi "you almost never have the time to get your charge
 off", so the fight becomes spamming the tap, and "if you were gonna do that you can just do with the default weapon".
-Asked: keep the draw time, make the full draw worth it, add boons that make the draw faster, and (since you can switch)
-let one raise how many bow arrows can stay in. The friend added that more stagger would work as well as more damage.
-- **The full draw hits harder** (asked: "a flat 25% damage increase for full charge"): everything a full draw does is
-  25% more (`KY_FULL_K`); a tap and a partial draw are as they were. A full draw at middle range: 135 to the Assassin,
-  145 to the Knight, 195 to the Leviathan (107, 115 and 155 before). The draw still takes 1.4 s.
+Asked first: keep the draw time, make the full draw worth it, add boons that make the draw faster, and (since you can
+switch) let one raise how many bow arrows can stay in. The friend added that more stagger would work as well as more
+damage. Then a flat 25% for a full draw was tried, then a draw half as long; both bot-tested below. Chosen: a draw a
+quarter shorter, with no extra damage.
+- **The draw is shorter**: 1.05 s to the full, not 1.4. What a drawn arrow does is unchanged (a full draw at middle
+  range: 107 to the Assassin, 115 to the Knight, 155 to the Leviathan).
 - **The full draw staggers more**: its one blow counts 0.92 of the arrow's whole damage towards stagger, not 0.6 (about
   3.3 ordinary hits, not 2.2). A partial draw is unchanged. More staggers mean more openings to draw in.
-- **Steady Draw** (Lune's own boon, offered once the yumi is open): the yumi draws 30% faster (0.98 s).
-- **Deep Quiver** (Lune's switching boon): the yumi draws 20% faster (1.12 s), and with the bow 4 more arrows stay in the
-  foe (16, or 24 with Full Quiver). With Steady Draw too, a full draw takes 0.78 s; with two Quick Hands as well, 0.52 s.
+- **Steady Draw** (Lune's own boon, offered once the yumi is open): the yumi draws 20% faster (0.84 s).
+- **Deep Quiver** (Lune's switching boon): the yumi draws 20% faster (0.84 s), and with the bow 4 more arrows stay in the
+  foe (16, or 24 with Full Quiver). With both, a full draw takes 0.67 s; with two Quick Hands as well, 0.43 s.
 - **The arrow count** (asked: "a counter for it instead of taking a rough guess"): by the Starlight bar, how many of
   her arrows stand in the foe and how many can (`7/12`). It shows only while some are in, and turns gold at the most,
   when a Moon Burst does the most. With Moonthread it also shows while the yumi is out.
 
-Bots (`tools/clear-page.js`, Lune, every boss at Standard trials I, III and V, 105 fights each, damage a second and wins):
+Bots (`tools/clear-page.js`, Lune, every boss at Standard trials I, III and V, 105 fights each, damage a second and wins;
+every row but "before" has the stronger stagger):
 
 | | No boons | With boons |
 |---|---|---|
 | Bow | 39.7, 37% | 49.3, 52% |
-| Yumi, before | 42.9, 34% | 57.1, 45% |
-| Yumi, now | 55.9, 37% | 68.1, 55% |
+| Yumi, before (1.4 s) | 42.9, 34% | 57.1, 45% |
+| 1.4 s, full draw 25% stronger | 55.9, 37% | 68.1, 55% |
+| **1.05 s (chosen)** | **57.4, 43%** | **76.7, 63%** |
+| 1.05 s, full draw 25% stronger | 73.9, 56% | 87.3, 72% |
+| 0.7 s | 80.2, 63% | 96.9, 84% |
+| 0.7 s, full draw 25% stronger | 93.8, 69% | 119.0, 82% |
 
-The yumi is now about 40% ahead of the bow for the bot, against about 10% before (about 6 points of that from the stagger). The bot takes a full draw on two shots
-in three and is rarely caught drawing, which is just what a person finds hard, so it gains far more from a stronger
-full draw than a person will. Wins rose less than damage: what kills the bot is still being caught (Kairo and the Wolf). Checked
-by `tools/kyudo-check.js?part=v35k` (draw times, the boons offered, the arrow caps, the count shown, lit and hidden).
+A shorter draw is worth far more than a stronger one: at 1.05 s the bot looses 21 arrows a minute, not 18, three in four
+of them full (two in three before), and is caught kneeling less, so it wins more for the same damage. The yumi is now
+about 45% ahead of the bow for the bot, against about 10% before. The bot is rarely caught drawing, which is just what a
+person finds hard, so a person will gain less. Runs with boons vary by several points (the boons are random). Checked by
+`tools/kyudo-check.js?part=v35k` (draw times, the boons offered, the arrow caps, the count shown, lit and hidden).
 
 ## Late runs, the Leviathan, Aster's and Lune's own switching boons (v3.5j)
 
@@ -303,7 +310,7 @@ playstyle with big attacks", an arrow that grows with the charge, that passes th
 longer it is inside, with a vortex; "distance and charge length are most vital". Code: "the yumi" in `js/player.js`
 (numbers: `KY_` in its constants), drawing and sounds in `js/kyudo.js`.
 
-- **Drawing.** Hold the attack: 1.4 s to the full, and it can be held there. The arrow grows all the way. She cannot
+- **Drawing.** Hold the attack: 1.4 s to the full (1.05 s since v3.5k), and it can be held there. The arrow grows all the way. She cannot
   walk or jump while drawing. **Dashing keeps the draw** (it does not grow during the dash; let go mid-dash and it is
   loosed at its end). Being hit loses it. In the air she falls as usual. A hold under 0.2 s is a quick shot for 9
   that passes through nothing.
@@ -316,7 +323,7 @@ longer it is inside, with a vortex; "distance and charge length are most vital".
   She kneels to draw, and its foot rests on the floor. What can hit her does not change, but the arrow leaves her
   lower (35 px up, not 51).
 - **Boring through.** A drawn arrow hits once on its way in (14 to 43 by charge), then slows and hurts every 0.07 s
-  while any of it is inside (4 to 8 each, at most 3 to 14 times). Since v3.5k a full draw does 25% more, all of it. At the full, about 8 ticks on the Assassin, 9 on
+  while any of it is inside (4 to 8 each, at most 3 to 14 times). At the full, about 8 ticks on the Assassin, 9 on
   the Knight and 14 on the Leviathan.
 - **Distance** multiplies all of it: x0.65 within 140 px, x1 at 420, x1.3 from 800. Long Reach counts her as 30%
   further off. A full draw does 73 to 144 to the Knight and 98 to 194 to the Leviathan, near to far.

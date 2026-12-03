@@ -134,7 +134,7 @@ window.PAGE = async function (q) {
     const times = {};
     for (const [k, b] of [['none', {}], ['steady', { steady: 1 }], ['deepq', { deepq: 1 }], ['both', { steady: 1, deepq: 1 }], ['both + 2 Quick Hands', { steady: 1, deepq: 1, quick: 2 }]]) { for (const z in own) delete own[z]; Object.assign(own, b); times[k] = drawTime(); }
     note('full draw: ' + Object.keys(times).map((k) => k + ' ' + times[k].toFixed(2) + ' s').join(', '));
-    say(Math.abs(times.none - 1.4) < 0.02 && Math.abs(times.steady - 0.98) < 0.02 && Math.abs(times.deepq - 1.12) < 0.02 && Math.abs(times.both - 0.784) < 0.02, 'draw times: 1.4, 0.98 with Steady Draw, 1.12 with Deep Quiver, 0.78 with both');
+    say(Math.abs(times.none - 1.05) < 0.02 && Math.abs(times.steady - 0.84) < 0.02 && Math.abs(times.deepq - 0.84) < 0.02 && Math.abs(times.both - 0.672) < 0.02, 'draw times: 1.05, 0.84 with Steady Draw or Deep Quiver, 0.67 with both');
     for (const z in own) delete own[z];
     say(!!G.boonOpen(G.boonDef('steady')) && !!G.boonOpen(G.boonDef('deepq')), 'both are offered with the yumi open');
     const f = shoot(1.7, 500); G.boss.staggered = false; const h = shoot(1.0, 500);

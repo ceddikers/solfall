@@ -32,13 +32,12 @@
     // of distance and multiple). KY_BORE: its speed inside. The most ticks
     // are only for a long way through (a full draw gives a thin foe about 8, a broad one all 14). Under the Moonlit
     // Arrow: KY_MOON times the damage, KY_MOON_SLOW times as fast inside, and up to KY_MOON_N more ticks.
-    KY_FULL: 1.4, KY_TAP: 0.2, KY_TAP_DMG: 9, KY_IN: [14, 43], KY_TICK: [4, 8], KY_MAX: [3, 14], KY_GAP: 0.07,
+    KY_FULL: 1.05, KY_TAP: 0.2, KY_TAP_DMG: 9, KY_IN: [14, 43], KY_TICK: [4, 8], KY_MAX: [3, 14], KY_GAP: 0.07, // (v3.5k: KY_FULL 1.4; asked, the draw was too long to get off. 0.7 and a 25% stronger full draw were tried: far too strong)
     KY_BORE: [620, 300], KY_FAR: [[140, 0.65], [420, 1], [800, 1.3]], KY_MOON: 1.25, KY_MOON_N: 5, KY_MOON_SLOW: 0.72, KY_GAIN: [6, 26], KY_WALK: 0.3,
     // (v3.5k) KY_STAG: how much of a drawn arrow's whole damage its one blow staggers for, short of the full and at it
     // (0.6 both before: a full draw was about 2.2 hits' stagger, now about 3.3). KY_STEADY: Steady Draw's draw time,
     // KY_DEEP: Deep Quiver's draw time and the arrows more it lets stay in the foe.
-    // KY_FULL_K: (v3.5k) a full draw does this much more, all of it (asked: "a flat 25% damage increase for full charge").
-    KY_STAG: [0.6, 0.92], KY_STEADY: 0.7, KY_DEEP: [0.8, 4], KY_FULL_K: 1.25,
+    KY_STAG: [0.6, 0.92], KY_STEADY: 0.8, KY_DEEP: [0.8, 4],
     // With the string drawn, a dash on the ground is a roll (asked: "a repositioning roll"): further and slower than
     // a dash, quick at first. It is covered but for its very end (ROLL_IFR; at a dash's 0.24 s the bot was hit coming
     // out of it, and won 27%, not 40%). Rolled over and over that covers 46% of the time, a dash 48%. ROLL_V: its
@@ -1204,7 +1203,7 @@
 
   function looseYumi(q) {
     const k = yumiK(q), tap = q.t < C.KY_TAP, full = k >= 1, moon = P.moon && !tap, mix = (p) => G.lerp(p[0], p[1], k);
-    const { dx, dy } = q, m = weaponMult(full) * (moon ? C.KY_MOON * spec() : 1) * (full ? C.KY_FULL_K : 1), sp = G.lerp(1350, 1750, k), kneel = kneeling(P), x = P.x + dx * 24, y = yumiY(q) + dy * 24;
+    const { dx, dy } = q, m = weaponMult(full) * (moon ? C.KY_MOON * spec() : 1), sp = G.lerp(1350, 1750, k), kneel = kneeling(P), x = P.x + dx * 24, y = yumiY(q) + dy * 24;
     P.kyu = null;
     P.atk = { kind: 'shot', idx: full ? 2 : 0, heavy: full, yumi: tap ? 0 : k, kneel, t: 0, dur: tap ? 0.14 : 0.2 + 0.1 * k, a0: 0, a1: 0, dx, dy, dir: P.facing, swung: true };
     P.atkCd = (tap ? 0.36 : 0.4) * haste();
