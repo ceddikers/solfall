@@ -125,9 +125,9 @@ From the friend's notes after a Merciless win with Lune: the yumi "you almost ne
 off", so the fight becomes spamming the tap, and "if you were gonna do that you can just do with the default weapon".
 Asked: keep the draw time, make the full draw worth it, add boons that make the draw faster, and (since you can switch)
 let one raise how many bow arrows can stay in. The friend added that more stagger would work as well as more damage.
-- **The full draw hits harder.** The way in goes from 43 to 54 at the full and each tick from 8 to 10 (a tap is still 9;
-  a partial draw gains less). A full draw at middle range: 136 to the Assassin, 146 to the Knight, 195 to the Leviathan
-  (107, 115 and 155 before). The draw still takes 1.4 s.
+- **The full draw hits harder** (asked: "a flat 25% damage increase for full charge"): everything a full draw does is
+  25% more (`KY_FULL_K`); a tap and a partial draw are as they were. A full draw at middle range: 135 to the Assassin,
+  145 to the Knight, 195 to the Leviathan (107, 115 and 155 before). The draw still takes 1.4 s.
 - **The full draw staggers more**: its one blow counts 0.92 of the arrow's whole damage towards stagger, not 0.6 (about
   3.3 ordinary hits, not 2.2). A partial draw is unchanged. More staggers mean more openings to draw in.
 - **Steady Draw** (Lune's own boon, offered once the yumi is open): the yumi draws 30% faster (0.98 s).
@@ -143,10 +143,9 @@ Bots (`tools/clear-page.js`, Lune, every boss at Standard trials I, III and V, 1
 |---|---|---|
 | Bow | 39.7, 37% | 49.3, 52% |
 | Yumi, before | 42.9, 34% | 57.1, 45% |
-| Yumi, more damage only | 54.5, 37% | |
-| Yumi, now | 56.8 to 58.8, 40 to 46% (two runs) | 72.0, 47% |
+| Yumi, now | 55.9, 37% | 68.1, 55% |
 
-The yumi is now about 45% ahead of the bow for the bot, against about 10% before. The bot takes a full draw on two shots
+The yumi is now about 40% ahead of the bow for the bot, against about 10% before (about 6 points of that from the stagger). The bot takes a full draw on two shots
 in three and is rarely caught drawing, which is just what a person finds hard, so it gains far more from a stronger
 full draw than a person will. Wins rose less than damage: what kills the bot is still being caught (Kairo and the Wolf). Checked
 by `tools/kyudo-check.js?part=v35k` (draw times, the boons offered, the arrow caps, the count shown, lit and hidden).
@@ -316,8 +315,8 @@ longer it is inside, with a vortex; "distance and charge length are most vital".
 - **Kneeling** (asked, with a photograph of kyudo archers). Standing, the bow is carried tipped, clear of the floor.
   She kneels to draw, and its foot rests on the floor. What can hit her does not change, but the arrow leaves her
   lower (35 px up, not 51).
-- **Boring through.** A drawn arrow hits once on its way in (14 to 54 by charge; 43 before v3.5k), then slows and hurts every 0.07 s
-  while any of it is inside (4 to 10 each, 8 before v3.5k; at most 3 to 14 times). At the full, about 8 ticks on the Assassin, 9 on
+- **Boring through.** A drawn arrow hits once on its way in (14 to 43 by charge), then slows and hurts every 0.07 s
+  while any of it is inside (4 to 8 each, at most 3 to 14 times). Since v3.5k a full draw does 25% more, all of it. At the full, about 8 ticks on the Assassin, 9 on
   the Knight and 14 on the Leviathan.
 - **Distance** multiplies all of it: x0.65 within 140 px, x1 at 420, x1.3 from 800. Long Reach counts her as 30%
   further off. A full draw does 73 to 144 to the Knight and 98 to 194 to the Leviathan, near to far.
