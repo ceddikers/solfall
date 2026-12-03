@@ -523,13 +523,13 @@
     G.player.drawShadow(ctx);
     // the Warden looms behind the platforms; the duelling bosses stand among them.
     // A boss that has just been struck shivers for the length of the hit-freeze.
-    if (!G.boss.kit) drawBoss();
+    if (!G.boss.kit) { G.drawShotsBehind(ctx); drawBoss(); }
     F.drawSmoke(ctx);
     G.hazards.draw(ctx, 'under');
     G.arena.drawPlatforms(ctx);
     if (G.inCamp()) G.hub.draw(ctx);
     if (G.state === 'rest') G.rest.draw(ctx);
-    if (G.boss.kit) drawBoss();
+    if (G.boss.kit) { G.drawShotsBehind(ctx); drawBoss(); }
     G.moments.draw(ctx);
     G.sets.draw(ctx);
     G.relics.draw(ctx);

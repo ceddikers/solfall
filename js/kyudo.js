@@ -99,29 +99,63 @@
   }
 
   // an arrow in flight, or boring through a foe (s.open: how far its vortex has opened, 0 to 1)
-  KY.drawShot = function (ctx, s, col, hot, worn) {
-    const dark = worn === true;
+  // (v3.5h) pass: 'back' is the arrow itself, drawn behind the foe while it is inside one (s.was), so the foe's own
+  // body hides what is in it and only the tail and head stick out; 'front' is the rest (the torn air, the vortex)
+  KY.drawShot = function (ctx, s, col, hot, worn, pass) {
+    const dark = worn === true, back = pass !== 'front', front = pass !== 'back';
     const z = KY.size(s.k, s.moon), c = s.moon ? MOON : s.full ? GOLD : col, a = Math.min(1, s.t / 0.03 + 0.4);
+    if (pass === 'front' && s.at) through(ctx, s, z, c, hot, worn);
     ctx.save();
     ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
     ctx.globalAlpha = a;
-    if (!s.tap) glow(ctx, c, -z.len * 0.3, 0, z.th * 2.6, dark ? 0.22 : 0.4);
+    if (back && !s.tap) glow(ctx, c, -z.len * 0.3, 0, z.th * 2.6, dark ? 0.22 : 0.4);
     // the air it leaves torn behind it, longer the faster it goes
-    if (!dark) {
+    if (front && !dark) {
       ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       ctx.strokeStyle = G.rgba(c, 0.3); ctx.lineWidth = z.th * 0.7;
       line(ctx, [-z.len - 60 * s.sp * (0.4 + s.k) * Math.min(1, s.t * 14), 0, -z.len * 0.5, 0]);
     }
-    if (s.vort > 0.02) { // (it stays in the foe while the arrow goes on through it: s.back is how far behind the head)
+    if (front && s.vort > 0.02) { // (it stays in the foe while the arrow goes on through it: s.back is how far behind the head)
       ctx.save(); ctx.translate(-(s.back || 0), 0);
-      vortex(ctx, (26 + 58 * s.k) * (s.moon ? 1.35 : 1), c, hot, s.t, smooth(s.vort), worn);
+      vortex(ctx, (16 + 34 * s.k) * (s.moon ? 1.3 : 1), c, hot, s.t, smooth(s.vort), worn);
       ctx.restore();
     }
-    shaft(ctx, z.len, s.tap ? 3.2 : z.th * 0.66, c, hot, worn);
-    if (!s.tap) threads(ctx, z.len, z.th * 1.15, dark ? UV : c, s.t, 0.35 + 0.65 * s.k, s.moon ? 4 : s.k > 0.6 ? 3 : 2);
-    if (s.moon) crescent(ctx, -z.len * 0.34, 0, z.th * 1.15, s.t * 5, dark, 0.8);
+    if (back) {
+      shaft(ctx, z.len, s.tap ? 3.2 : z.th * 0.66, c, hot, worn);
+      if (!s.tap) threads(ctx, z.len, z.th * 1.15, dark ? UV : c, s.t, 0.35 + 0.65 * s.k, s.moon ? 4 : s.k > 0.6 ? 3 : 2);
+      if (s.moon) crescent(ctx, -z.len * 0.34, 0, z.th * 1.15, s.t * 5, dark, 0.8);
+    }
     ctx.restore();
   };
+
+  // (v3.5h) run through: drawn behind the foe ('back'), the arrow is hidden by its body; here, over it, go the parts of it
+  // outside the foe's middle (the head out of its back, the tail in front) and a wound of light where it goes in and out
+  function through(ctx, s, z, c, hot, worn) {
+    const b = s.at, ang = Math.atan2(s.vy, s.vx), ux = Math.cos(ang), uy = Math.sin(ang), m = 0.7; // (m: how much of the box is its body)
+    const L = b.cx - b.hw * m, R = b.cx + b.hw * m, T = b.cy - b.hh * m, Bm = b.cy + b.hh * m;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(s.x - 600, s.y - 600, 1200, 1200); ctx.rect(L, T, R - L, Bm - T); ctx.clip('evenodd');
+    ctx.translate(s.x, s.y); ctx.rotate(ang);
+    shaft(ctx, z.len, z.th * 0.66, c, hot, worn);
+    if (worn !== true) threads(ctx, z.len, z.th * 1.15, c, s.t, 0.35 + 0.65 * s.k, s.moon ? 4 : s.k > 0.6 ? 3 : 2);
+    ctx.restore();
+    // where the line of it crosses the body's edges, while some of it is on that side
+    if (worn === true || Math.abs(ux) < 0.2) return;
+    const tail = s.x - ux * z.len, edge = [ux > 0 ? L : R, ux > 0 ? R : L];
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    edge.forEach((ex, i) => {
+      const on = i === 0 ? (tail - ex) * ux < 0 : (s.x - ex) * ux > 0; // (the tail still out in front; the head out of its back)
+      if (!on) return;
+      const ey = s.y + (ex - s.x) * uy / ux, r = z.th * (i ? 1.5 : 1.1), fl = 0.75 + 0.25 * Math.sin(s.t * 60 + i * 2);
+      glow(ctx, i ? hot : c, ex, ey, r * 2.4, 0.55 * fl);
+      ctx.strokeStyle = G.rgba(i ? hot : c, 0.85 * fl); ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      for (let j = 0; j < 5; j++) { // torn edges, flung the way it goes (out of the back, wider)
+        const q = ang + (i ? 0 : Math.PI) + (j - 2) * (i ? 0.45 : 0.3) + Math.sin(s.t * 23 + j) * 0.12, l = r * (i ? 1.6 : 1) * (0.7 + 0.3 * ((j * 7 + Math.floor(s.t * 30)) % 3) / 2);
+        line(ctx, [ex + Math.cos(q) * r * 0.4, ey + Math.sin(q) * r * 0.4, ex + Math.cos(q) * l, ey + Math.sin(q) * l]);
+      }
+    });
+    ctx.restore();
+  }
 
   // a thin crescent moon
   function crescent(ctx, x, y, r, rot, dark, a) {

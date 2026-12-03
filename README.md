@@ -119,6 +119,14 @@ hero (`tools/feel-check.js`).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
 
+## Run through (v3.5h)
+
+Asked: "i want it to look like its going through it", of Lune's drawn arrow. While a drawn yumi arrow is inside a foe,
+the arrow is now drawn behind the foe's body, so the body hides it and only the tail (in front) and the head (out of
+the back) show, with a small wound of light where it goes in and where it comes out. The vortex is about 40% smaller
+(asked: "maybe a smaller vortex thing once its inside"). Pictures only: damage and timing are unchanged. A foe with a
+see-through or glowing body hides less of the arrow.
+
 ## A friend's first win (v3.5g)
 
 A friend won a Merciless run with Eos on their first try of the day and sent notes. What changed:

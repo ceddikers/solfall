@@ -1305,6 +1305,7 @@
     }
     const boring = !!at && s.n < s.max;
     s.sp += ((boring ? G.lerp(C.KY_BORE[0], C.KY_BORE[1], s.k) * (s.moon ? C.KY_MOON_SLOW : 1) / L : 1) - s.sp) * Math.min(1, dt * (boring ? 50 : 14));
+    s.at = at ? { cx: at.cx, cy: at.cy, hw: at.hw || at.r || 0, hh: at.hh || at.r || 0 } : null; // (v3.5h: drawn run through it)
     if (at) { const b = G.clamp((s.x - at.cx) * ux + (s.y - at.cy) * uy, 0, z.len); s.back = s.back == null ? b : s.back + (b - s.back) * Math.min(1, dt * 30); }
     s.vort += ((boring ? 1 : 0) - s.vort) * Math.min(1, dt * (boring ? 16 : 9));
     if (boring && (s.tt -= dt) <= 0) {
@@ -3081,11 +3082,16 @@
   }
   P.shotBox = shotBox;
 
+  // (v3.5h) a yumi arrow inside the foe is drawn behind it, so it looks run through (game.js calls this before the boss)
+  const behind = (s) => s.yumi && s.was && s.at && !s.tap;
+  G.drawShotsBehind = function (ctx) {
+    for (const s of G.shots) if (behind(s)) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; G.kyudo.drawShot(ctx, s, STAR, HOT, tone(H), 'back'); ctx.restore(); }
+  };
   G.drawShots = function (ctx) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (const s of G.shots) {
-      if (s.yumi) { G.kyudo.drawShot(ctx, s, STAR, HOT, tone(H)); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
+      if (s.yumi) { G.kyudo.drawShot(ctx, s, STAR, HOT, tone(H), behind(s) ? 'front' : null); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; continue; }
       if (s.wave) {
         // Crescent: an arc of light that fades as it travels
         const k = s.arc ? Math.min(1, (s.life - s.t) / 0.12) : 1 - s.t / s.life;
