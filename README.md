@@ -119,6 +119,30 @@ hero (`tools/feel-check.js`).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
 
+## Late runs, the Leviathan, Aster's and Lune's own switching boons (v3.5j)
+
+From the friend's notes (v3.5g) and the answers to them:
+- **"Scaling is a bit much."** Boss health still rises 15% a trial up to trial IV, then 22% a trial (it was 15% all the
+  way), so the last fight has 2.11 times its health, not 1.9. The bot test now has a `real` mode (the opening boon, one more
+  from the road every two trials, the relic awakened on time, the Whetstone at 3) and `smart` picks (towards a crown).
+  With random picks the bot's fights took about as long at trial VII as at trial I, so the bot does not outgrow the
+  bosses; a person who picks well does. The bot cannot beat Sol or Oren at all, so the final fights were not measured.
+- **The Leviathan: "the amount of untargetableness".** It was hidden about 30% of its fight (the next most, the Veil,
+  18%; the rest almost never). Now: the Gyre turns one step fewer and its head watches 0.3 s, not 0.55, before it starts;
+  the Breaker sends two waves at most (three in III before); the chasing spouts are one fewer; and it lies open longer
+  after every move that goes under (Gyre 2.0 / 1.7 s, Breaker 1.7 / 1.45, Maw 1.7, Spouts 1.4, Lunge 1.6 / 1.3). Hidden
+  during its moves: 21% of the fight to 18%; a bot fight is about 10 s shorter. (The two phase changes still hide it about
+  11 s: every boss is out of reach in those.)
+  The friend then said what it was: with Eos, "the head was more often than not in the air, and small", and it kept
+  moving. Only the skull could be struck. Now the half of the neck nearest the head can be struck too, wherever it is
+  near the shore and out of the water, for full damage. A blow or blast that crosses the head and the neck lands once.
+  Bot damage a second against it (unhurt, trials I and IV, 24 fights each): Eos +11%, Vesper +8%, Lune +5%, Aster +2%.
+  `?noNeck` on the bot page (G.debug.noNeck) strikes the head alone, as before.
+- **Stronger hero boons for Aster and Lune.** Forge Fists always fills the maul's heat, and the Starfall that spends that
+  heat gives back a segment of Starlight. Moonthread's burst is three times the damage (was 1.5). With Opening Blow, Duet
+  and their own boon, the bot's switching is now about level with the gauntlets alone for Aster (-2%) and still behind the
+  yumi alone for Lune (-13%). The bot switches clumsily, so a person should do better than that.
+
 ## Second weapons from Standard up (v3.5i)
 
 Asked: the second weapon for winning a run, "standard or merciless, ascension only merciless". A hero's second weapon
@@ -392,8 +416,8 @@ that uses it, the weapon glows. Switching uses it up. A late arrow or crescent c
 | Trade Wind | all | a ready switch gives a quarter of a Starlight segment |
 | Long Memory | all | build-up is kept for 16 s, not 8. What Eos owes is still due in 6 |
 | Crossed Stars | Vesper | her lance and X's stay when she switches; flying to the lance sets off every X |
-| Forge Fists | Aster | Meteor Fist with three punches lit heats the maul by 3; one of each direction fills it |
-| Moonthread | Lune | stuck arrows stay when she switches; a full draw of the yumi bursts them all, for 50% more |
+| Forge Fists | Aster | Meteor Fist with three punches lit fills the maul's heat; the Starfall that spends it gives back a segment of Starlight (v3.5j) |
+| Moonthread | Lune | stuck arrows stay when she switches; a full draw of the yumi bursts them all, for three times the damage (v3.5j) |
 | Paid in Steel | Eos | each crack a Reckoning clears becomes two notches |
 
 **A full build-up** is the lance with five cuts or three X's (Vesper), full Heat or three lit punches (Aster), twelve

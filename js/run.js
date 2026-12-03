@@ -211,8 +211,8 @@
     { id: 'swtrade', name: 'Trade Wind', tag: 'Switch', max: 1, sw: true, desc: 'Land a finisher, special or full draw, then switch weapons: gain a quarter of a segment of Starlight.' },
     { id: 'swlong', name: 'Long Memory', tag: 'Switch', max: 1, sw: true, desc: 'What a weapon has built up lasts 16 seconds after you switch, not 8.' },
     { id: 'swcross', name: 'Crossed Stars', tag: 'Signature', max: 1, sw: true, heroes: ['vesper'], desc: 'Your Star Lance and X marks stay when you switch. Flying to the lance sets off every X.' },
-    { id: 'swforge', name: 'Forge Fists', tag: 'Signature', max: 1, sw: true, heroes: ['aster'], desc: 'Meteor Fist with three punches lit heats the maul by 3. One of each heats it fully.' },
-    { id: 'swthread', name: 'Moonthread', tag: 'Signature', max: 1, sw: true, heroes: ['lune'], desc: 'Arrows stay in the foe when you switch. A full draw of the yumi bursts them all, for 50% more.' },
+    { id: 'swforge', name: 'Forge Fists', tag: 'Signature', max: 1, sw: true, heroes: ['aster'], desc: 'Meteor Fist with three punches lit heats the maul fully. The Starfall that uses that heat gives back a segment of Starlight.' },
+    { id: 'swthread', name: 'Moonthread', tag: 'Signature', max: 1, sw: true, heroes: ['lune'], desc: 'Arrows stay in the foe when you switch. A full draw of the yumi bursts them all, for three times the damage.' },
     { id: 'swsteel', name: 'Paid in Steel', tag: 'Signature', max: 1, sw: true, heroes: ['eos'], desc: 'Each crack Reckoning clears becomes two notches on the sheath.' },
   ];
   // Sets (v2.3a): four kinds of boon, each leaving its own mark on the foe. A set boon fits one of five
@@ -692,7 +692,7 @@
     const bulwark = R.omens.includes('bulwark'), frenzy = R.omens.includes('frenzy');
     // a corrupted boss: half again the health, shorter warnings, far less rest
     return Object.assign({}, b, {
-      bossHp: b.bossHp * (1 + 0.15 * n) * (bulwark ? 1.2 : 1) * (cor ? 1.5 : 1),
+      bossHp: b.bossHp * (1 + 0.15 * Math.min(n, 3) + 0.22 * Math.max(0, n - 3)) * (bulwark ? 1.2 : 1) * (cor ? 1.5 : 1), // (v3.5j: 0.15 a trial all the way; a good build outgrew the last three)
       tele: Math.max((cor ? 0.62 : 0.7) * (b.asc ? 0.85 : 1), b.tele * (1 - 0.04 * n) * (cor ? 0.85 : 1)), // (v3.0c: Ascension's floors are lower too)
       pace: Math.max((cor ? 0.42 : 0.5) * (b.asc ? 0.9 : 1), Math.max(0.55 * (b.asc ? 0.9 : 1), b.pace * (1 - 0.06 * n)) * (frenzy ? 0.75 : 1) * (cor ? 0.78 : 1)),
       stagger: b.stagger - (bulwark ? 0.8 : 0),

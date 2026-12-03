@@ -55,7 +55,8 @@
     // special, and how long before it can come again. SW_DUET: its blow, and the time between the two. SW_TRADE: Trade
     // Wind's share of a segment. SW_LONG: Long Memory, in place of STASH_T. FORGE_HEAT: Forge Fists. THREAD_K:
     // Moonthread, next to a Moon Burst. STEEL_N: Paid in Steel's notches for each crack.
-    SW_OPEN: 20, SW_HAND: [1.6, 4, 8], SW_DUET: [30, 6], SW_TRADE: 0.25, SW_LONG: 16, FORGE_HEAT: 3, THREAD_K: 1.5, STEEL_N: 2,
+    SW_OPEN: 20, SW_HAND: [1.6, 4, 8], SW_DUET: [30, 6], SW_TRADE: 0.25, SW_LONG: 16, FORGE_HEAT: 6, THREAD_K: 3, // (v3.5j: 3 and 1.5, asked for stronger hero boons for Aster and Lune)
+    STEEL_N: 2,
     STASH_T: 8,                          // (v3.4a) how long what one weapon built up is kept while the other is out
     BOW_SLOW: 0.6,                       // Lune's speed while she is drawing and loosing
     STARFALL_DMG: 42, STARFALL_R: 165, // (v2.4c: 46)
@@ -154,7 +155,7 @@
       recov: null, // how the weapon comes back to rest after the last attack (see recoverPose)
       fidget: null, idleT: 0, idleNext: 4, // (v2.6f) standing still: what the hero does with their hands (fidgetPose)
       // Eos: the stance she is holding, the Focus gathered in it, the draw carrying her, and the cuts made but not yet landed
-      hold: null, focus: 0, strung: 0, sun: 0, hangs: [], maels: [], ripe: 0, cold: false, pin: null, fly: null, heat: 0, heatFx: 0, stars: null, faults: [], drawT: 0, drawV: null, owed: [], arc2: null, hush: null,
+      hold: null, focus: 0, strung: 0, sun: 0, hangs: [], maels: [], ripe: 0, cold: false, pin: null, fly: null, heat: 0, heatFx: 0, forged: false, stars: null, faults: [], drawT: 0, drawV: null, owed: [], arc2: null, hush: null,
       pad: 0, grazeCd: 0, streakN: 0, streakT: 0, fallT: 0, edge: 0, fadeT: 0, castN: 0,
       grabbed: null, wraps: 0, wrapsHit: 0, // (held by Kairo; Sparring Wraps' blink and its blow)
       hiltT: 0, hiltUsed: false, hiltN: 0, // (the Offered Hilt's six seconds of echoes, once a fight: champion.js)
@@ -176,7 +177,7 @@
   // STASH_T seconds and is there again if it is taken back up in time (v3.4a); what is out in the world (arrows in
   // the foe, a thrown lance) is let go. Health is never
   // gained by it: a form with more only raises the top. Only for a hero whose second weapon is unlocked.
-  const SWAP_KEEP = ['x', 'y', 'vx', 'vy', 'facing', 'onGround', 'plat', 'coyote', 'hp', 'ember', 'ult', 'inv', 'iframes', 'pdDone', 'dashCd', 'airJumps', 'airDashes',
+  const SWAP_KEEP = ['x', 'y', 'vx', 'vy', 'facing', 'onGround', 'plat', 'coyote', 'hp', 'ember', 'ult', 'forged', 'inv', 'iframes', 'pdDone', 'dashCd', 'airJumps', 'airDashes',
     'dawnUsed', 'borrowUsed', 'ward', 'wardT', 'charm', 'hitCount', 'hiltT', 'hiltUsed', 'hiltN', 'wraps', 'wrapsHit', 'stats', 'healLock', 'shroudT', 'scarf', 'debt',
     'sw', 'castN', 'xgo', 'owed', 'hush', 'maels', 'hangs', 'faults', 'stars']; // (debt: what Eos owes is still due, whichever weapon he holds)
   const STASH = ['sheath', 'heat', 'moon', 'moonN', 'cross', 'punch'];
@@ -725,7 +726,7 @@
     if (I.pressed.crownSwap) G.sets.turnCrown(); // (v3.4h: which crown; it can be chosen at any moment)
     if (ctl && I.pressed.crown && free && P.stun <= 0 && P.dashT <= 0) G.sets.tryCrown();
     if (P.swapCd > 0) P.swapCd -= dt;
-    if (P.stash && (P.stash.t -= dt) <= 0) P.stash = null;
+    if (P.stash && (P.stash.t -= dt) <= 0) { P.stash = null; if (H.form) P.forged = false; } // (v3.5j: a forged maul that was never taken up is forgotten)
     if (ctl && P.swapBuf > 0 && free && P.stun <= 0 && P.dashT <= 0 && (!P.atk || quick(P.atk)) && !P.cast && !P.hold && !P.kyu && !(P.swapCd > 0)) P.swapForm();
     // --- (v2.9k) the two consumables, on 1 and 2 (motes.js); not mid-dash or reeling
     if (ctl && P.stun <= 0 && P.dashT <= 0) { if (I.pressed.item1) G.motes.use(0); if (I.pressed.item2) G.motes.use(1); if (I.pressed.item3 && G.motes.items().length > 2) G.motes.use(2); } // (v3.0d: a third, from Ascension +3)
@@ -1422,14 +1423,14 @@
     // (each lands a little apart from the last and at its own slant, so a full load reads as many arrows)
     const ang = Math.atan2(s.vy, s.vx) + G.rand(-0.3, 0.3);
     L.push({
-      id: t.id, heavy: !!s.heavy, t: 0, life,
+      id: t.id, part: t.part || 0, heavy: !!s.heavy, t: 0, life,
       lx: G.clamp((s.x - t.cx) / w * 0.75, -0.7, 0.7) * face, ly: G.clamp((s.y - t.cy) / h + G.rand(-0.3, 0.3), -0.75, 0.75),
       ang: face < 0 ? Math.PI - ang : ang, wob: 1, seed: Math.random() * 6,
     });
   }
   // where a stuck arrow is now (null while the part it struck cannot be reached)
   function stuckAt(a, ts) {
-    const t = ts.find((q) => q.id === a.id);
+    const t = ts.find((q) => q.id === a.id && (q.part || 0) === (a.part || 0)) || ts.find((q) => q.id === a.id); // (v3.5j: part: which box of a foe struck in several, the Leviathan's neck)
     if (!t) return null;
     const face = (t.ref && t.ref.face) || 1, w = t.r || t.hw || 20, h = t.r || t.hh || 20;
     return { t, x: t.cx + a.lx * face * w, y: t.cy + a.ly * h, ang: face < 0 ? Math.PI - a.ang : a.ang };
@@ -1572,6 +1573,7 @@
       if (G.boss.damage(dmg, t, { x: hx, y: hy, heavy: true, finisher: k >= 1, lance: k >= 1, poise: H.poise * (hot ? 3 : 1), dir: G.sign(t.cx - cx) }) && k >= 1) { G.sets.hit('special', t, hx, hy, P.castN); struck = true; }
     }
     if (struck && G.boon('starborn')) { P.ember = Math.min(C.SEG * P.segs, P.ember + C.SEG * 0.5); P.emberFlash = 1; } // (v3.0d)
+    if (hot && k >= 1 && P.forged) { P.forged = false; if (struck) { P.ember = Math.min(C.SEG * P.segs, P.ember + C.SEG); P.emberFlash = 1; snd('segment'); } } // (v3.5j) Forge Fists: the Starfall that spends a forged maul gives its Starlight back
     for (const o of G.hazards.slashables()) if (G.dist(o.x, o.y, cx, cy) < R + o.r) o.slash();
     snd('slam');
     if (skin(H)) G.skins.mark('thorns', cx, P.y, { R, heat, life: 0.6 }); else if (G.looks.of(H)) G.looks.mark(G.looks.of(H), 'slam', cx, P.y, { R, heat, life: 0.6 });
@@ -2614,7 +2616,7 @@
     p.hit.add(t.id);
     if (!G.boss.damage(Math.round(p.dmg * G.dmgMult() * spec()), t, { x, y, heavy: true, finisher: last, lance: last, poise: H.poise, dir: r.dir, src: 'Special' })) { snd('tink'); return false; }
     G.sets.hit('special', t, x, y, r.cast);
-    if (!r.forged && G.boon('swforge')) { r.forged = true; bank('heat', r.all ? C.HEAT_MAX : C.FORGE_HEAT, C.HEAT_MAX); } // Forge Fists
+    if (!r.forged && G.boon('swforge')) { r.forged = true; bank('heat', C.FORGE_HEAT, C.HEAT_MAX); P.forged = true; } // Forge Fists (v3.5j: always fills it, and P.forged pays back the Starfall that spends it)
     if (last) struck(t, x, y);
     snd('pBlow');
     G.fx.stop(last ? 0.1 : 0.06); G.fx.shake(last ? 11 : 6); if (last) G.fx.punch(0.02);

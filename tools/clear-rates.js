@@ -549,6 +549,16 @@
 
   // ---------------------------------------------------------------- one whole fight
   const tally = {};
+  // (v3.5j) smart: picks as a person building a run would: a boon of the set it holds most (towards a crown and a duo),
+  // and otherwise one of a set it holds at all, before anything else
+  function pickOffer(offer, smart) {
+    if (!smart) return Math.floor(Math.random() * offer.length);
+    const R = G.run, sl = R.slots(), setOf = (id) => G.boonDef(id) && G.boonDef(id).set;
+    const sc = (b) => (!b.set ? 0 : b.slot && sl[b.slot] && setOf(sl[b.slot]) === b.set ? -5 : 10 * R.setCount(b.set) + 1 + (b.slot && !sl[b.slot] ? 5 : 0)) + Math.random();
+    let best = 0;
+    offer.forEach((b, i) => { if (sc(b) > sc(offer[best])) best = i; });
+    return best;
+  }
   function fight(job) {
     const R = G.run;
     G.settings.hero = job.hero; G.settings.difficulty = job.diff;
@@ -581,9 +591,16 @@
         R.beaten.push(others[(t - 1) % others.length]);
         R.banned = G.BOONS.filter((b) => b.sw).map((b) => b.id);
         const offer = R.rollOffer();
-        if (offer && offer.length) R.take(Math.floor(Math.random() * offer.length));
+        if (offer && offer.length) R.take(pickOffer(offer, job.smart));
         R.lastOmens = [];
       }
+    }
+    G.meta.up.edge = job.real ? (job.edge == null ? 3 : job.edge) : 0; // (v3.5j: the Whetstone only where asked for, so rows compare)
+    if (job.real && job.boons && !job.build) { // (v3.5j) as a real run has it: the opening boon, one more from the road for every two trials, the relic awakened on time, the Whetstone
+      R.banned = G.BOONS.filter((b) => b.sw).map((b) => b.id);
+      const more = 1 + Math.floor((job.trial - 1) / 2);
+      for (let i = 0; i < more; i++) { const offer = R.rollOffer(); if (offer && offer.length) R.take(pickOffer(offer, job.smart)); }
+      R.awake = G.relics.AT.filter((at) => job.trial - 1 >= at).length;
     }
     if (job.boons && !job.build) { // (v3.4e: how many boons for changing weapon)
       const pool = G.shuffle(G.BOONS.filter((b) => b.sw && !b.heroes)), own = G.BOONS.filter((b) => b.sw && b.heroes && b.heroes.includes(job.hero));
@@ -629,6 +646,9 @@
           I.pressed.ult = P.ult >= 100;
         } else if (G.state === 'fight' && !P.dead) act(st, B);
         G.step(D); t += D;
+        // (v3.5j) out of reach: time the boss is hidden (the Leviathan under the sea), and long dry spells with no damage landed
+        if (B.body && B.body.hidden) { st.hid = (st.hid || 0) + D; const an = B.attackName || (B.staggered ? '(stagger)' : B.dying ? '(dying)' : B.script ? '(script)' : '(idle)'); st.hidBy = st.hidBy || {}; st.hidBy[an] = (st.hidBy[an] || 0) + D; }
+        if (P.stats.dmg > (st.lastDmg || 0)) { const gap = t - (st.dmgAt || 0); if (gap > 2) st.dry = (st.dry || 0) + gap; st.lastDmg = P.stats.dmg; st.dmgAt = t; }
         maxPhase = Math.max(maxPhase, B.phase || 1);
         if (G.state === 'won' || B.dead || B.dying) { won = true; break; }
         if (G.state === 'dead' || P.dead) { lost = true; break; }
@@ -638,7 +658,7 @@
     const killer = lost ? Object.keys(cause).sort((a, b2) => cause[b2] - cause[a])[0] : '';
     return {
       boss: job.boss, hero: job.hero, trial: job.trial, form: !!job.form, swap: !!job.swap, skill: job.skill || '', dmg: Math.round(P.stats.dmg), guards: st.guards || 0, flights: st.flights || 0, won, timeout: !won && !lost,
-      time: +G.time.toFixed(1), phase: maxPhase, bossLeft: B.maxHp ? +(B.hp / B.maxHp).toFixed(2) : 0,
+      time: +G.time.toFixed(1), hid: +(st.hid || 0).toFixed(1), hidBy: st.hidBy || {}, dry: +(st.dry || 0).toFixed(1), phase: maxPhase, bossLeft: B.maxHp ? +(B.hp / B.maxHp).toFixed(2) : 0,
       hpLeft: P.hp, maxHp: P.maxHp, hits, killer, cause, omens: (R.omens || []).slice(), boons: R.order.slice(), relic: R.relic,
       duo: R.duo && R.duo() ? R.duo().id : null, crown: R.crownSet ? R.crownSet() : null, awake: R.awake || 0,
     };
@@ -680,7 +700,7 @@
       // interleaved, so a partial run already covers every cell a little
       for (let r = 0; r < runs; r++) for (const boss of bosses) for (const [hi, hero] of heroes.entries()) for (const trial of trials) for (const skill of (o.skills || [undefined])) for (const form of (o.forms || [!!(G.settings.form || {})[hero]])) for (const swap of (o.swap || [false]))
         queue.push({ boss, hero, trial, skill, form, diff: o.difficulty == null ? 1 : o.difficulty, maxT: o.maxT || 420, boons: o.boons !== false, god: !!o.god, draws: o.draws !== false, swap, sw: o.sw || 0, pick: o.pick || null, plus: !!o.plus, champMax: !!o.champMax,
-          build: o.build, awake: o.awake, relic: o.relic, duo: r, flip: (r + hi) % 2 === 1 });
+          build: o.build, real: !!o.real, smart: !!o.smart, edge: o.edge, awake: o.awake, relic: o.relic, duo: r, flip: (r + hi) % 2 === 1 });
       CLEAR.total = queue.length;
       running = true; started = performance.now();
       ch.port2.postMessage(0);

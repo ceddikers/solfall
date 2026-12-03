@@ -1369,7 +1369,7 @@
     if (twice) { pose('lungeHaul'); yield* hold(0.22); b.jawT = 0; side = -side; yield* lunge(side, false, !K.chance(0.3, 'high'), late()); }
     b.exposed = true;
     let e = 0;
-    const lie = B.phase === 3 ? 1.05 : 1.3;
+    const lie = B.phase === 3 ? 1.3 : 1.6; // (v3.5j: 1.05 / 1.3)
     while (e < lie) {
       const dt = yield; e += dt; b.gill = Math.max(b.gill, 0.4 + 0.4 * Math.sin(e * 7));
       pose('lungeLie', { lift: 12 * Math.sin(e * 7), up: 2 * Math.sin(e * 7 + 0.8) });
@@ -1556,7 +1556,7 @@
     // coming up, and lies there open
     let left;
     if (chase) {
-      const n = 3 + B.phase + (K.hard() ? 1 : 0);
+      const n = 2 + B.phase + (K.hard() ? 1 : 0); // (v3.5j: 3 + phase)
       for (let i = 0; i < n; i++) {
         spout(G.clamp(P.x + P.vx * 0.25, WL + 60, WR - 60), 112, 0.72 * T);
         yield* wait(0.42);
@@ -1576,7 +1576,7 @@
     const f = P.x < 640 ? -1 : 1;
     yield* breach(G.clamp(P.x + f * 210, WL + 120, WR - 120), -f);
     b.exposed = true;
-    yield* wait(Math.max(0.95, left - 0.62));
+    yield* wait(Math.max(1.4, left - 0.62)); // (v3.5j: 0.95)
     b.exposed = false;
   }
 
@@ -1745,7 +1745,7 @@
     crash(lx, 1.4);
     pose('beached'); poseKick({ up: 340, tip: -1.5, lift: -300 });
     b.exposed = true;
-    yield* hold(1.15, (e) => { if (e > 0.4) pose('beached', { lift: 10 * Math.sin(e * 6) }); });
+    yield* hold(1.7, (e) => { if (e > 0.4) pose('beached', { lift: 10 * Math.sin(e * 6) }); }); // (v3.5j: 1.15)
     b.exposed = false;
     // the eye wanders, and the pull with it
     V.tx = G.rpick([430, 640, 850].filter((v) => Math.abs(v - V.x) > 60));
@@ -1755,9 +1755,9 @@
   // from one wall to the other. The tell is how far the sea draws back. Far, the bed laid bare out to
   // where the water stands and a long hiss, while it rears tall and leans back with it: a breaker too
   // tall to jump, so dash through its face. Only a little, a short dip: a low swell to jump.
-  //   II: a second wave from the other side, close behind the first. III: three, each told by its own draw.
+  //   II: a second wave from the other side, close behind the first. III: the same two (v3.5j: it was three, each told by its own draw).
   function* atkBreaker() {
-    const b = B.body, P = G.player, T = K.T(), eb = B.ebb, n = B.phase;
+    const b = B.body, P = G.player, T = K.T(), eb = B.ebb, n = Math.min(2, B.phase); // (v3.5j: two at most, not three in III: it was out at sea too long)
     let from = P.x < 640 ? 1 : -1; // (the first comes in from the far side)
     yield* sinkAway(0.42);
     let w = null;
@@ -1827,7 +1827,7 @@
     const f = w.from;
     yield* breach(G.clamp(P.x + f * 210, WL + 120, WR - 120), -f);
     b.exposed = true;
-    yield* wait(B.phase === 3 ? 0.9 : 1.05);
+    yield* wait(B.phase === 3 ? 1.45 : 1.7); // (v3.5j: 0.9 / 1.05: it spends the waves out of reach)
     b.exposed = false;
   }
 
@@ -2297,7 +2297,7 @@
   const gyreGap = (th) => 640 + GYRE_A * Math.cos(th);
   function* atkGyre() {
     const b = B.body, P = G.player, T = K.T();
-    const steps = B.phase + 2, dth = [0, 0.38, 0.4, 0.46][B.phase]; // (v3.2n: two fewer turns, since each now takes longer)
+    const steps = B.phase + 1, dth = [0, 0.38, 0.4, 0.46][B.phase]; // (v3.2n: two fewer turns, since each now takes longer; v3.5j: one fewer again, it was out of reach too long)
     const th0 = [0, 0.8, 0.55, 0.42][B.phase], s = P.x >= 640 ? 1 : -1; // (the gap starts on the hero's side)
     const thAt = (u) => { const th = th0 + u * dth; return s > 0 ? th : Math.PI - th; };
     // (v3.2n, asked: the spouts "could take maybe .75s longer to spout out": the floor boils that much longer first)
@@ -2320,7 +2320,7 @@
     b.jawT = 0.1;
     const sway = (t) => pose('gyreWatch', { curl: 0.45 * Math.sin(t * 1.3), lift: 10 * Math.sin(t * 2.2), up: 6 * Math.sin(t * 1.3 + 0.5) });
     let e = 0;
-    while (e < 0.55) { const dt = yield; e += dt; look(); b.y = B.sea.y - 230 + Math.sin(e * 3) * 6; sway(e); }
+    while (e < 0.3) { const dt = yield; e += dt; look(); b.y = B.sea.y - 230 + Math.sin(e * 3) * 6; sway(e); } // (v3.5j: 0.55)
     // the spouts: a ring of them that turns, every one but those at the gap in its coil
     const pulse = (g) => {
       for (const sd of [-1, 1]) {
@@ -2338,7 +2338,7 @@
       t += dt;
       // the coil turns so that its gap is where the gap will be when the spouts now boiling come up
       gy.th = thAt(G.clamp((t - tele) / iv, 0, steps - 1));
-      look(); b.y = B.sea.y - 230 + Math.sin(t * 3) * 6; sway(t + 0.55);
+      look(); b.y = B.sea.y - 230 + Math.sin(t * 3) * 6; sway(t + 0.3);
       if (next < steps && t >= next * iv) { pulse(gyreGap(thAt(next))); next++; poseKick({ up: 90, lift: 150 }); }
     }
     // the coil falls in, and its head comes down on the shore, spent: it curls over, lands chin first,
@@ -2355,7 +2355,7 @@
     B.pullK = 1;
     b.exposed = true;
     e = 0;
-    const lie = B.phase === 3 ? 1.0 : 1.2;
+    const lie = B.phase === 3 ? 1.7 : 2.0; // (v3.5j: 1.0 / 1.2)
     while (e < lie) { const dt = yield; e += dt; b.gill = Math.max(b.gill, 0.4 + 0.4 * Math.sin(e * 8)); if (e > 0.4) pose('beached', { lift: 10 * Math.sin(e * 8) }); }
     b.exposed = false;
   }
@@ -4511,6 +4511,29 @@
   // it. (v2.1b: the frame's box sat round the head's pivot, so the jaws and teeth, 40-odd px of the
   // snout, could be cut through for nothing, more so with the head pitched up or down.)
   B.bodyBox = () => skullBox(B.body);
+  // (v3.5j) A blast that takes in the head and the neck together strikes once: a second blow of the same
+  // size in the same moment, one of the two on the neck, is the same blow.
+  const damage0 = B.damage;
+  B.damage = function (amount, t, info) {
+    if (t && t.id === 'body' && B.lastHit && B.lastHit.t === B.t && B.lastHit.a === amount && (t.neck || B.lastHit.neck)) return false;
+    const r = damage0.call(B, amount, t, info);
+    if (r && t && t.id === 'body') B.lastHit = { t: B.t, a: amount, neck: !!t.neck };
+    return r;
+  };
+  // (v3.5j) The neck can be struck too, its half nearest the head, wherever it is near the shore and out of
+  // the water. Asked, of a friend's notes: the head "was more often than not in the air, and small", so a
+  // hero on the ground had nothing to hit. Its boxes share the head's id, so a blow lands once whatever
+  // it crosses.
+  B.extraTargets = function (out) {
+    const b = B.body, sp = B.spine;
+    if (b.hidden || !sp || sp.length < 30 || G.debug.noNeck) return; // (G.debug.noNeck: tests, the head alone as before)
+    for (let i = 13; i <= 27; i += 2) {
+      const q = sp[i];
+      if (!q || q.z > 0.12 || q.y > level(q.z) + 10) continue;
+      const pr = proj(q.x, q.y, q.z), r = q.w * pr.s * 0.42;
+      out.push({ id: 'body', kind: 'body', ref: b, neck: true, part: i, cx: pr.x, cy: pr.y, hw: r, hh: r });
+    }
+  };
   // Whether a head's bite is on the hero: the skull as drawn, in two parts (the cranium, and the
   // narrower snout), turned with the head (sampled over the hero's box)
   function headHits(h, P) {
