@@ -346,7 +346,7 @@
     if (s.id === 'shrine') return [G.T('The Shrine'), G.T('◆ {0} Sunshards', G.meta.shards), G.T('spend them')];
     if (s.id === 'rack') {
       const h = G.HEROES.find((x) => x.id === G.run.hero), f = G.FORMS[h.id];
-      if (!G.formOpen(h.id)) return [G.T('The Weapon Rack'), G.T('Win a run with {0} to unlock a second weapon', h.name), ''];
+      if (!G.formOpen(h.id)) return [G.T('The Weapon Rack'), G.T('Win a run with {0} on Standard or Merciless to unlock a second weapon', h.name), ''];
       return G.formOn(h.id) ? [G.T('The Weapon Rack'), G.T('{0} carries the {1}. {2}', h.name, f.formName, f.blurb), G.T('take up the {0}', h.weapon)]
         : [G.T('The Weapon Rack'), G.T('The {0}: {1}', f.formName, f.blurb), G.T('take up the {0}', f.formName.toLowerCase())];
     }
@@ -391,7 +391,7 @@
     if (s.id === 'rack') {
       // (v3.0e) take the second weapon from the rack, or put it back
       const h = G.HEROES.find((x) => x.id === G.run.hero);
-      if (!G.formOpen(h.id)) { G.audio.play('uiMove'); say(G.T('Win a run with {0} to unlock', h.name)); return; }
+      if (!G.formOpen(h.id)) { G.audio.play('uiMove'); say(G.T('Win a run with {0} on Standard or Merciless to unlock', h.name)); return; }
       G.settings.form = Object.assign({}, G.settings.form || {}, { [h.id]: !G.formOn(h.id) }); G.saveSettings();
       const x = P.x, f = P.facing;
       G.run.reset(); HUB.offer();

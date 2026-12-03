@@ -119,6 +119,13 @@ hero (`tools/feel-check.js`).
 
 Not done: touch controls, a colour-blind alternative to red-orange warnings, gamepad rebinding.
 
+## Second weapons from Standard up (v3.5i)
+
+Asked: the second weapon for winning a run, "standard or merciless, ascension only merciless". A hero's second weapon
+now opens when a run is won with them on Standard or Merciless (by Sol or Oren). A win on Gentle no longer opens it.
+Ascension is unchanged: a Merciless win. A hero whose second weapon was already open keeps it. The weapon rack says what
+is needed.
+
 ## Run through (v3.5h)
 
 Asked: "i want it to look like its going through it", of Lune's drawn arrow. While a drawn yumi arrow is inside a foe,
@@ -595,7 +602,7 @@ After the sixth trial the last portal opens on Sol or on Oren. The list, the odd
   the mist, gone when you come near; after a corrupted win, sometimes a word from the merchant. None of it before Sol
   has been beaten or in a daily trial. Oren's portal is dark, and its candles go out as you walk up.
   On a copy run from this computer, `?candles=3` shows the road as after three; it changes nothing else.
-- **Either one wins the run**, opens that hero's second weapon, counts for Ascension and gives 6 mastery. There is one
+- **Either one wins the run**, opens that hero's second weapon (from v3.5i, on Standard or Merciless only), counts for Ascension and gives 6 mastery. There is one
   rise again a run, from the start of the phase you fell in (it was never reset between runs; now it is).
 - **Beating Oren** in a run, on any difficulty, wins the corrupted skin for the hero used. The end screen shows it,
   with a button to wear it. It also wins his relic and puts five candles over the hero in the Hall. Practice, god

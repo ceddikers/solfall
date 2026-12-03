@@ -147,6 +147,7 @@ G.store = {
   },
   save(key, value) {
     if (key === 'asc') G.ascMemo = null;
+    if (key === 'forms') G.formsMemo = null; // (v3.5i: whose second weapon is open, run.js)
     if (key === 'sol') G.solMemo = null; // (v3.0e: who has beaten Sol: their second weapon) // (v3.0d: the Ascension ladders are read every frame from a copy)
     try { localStorage.setItem('solfall.' + key, JSON.stringify(value)); } catch (e) { /* private mode */ }
   },

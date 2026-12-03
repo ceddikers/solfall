@@ -126,7 +126,15 @@
   };
   const heroById = {};
   for (const h of G.HEROES) heroById[h.id] = h;
-  G.formOpen = (id) => !!(G.solMemo || (G.solMemo = G.store.load('sol', {}) || {}))[id] || G.skins.won(id); // (a run won with them, whoever it ended in: v3.3d)
+  // (v3.5i) a run won with them on Standard or Merciless, whoever it ended in (asked: "standard or merciless"; Gentle no
+  // longer does). Kept in 'forms'. The first time it is read, whoever had it before (Sol beaten, or Oren: v3.3d) keeps it.
+  G.formsRec = () => {
+    if (G.formsMemo) return G.formsMemo;
+    let f = G.store.load('forms', null);
+    if (!f) { f = {}; const sol = G.store.load('sol', {}) || {}; for (const h of G.HEROES) if (sol[h.id] || G.skins.won(h.id)) f[h.id] = true; G.store.save('forms', f); }
+    return (G.formsMemo = f);
+  };
+  G.formOpen = (id) => !!G.formsRec()[id];
   G.formOn = (id) => !!(G.settings.form || {})[id] && G.formOpen(id) && !!G.FORMS[id];
   const formCache = {};
   G.formed = (h) => (h && G.formOn(h.id) ? formCache[h.id] || (formCache[h.id] = Object.assign({}, h, G.FORMS[h.id], { form: true, how: Object.assign({}, h.how, G.FORMS[h.id].how) })) : h);

@@ -366,6 +366,7 @@
         solFirst = !Object.keys(sw).length; solHeroFirst = !sw[R.hero]; // (v3.0a: the first win brings dawn to the camp)
         sw[R.hero] = (sw[R.hero] || 0) + 1; G.store.save('sol', sw);
       } else if (id === 'vigil') { skin = G.finals.won(R.hero); vigilHeroFirst = !!skin; } // (v3.3d: his corrupted skin, for this hero)
+      if (d >= 1) { const fo = Object.assign({}, G.formsRec()); fo[R.hero] = true; G.store.save('forms', fo); } // (v3.5i: Standard or Merciless)
       formNew = !formWas && G.formOpen(R.hero);
       // (v3.0c) Ascension: a run won on Merciless opens the hero's first step; beaten on a step, the next
       if (d >= 2) {

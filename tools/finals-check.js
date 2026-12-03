@@ -9,7 +9,7 @@ window.PAGE = async function (q) {
   if (q.get('lang') && G.lang !== q.get('lang')) { G.settings.lang = q.get('lang'); G.saveSettings(); location.reload(); return; } // (the page is loaded once more, in it)
   const hero = q.get('hero') || 'vesper', SIX = G.BOSS_IDS.slice(0, 6);
   const seenSol = (on) => G.store.save('sol', on ? { vesper: 1 } : {});
-  const fresh = () => { G.store.save('vigil', {}); G.store.save('asc', {}); G.meta.trophy = {}; G.meta.mastery = {}; G.meta.kills = {}; G.meta.feats = {}; G.meta.save(); };
+  const fresh = () => { G.store.save('forms', {}); G.store.save('vigil', {}); G.store.save('asc', {}); G.meta.trophy = {}; G.meta.mastery = {}; G.meta.kills = {}; G.meta.feats = {}; G.meta.save(); };
   // a run stood on its road with six trials won and n corrupted portals cleansed
   function road(n, o) {
     o = o || {};
@@ -80,7 +80,7 @@ window.PAGE = async function (q) {
   if (part === 'run') for (const fin of ['sol', 'vigil']) for (const h of ['vesper', 'aster', 'lune', 'eos']) {
     try {
       G.debug.freeze = false; G.debug.god = false;
-      const diff = h === 'lune' ? 2 : h === 'eos' ? 0 : 1; // (on any difficulty)
+      const diff = h === 'lune' ? 2 : h === 'eos' ? 0 : 1; // (on any difficulty; v3.5i: the second weapon only from Standard up)
       fresh(); seenSol(true); G.store.save('sol', fin === 'vigil' ? { someone: 1 } : { someone: 1 });
       q.set('hero', h);
       G.settings.hero = h;
@@ -101,7 +101,7 @@ window.PAGE = async function (q) {
       if (fin === 'vigil') { const w = document.getElementById('endWear'); G.ui.lockUntil = 0; G.mastery.wear(U_(h), G.VIGIL_COSTUME[h]); wore = (G.mastery.worn(h) || {}).id; void w; }
       G.epilogue.finish(); step(20);
       const v = fin === 'vigil';
-      say(open && right && saved && saved.run.current === fin && scene && own === v && end === 'end' && won === v && others === 0 && skinShown === v && trophy === v && met === v && form && xp === 6 && asc === (diff === 2 ? 1 : 0) && G.state === 'hub' && (!v || wore === 'vigil-' + h),
+      say(open && right && saved && saved.run.current === fin && scene && own === v && end === 'end' && won === v && others === 0 && skinShown === v && trophy === v && met === v && form === (diff >= 1) && xp === 6 && asc === (diff === 2 ? 1 : 0) && G.state === 'hub' && (!v || wore === 'vigil-' + h),
         h + ' on ' + G.diff().name + ', ' + fin + ': portal ' + right + ', saved as ' + (saved && saved.run.current) + ', own ending ' + own + ', screen ' + end + ' [' + text + '], skin won ' + won + ' (others ' + others + ', shown ' + skinShown + ', worn ' + wore + '), relic ' + trophy + ', weapon ' + formWas + '>' + form + ', mastery ' + xp + ', ascension ' + asc + ', then ' + G.state);
     } catch (e) { say(false, h + ' ' + fin + ': ' + e.stack.slice(0, 400)); }
   }

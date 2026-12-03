@@ -28,6 +28,8 @@ G.i18n.add({
   'Wear it': '身につける',
   'Win a run with {0} to unlock a second weapon': '{0}でランを制覇すると第二の武器が解放される',
   'Win a run with {0} to unlock': '{0}でランを制覇すると解放',
+  'Win a run with {0} on Standard or Merciless to unlock a second weapon': '{0}で「ふつう」か「無慈悲」のランを制覇すると第二の武器が解放される',
+  'Win a run with {0} on Standard or Merciless to unlock': '{0}で「ふつう」か「無慈悲」のランを制覇すると解放',
   'Five for five': '五つの灯',
   'Turn all five flames gold without being hit': '攻撃を受けずに五つの炎をすべて金色に変える',
   'Win in under 5:00': '5:00以内に勝つ',
