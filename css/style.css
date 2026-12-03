@@ -90,6 +90,15 @@ kbd {
 .seg.pop { animation: segpop 0.4s ease-out; }
 @keyframes segpop { 0% { transform: skewX(-20deg) scale(1.35); filter: brightness(2); } 100% { transform: skewX(-20deg) scale(1); } }
 .elabel { margin-left: 9px; font-size: 10px; letter-spacing: 0.3em; color: var(--dim); }
+/* (v3.5k) Lune's arrows in the foe */
+#arrows { margin-left: 12px; display: inline-flex; align-items: baseline; gap: 1px; font-size: 16px; color: var(--star); letter-spacing: 0.04em; transition: opacity 0.25s; }
+#arrows::before { content: ''; align-self: center; width: 13px; height: 2px; margin-right: 6px; background: linear-gradient(90deg, transparent, currentColor 40%); transform: rotate(-35deg); }
+#arrows b { font-weight: 600; min-width: 1.1em; text-align: right; }
+#arrows i { font-style: normal; font-size: 11px; color: var(--dim); }
+#arrows.off { opacity: 0; }
+#arrows.full { color: var(--gold); text-shadow: 0 0 8px rgba(255, 214, 140, 0.7); }
+#arrows.pop { animation: arpop 0.35s ease-out; }
+@keyframes arpop { 0% { transform: scale(1.4); filter: brightness(1.8); } 100% { transform: scale(1); } }
 #mend { margin-top: 9px; font-size: 12px; letter-spacing: 0.08em; color: var(--star); opacity: 0; transition: opacity 0.3s; }
 #mend.on { opacity: 0.95; }
 /* (v2.9k) the two items held (keys 1 and 2) and the Motes carried (motes.js) */

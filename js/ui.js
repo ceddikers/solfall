@@ -52,7 +52,7 @@
       'hint', 'lowhp', 'lbTop', 'lbBot', 'diffNote', 'bestLine', 'ver', 'deadLead', 'deadFill', 'deadStats',
       'boons', 'trial', 'winOver', 'winPick', 'winCards', 'heroName', 'heroCards', 'relicCards', 'relicOver',
       'deadTip', 'winStats', 'winBest', 'gradeLetter', 'gradeTitle', 'gradeSub', 'stage',
-      'practiceOver', 'keyList', 'resetItem', 'movesOver', 'movesTitle', 'movesBody', 'movesFoot', 'ult', 'ultFill', 'ultKey',  'flow', 'flowRank', 'flowFill', 'omen', 'shardCount', 'shrineLead', 'shrineList', 'shrineTrophies', 'rerollItem', 'featsLead', 'featsBody', 'featsTabs', 'helpBody', 'helpTabs', 'fountainLead', 'fountainList', 'smithLead', 'smithList', 'merchLead', 'merchList', 'items', 'item0', 'item1', 'item2', 'motes', 'moteCount', 'continueItem', 'quickItem', 'deadRecap', 'winRecap', 'dailyItem', 'journalTabs', 'journalBody']) el[id] = $(id);
+      'practiceOver', 'keyList', 'resetItem', 'movesOver', 'movesTitle', 'movesBody', 'movesFoot', 'ult', 'ultFill', 'ultKey',  'flow', 'flowRank', 'flowFill', 'omen', 'shardCount', 'shrineLead', 'shrineList', 'shrineTrophies', 'rerollItem', 'featsLead', 'featsBody', 'featsTabs', 'helpBody', 'helpTabs', 'fountainLead', 'fountainList', 'smithLead', 'smithList', 'merchLead', 'merchList', 'items', 'item0', 'item1', 'item2', 'motes', 'moteCount', 'continueItem', 'quickItem', 'deadRecap', 'winRecap', 'dailyItem', 'journalTabs', 'journalBody', 'arrows']) el[id] = $(id);
     el.segs = Array.from(document.querySelectorAll('#ember .seg'));
     el.bbar = document.querySelector('.bbar');
     el.bname = document.getElementById('bname');
@@ -770,7 +770,7 @@
     el.card.classList.remove('show'); el.callout.classList.remove('show'); el.hint.classList.remove('show');
     U.letterbox(false);
     el.lowhp.classList.remove('on'); H.low = null;
-    H.ember = -1; H.full = -1; H.poise = -1; H.timer = ''; H.mend = null; H.broken = null; H.hintT = 0;
+    H.ember = -1; H.full = -1; H.arN = -1; H.poise = -1; H.timer = ''; H.mend = null; H.broken = null; H.hintT = 0;
   };
 
   U.update = function (dt) {
@@ -826,6 +826,15 @@
       H.full = full;
     }
     if (P.emberFlash < 0) { P.emberFlash = 0; retrigger(el.ember, 'deny'); }
+    // (v3.5k) Lune's arrows standing in the foe, and how many can (asked: "a counter for it instead of taking a rough guess")
+    const arN = G.hero().id === 'lune' && G.state !== 'hub' && !P.dead && P.stuckN ? P.stuckN() : 0, arCap = arN ? P.stuckCap() : 0;
+    if (arN !== H.arN || arCap !== H.arCap) {
+      if (arN > (H.arN || 0) && arN >= arCap) retrigger(el.arrows, 'pop');
+      H.arN = arN; H.arCap = arCap;
+      el.arrows.classList.toggle('off', !arN);
+      el.arrows.classList.toggle('full', !!arN && arN >= arCap);
+      if (arN) { el.arrows.firstElementChild.textContent = arN; el.arrows.lastElementChild.textContent = '/' + arCap; }
+    }
     // prompt for what a full segment can buy
     const ready = !P.dead && P.ember >= G.PLAYER.SEG;
     const mend = !ready ? '' : (P.hp < P.maxHp ? 'both' : 'lance') + G.input.device + G.input.mouse;

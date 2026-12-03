@@ -3,7 +3,7 @@
 
 const G = window.G = {};
 
-G.VERSION = '3.5j';
+G.VERSION = '3.5k';
 G.bgK = 1; // how many pixels per unit the painted backdrops are kept at (set in game.js, resize)
 G.W = 1280;          // logical view size
 G.H = 720;
@@ -214,7 +214,7 @@ G.ascOf = (hero) => (G.ascMemo || (G.ascMemo = G.store.load('asc', {}) || {}))[h
 G.ASC_UNLOCKS = [null, 'costume', 'relic', 'slot', 'boon', 'aura'];
 G.ascBest = (hero) => G.ascOf(hero).best || 0;
 // (v3.0e) boons built on a weapon or special a hero's second form does not have are not offered with it
-G.BOON_NEED = { split: 'lance', pinlance: 'lance', twinstar: 'lance', aftershock: 'starfall', starborn: 'starfall', quiver: 'burst', harvest: 'burst', hanging: 'draw', secondsun: 'draw', drift: 'moonlit', second: 'guard', patient: 'guard', fault: 'charge', unbroken: 'charge' };
+G.BOON_NEED = { split: 'lance', pinlance: 'lance', twinstar: 'lance', aftershock: 'starfall', starborn: 'starfall', quiver: 'burst', harvest: 'burst', hanging: 'draw', secondsun: 'draw', drift: 'moonlit', steady: 'moonlit', second: 'guard', patient: 'guard', fault: 'charge', unbroken: 'charge' };
 // (v3.4e) with the second weapon unlocked, what either weapon can do counts: the two are changed between in a fight
 G.formCan = (h, need) => (need === 'draw' ? !!h.draw : need === 'charge' ? !!h.heavy : h.special === need);
 G.bothForms = (id) => { const h = G.HEROES.find((z) => z.id === id); return G.FORMS[id] && G.formOpen(id) ? [h, Object.assign({}, h, G.FORMS[id], { form: true })] : [G.hero()]; };

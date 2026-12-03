@@ -3,6 +3,7 @@
 //   part=rules   the draw, the dash, being hit, the jump, the tap, the enchantment, swapping
 //   part=damage  what a shot does by charge and distance, on three bosses
 //   part=once    a drawn arrow pays, staggers and counts as one blow; guards answer only the way in
+//   part=v35k    Steady Draw, Deep Quiver, the stronger full draw, the arrow count by the Starlight bar
 //   part=text    the weapon's words as shown (start the browser in Japanese to see those)
 //   shot=roll   close up: the roll, frame by frame (dir=left to roll away)
 //   shot=kneel  close up: standing, going down, kneeling drawn, held after the shot
@@ -122,6 +123,38 @@ window.PAGE = async function (q) {
       }
       P.moon = true; const r = shoot(1.7, 500); note('  moonlit, full, 500: ' + r.dmg + ' (' + r.n + '/' + r.max + '), Starlight ' + r.ember.toFixed(0));
     }
+  }
+
+  // (v3.5k) Steady Draw and Deep Quiver, the stronger full draw, and the arrow count by the Starlight bar
+  if (does('v35k')) {
+    start('knight');
+    const boon0 = G.boon, own = {};
+    G.boon = (id) => (id in own ? own[id] : boon0(id));
+    const drawTime = () => { clean(); P.x = 300; down('attack'); let t = 0; while (t < 3 && !(P.kyu && P.kyu.t >= C.KY_FULL)) { step(); t += D; } up('attack'); secs(0.6); return t; };
+    const times = {};
+    for (const [k, b] of [['none', {}], ['steady', { steady: 1 }], ['deepq', { deepq: 1 }], ['both', { steady: 1, deepq: 1 }], ['both + 2 Quick Hands', { steady: 1, deepq: 1, quick: 2 }]]) { for (const z in own) delete own[z]; Object.assign(own, b); times[k] = drawTime(); }
+    note('full draw: ' + Object.keys(times).map((k) => k + ' ' + times[k].toFixed(2) + ' s').join(', '));
+    say(Math.abs(times.none - 1.4) < 0.02 && Math.abs(times.steady - 0.98) < 0.02 && Math.abs(times.deepq - 1.12) < 0.02 && Math.abs(times.both - 0.784) < 0.02, 'draw times: 1.4, 0.98 with Steady Draw, 1.12 with Deep Quiver, 0.78 with both');
+    for (const z in own) delete own[z];
+    say(!!G.boonOpen(G.boonDef('steady')) && !!G.boonOpen(G.boonDef('deepq')), 'both are offered with the yumi open');
+    const f = shoot(1.7, 500); G.boss.staggered = false; const h = shoot(1.0, 500);
+    note('stagger: full ' + f.poise.toFixed(0) + ', held 1 s ' + h.poise.toFixed(0) + ' (of ' + G.boss.poiseMax.toFixed(0) + ')');
+    const caps = [[{}, 12], [{ deepq: 1 }, 16], [{ quiver: 1 }, 20], [{ quiver: 1, deepq: 1 }, 24]].map(([b, n]) => { for (const z in own) delete own[z]; Object.assign(own, b); return P.stuckCap() === n; });
+    say(caps.every(Boolean), 'arrows that can stay in: 12, 16 with Deep Quiver, 20 with Full Quiver, 24 with both');
+    for (const z in own) delete own[z];
+    // the counter, with the bow
+    G.settings.form = { lune: false }; start('knight');
+    const ar = document.getElementById('arrows'), hud = () => G.ui.update(0); // (the display is brought up to date once a frame drawn, not by these steps)
+    hud();
+    say(ar.classList.contains('off'), 'the count is hidden with no arrows in');
+    clean(); place(300); down('attack'); secs(2.5); up('attack'); secs(0.3); hud();
+    const n = P.stuckN();
+    say(n > 0 && !ar.classList.contains('off') && ar.textContent === n + '/' + P.stuckCap(), 'with ' + n + ' in, it reads ' + JSON.stringify(ar.textContent));
+    down('attack'); secs(5); up('attack'); secs(0.1); hud();
+    say(P.stuckN() === 12 && ar.classList.contains('full'), 'at the cap it is lit (' + ar.textContent + ')');
+    secs(C.STUCK_LIFE + 1); hud();
+    say(ar.classList.contains('off'), 'when they fall out it is hidden again');
+    G.boon = boon0; G.settings.form = { lune: true };
   }
 
   if (does('once')) {

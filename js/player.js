@@ -32,8 +32,12 @@
     // of distance and multiple). KY_BORE: its speed inside. The most ticks
     // are only for a long way through (a full draw gives a thin foe about 8, a broad one all 14). Under the Moonlit
     // Arrow: KY_MOON times the damage, KY_MOON_SLOW times as fast inside, and up to KY_MOON_N more ticks.
-    KY_FULL: 1.4, KY_TAP: 0.2, KY_TAP_DMG: 9, KY_IN: [14, 43], KY_TICK: [4, 8], KY_MAX: [3, 14], KY_GAP: 0.07,
+    KY_FULL: 1.4, KY_TAP: 0.2, KY_TAP_DMG: 9, KY_IN: [14, 54], KY_TICK: [4, 10], KY_MAX: [3, 14], KY_GAP: 0.07, // (v3.5k: 43 and 8; asked to make the full draw worth the wait)
     KY_BORE: [620, 300], KY_FAR: [[140, 0.65], [420, 1], [800, 1.3]], KY_MOON: 1.25, KY_MOON_N: 5, KY_MOON_SLOW: 0.72, KY_GAIN: [6, 26], KY_WALK: 0.3,
+    // (v3.5k) KY_STAG: how much of a drawn arrow's whole damage its one blow staggers for, short of the full and at it
+    // (0.6 both before: a full draw was about 2.2 hits' stagger, now about 3.3). KY_STEADY: Steady Draw's draw time,
+    // KY_DEEP: Deep Quiver's draw time and the arrows more it lets stay in the foe.
+    KY_STAG: [0.6, 0.92], KY_STEADY: 0.7, KY_DEEP: [0.8, 4],
     // With the string drawn, a dash on the ground is a roll (asked: "a repositioning roll"): further and slower than
     // a dash, quick at first. It is covered but for its very end (ROLL_IFR; at a dash's 0.24 s the bot was hit coming
     // out of it, and won 27%, not 40%). Rolled over and over that covers 46% of the time, a dash 48%. ROLL_V: its
@@ -1176,7 +1180,7 @@
     q.dx = d.x; q.dy = d.y;
     if (!I.down.attack) { looseYumi(q); return; }
     const was = yumiK(q);
-    q.t += dt / haste();
+    q.t += dt / (haste() * drawT());
     const k = yumiK(q), hx = P.x + q.dx * (34 + 30 * k), hy = yumiY(q) + q.dy * (34 + 30 * k);
     // the foot of the bow comes down onto the floor
     if (!q.set && q.t >= 0.56 && kneeling(P)) { q.set = true; snd('step'); G.fx.dust(P.x + P.facing * 12, P.y, 3, { speed: [20, 90], size: [3, 7], up: 16, a: 0.3 }); }
@@ -1193,6 +1197,9 @@
       G.fx.spawn({ kind: 'spark', x: hx + Math.cos(a) * r, y: hy + Math.sin(a) * r, vx: -Math.cos(a) * r * 5 - Math.sin(a) * r * 3, vy: -Math.sin(a) * r * 5 + Math.cos(a) * r * 3, life: 0.18, size: 1 + 1.2 * k, color: k >= 1 && !P.moon ? GOLD : STAR });
     }
   }
+
+  // (v3.5k) Steady Draw and Deep Quiver: how long a draw takes, as a share of KY_FULL
+  const drawT = () => (G.boon('steady') ? C.KY_STEADY : 1) * (G.boon('deepq') ? C.KY_DEEP[0] : 1);
 
   function looseYumi(q) {
     const k = yumiK(q), tap = q.t < C.KY_TAP, full = k >= 1, moon = P.moon && !tap, mix = (p) => G.lerp(p[0], p[1], k);
@@ -1251,7 +1258,7 @@
     if (main && s.open.size) { s.open.add(t.id); return; } // (it is in one part already, as with the Warden's hand and eye: no second blow)
     // what cannot be bored through (a crystal, a flame) takes some of what the boring would have done
     const dmg = main ? s.dmg : s.dmg + s.tick * s.max * 0.5;
-    const stag = main && !s.tap ? 0.6 * (s.dmg + s.tick * s.max) / s.dmg : 1; // (a whole drawn arrow's worth of stagger, in this blow)
+    const stag = main && !s.tap ? C.KY_STAG[s.full ? 1 : 0] * (s.dmg + s.tick * s.max) / s.dmg : 1; // (a whole drawn arrow's worth of stagger, in this blow)
     const res = B.damage(Math.max(1, Math.round(dmg * s.mult)), t, { x: s.x, y: s.y, heavy: s.k > 0.4, finisher: s.full || (em && em.mult > 1), dir: G.sign(s.vx), poise: H.poise * Math.max(1, stag), src: s.moon ? 'Special' : null });
     if (!res) { snd('tink'); if (s.tap) s.dead = true; return; }
     if (main && !s.tap && !B.toppled && !B.dead && !B.dying) s.open.add(t.id);
@@ -1415,7 +1422,8 @@
   // she springs back. With none standing in the foe it is not spent.
   // A stuck arrow is kept as a place on the part it struck (its id), as a fraction of that part's size,
   // turned with the body when it faces about, so it rides the foe as it moves.
-  function stuckCap() { return G.boon('quiver') ? 20 : C.STUCK_MAX; }
+  function stuckCap() { return (G.boon('quiver') ? 20 : C.STUCK_MAX) + (G.boon('deepq') ? C.KY_DEEP[1] : 0); } // (v3.5k: Deep Quiver)
+  P.stuckCap = stuckCap;
   function stick(s, t) {
     const L = G.stuck, life = C.STUCK_LIFE * (G.boon('quiver') ? 2 : 1);
     if (L.length >= stuckCap()) { const k = L.findIndex((a) => !a.going); if (k >= 0) L.splice(k, 1); else return; }
